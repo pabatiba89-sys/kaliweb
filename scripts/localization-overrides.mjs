@@ -2595,6 +2595,9 @@ const videoAudioCopy = {
 };
 
 const musicStyleEnglish = {
+  "创作选项": "Creation options",
+  "一句话，写出你想听的音乐": "Describe the music you want to hear",
+  "例如：写一首关于夜晚开车的歌，松弛一点，带复古合成器。": "A laid-back song for late-night drives, with vintage synths.",
   "风格模板": "Style templates",
   "自定义风格": "Customize style",
   "推荐风格": "Recommended styles",
