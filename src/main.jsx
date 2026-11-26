@@ -1,3 +1,5 @@
+import MusicStyleControls from './MusicStyleControls.jsx';
+import { composeMusicBrief, composeMusicStyle } from './musicStyles.js';
 import RealmanSubtitleEditor from './RealmanSubtitleEditor.jsx';
 import { useRealmanSubtitles } from './useRealmanSubtitles.js';
 import VideoAudioPage from './VideoAudioPage.jsx';
@@ -2076,25 +2078,13 @@ function MaterialsPage({ authVersion, onLogin }) {
 }
 
 const MUSIC_PAGE_SIZE = 20;
-const MUSIC_DEFAULT_MODEL = 'V5_5';
 const MUSIC_DEFAULT_WEIGHT = 0.65;
-const MUSIC_STYLES = [
-  { key: 'mandopop', label: '华语流行', desc: '旋律清晰', prompt: 'Mandopop, catchy melody, modern pop arrangement, clean vocal-forward mix' },
-  { key: 'ballad', label: '抒情', desc: '钢琴情绪', prompt: 'Pop ballad, emotional vocal, memorable chorus, warm arrangement, polished mix' },
-  { key: 'rock', label: '摇滚', desc: '吉他鼓点', prompt: 'Rock, electric guitar, driving drums, powerful vocal, energetic chorus' },
-  { key: 'rap', label: '说唱', desc: '强节奏', prompt: 'Hip-hop, rap vocal, strong beat, punchy drums, modern urban sound' },
-  { key: 'guofeng', label: '国风', desc: '民乐融合', prompt: 'Chinese traditional fusion, guzheng, erhu, pipa, modern pop rhythm, elegant vocal' },
-  { key: 'electronic', label: '电子', desc: '合成器', prompt: 'Electronic pop, synth layers, dance beat, bright hook, clean modern production' },
-  { key: 'folk', label: '民谣', desc: '木吉他', prompt: 'Folk pop, acoustic guitar, warm vocal, intimate storytelling, natural drums' },
-  { key: 'cinematic', label: '电影感', desc: '弦乐铺陈', prompt: 'Cinematic pop, atmospheric pads, dramatic strings, emotional build, spacious mix' },
-  { key: 'ambient', label: '氛围纯音', desc: '柔和器乐', prompt: 'Ambient instrumental, evolving pads, soft piano textures, spacious reverb, no vocal' },
-];
 const MUSIC_PROMPT_IDEAS = [
   { label: '品牌宣传', text: '一首明亮、有记忆点的品牌宣传歌，适合短视频开头，节奏轻快，副歌适合重复传播。' },
   { label: '情绪治愈', text: '一首温柔治愈的歌，关于疲惫一天后重新找回力量，女声，钢琴和木吉他，慢板。' },
   { label: '产品发布', text: '一首有科技感的产品发布背景音乐，电子流行，节奏稳定，逐步推向高潮。' },
 ];
-const EMPTY_MUSIC_FORM = { title: '', prompt: '', lyrics: '', styleKey: MUSIC_STYLES[0].key, customStyle: '', negativeTags: '', vocalGender: '', voiceId: '' };
+const EMPTY_MUSIC_FORM = { title: '', prompt: '', lyrics: '', styleKey: '', styleChoices: {}, customStyle: '', negativeTags: '', vocalGender: '', voiceId: '' };
 
 const takeMusicPrefill = () => {
   try {
@@ -2280,16 +2270,17 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const lyricsRequestRef = useRef(null);
   const authed = Boolean(getAccessToken());
-  const selectedStyle = MUSIC_STYLES.find((item) => item.key === form.styleKey) || MUSIC_STYLES[0];
   const isPrompt = inputType === 'prompt';
   const isInstrumental = inputType === 'instrumental';
   const promptText = isPrompt || isInstrumental ? textOf(form.prompt) : cleanMusicLyrics(form.lyrics);
   const cleanedLyrics = !isPrompt && !isInstrumental ? cleanMusicLyrics(form.lyrics) : '';
   const hasLyricPrompts = Boolean(form.lyrics && cleanedLyrics !== textOf(form.lyrics));
-  const styleText = [selectedStyle.prompt, textOf(form.customStyle)].filter(Boolean).join(', ');
-  const canGenerate = isPrompt
+  const styleText = composeMusicStyle(form, inputType);
+  const generationBrief = isPrompt ? composeMusicBrief(promptText, styleText) : '';
+  const styleLimitExceeded = Array.from(isPrompt ? generationBrief : styleText).length > (isPrompt ? 3000 : 1000);
+  const canGenerate = !styleLimitExceeded && (isPrompt
     ? Boolean(promptText && promptText.length <= 500)
-    : Boolean(textOf(form.title) && styleText && (isInstrumental || promptText));
+    : Boolean(textOf(form.title) && styleText && (isInstrumental || promptText)));
 
   const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   useEffect(() => () => { lyricsRequestRef.current = null; }, []);
@@ -2417,7 +2408,8 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
       title: pick(retryPayload.title, music.title),
       prompt: nextType === 'lyrics' ? '' : prompt,
       lyrics: nextType === 'lyrics' ? cleanMusicLyrics(prompt) : '',
-      styleKey: MUSIC_STYLES[0].key,
+      styleKey: '',
+      styleChoices: {},
       customStyle: pick(retryPayload.customStyle, retryPayload.custom_style, retryPayload.style, music.style),
       negativeTags: pick(retryPayload.negativeTags, retryPayload.negative_tags),
       vocalGender: pick(retryPayload.vocalGender, retryPayload.vocal_gender),
@@ -2508,14 +2500,13 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
     setMessage('正在提交音乐生成任务…');
     const cleanedLyrics = isPrompt || isInstrumental ? promptText : cleanMusicLyrics(promptText);
     const payload = isPrompt
-      ? { prompt: promptText, customMode: false }
+      ? { prompt: generationBrief, customMode: false }
       : omitEmpty({
           prompt: cleanedLyrics,
           style: styleText,
           title: textOf(form.title),
           customMode: true,
           instrumental: isInstrumental,
-          model: MUSIC_DEFAULT_MODEL,
           voiceId: isInstrumental ? '' : textOf(form.voiceId),
           negativeTags: textOf(form.negativeTags),
           vocalGender: isInstrumental ? '' : textOf(form.vocalGender),
@@ -2620,7 +2611,6 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
   }
 
   if (view === 'create') {
-    const selectedVoice = voices.find((voice) => voice.voiceId === form.voiceId);
     return (
       <div className="music-create-page">
         <header className="music-create-header">
@@ -2633,15 +2623,14 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
         </header>
 
         <nav className="music-source-grid" aria-label="音乐创作方式">
-          <button className={inputType === 'prompt' ? 'is-active' : ''} onClick={() => selectSource('prompt')}><Sparkles size={20} /><strong>描述生成</strong><small>用一句话说明想法</small></button>
-          <button className={inputType === 'lyrics' && !form.voiceId ? 'is-active' : ''} onClick={() => { selectSource('lyrics'); updateForm('voiceId', ''); }}><Edit3 size={20} /><strong>歌词歌曲</strong><small>精确控制歌词与风格</small></button>
-          <button className={inputType === 'lyrics' && Boolean(form.voiceId) ? 'is-active' : ''} onClick={() => selectSource('voice')}><Mic2 size={20} /><strong>我的声音</strong><small>{selectedVoice ? selectedVoice.name : '使用自建音色'}</small></button>
-          <button className={inputType === 'instrumental' ? 'is-active' : ''} onClick={() => selectSource('instrumental')}><Music2 size={20} /><strong>纯音乐</strong><small>不含人声的配乐</small></button>
+          <button className={inputType === 'prompt' ? 'is-active' : ''} onClick={() => selectSource('prompt')}><Sparkles size={20} /><strong>描述生成</strong></button>
+          <button className={inputType === 'lyrics' && !form.voiceId ? 'is-active' : ''} onClick={() => { selectSource('lyrics'); updateForm('voiceId', ''); }}><Edit3 size={20} /><strong>歌词歌曲</strong></button>
+          <button className={inputType === 'lyrics' && Boolean(form.voiceId) ? 'is-active' : ''} onClick={() => selectSource('voice')}><Mic2 size={20} /><strong>我的声音</strong></button>
+          <button className={inputType === 'instrumental' ? 'is-active' : ''} onClick={() => selectSource('instrumental')}><Music2 size={20} /><strong>纯音乐</strong></button>
         </nav>
 
-        <div className="music-create-layout">
+        <div className="music-create-layout music-compose-card">
           <section className="music-form-panel">
-            <div className="music-panel-head"><span>01</span><div><strong>填写创作内容</strong><small>{isPrompt ? '最多 500 字' : isInstrumental ? '标题必填，描述可选' : '标题与歌词必填'}</small></div></div>
             {!isPrompt && <label className="music-field"><span>歌曲标题</span><input value={form.title} maxLength={80} onChange={(event) => updateForm('title', event.target.value)} placeholder="例如：下班以后" /></label>}
             {isPrompt ? (
               <label className="music-field music-field--textarea"><span>描述你想要的歌</span><textarea value={form.prompt} maxLength={500} onChange={(event) => updateForm('prompt', event.target.value)} placeholder="例如：一首温柔的华语流行歌，关于夜晚下班路上的释怀…" /><small>{form.prompt.length}/500</small></label>
@@ -2650,13 +2639,12 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
             ) : (
               <div className="music-field music-field--textarea"><div className="music-field-label-row"><label htmlFor="music-lyrics-input">歌词</label>{hasLyricPrompts && <button type="button" onClick={() => updateForm('lyrics', cleanedLyrics)}>清除提示内容</button>}</div><textarea id="music-lyrics-input" className="is-lyrics" value={form.lyrics} maxLength={4500} onChange={(event) => updateForm('lyrics', event.target.value)} placeholder={'在这里写下歌词正文，一句一行\n\n段落之间可以留一行'} /><small>{form.lyrics.length}/4500</small></div>
             )}
-            {isPrompt && <div className="music-idea-row">{MUSIC_PROMPT_IDEAS.map((idea) => <button key={idea.label} onClick={() => updateForm('prompt', idea.text)}>{idea.label}</button>)}</div>}
+            {isPrompt && !form.prompt.trim() && <div className="music-idea-row">{MUSIC_PROMPT_IDEAS.map((idea) => <button key={idea.label} onClick={() => setForm((current) => ({ ...current, prompt: current.prompt.trim() ? current.prompt : idea.text }))}>{idea.label}</button>)}</div>}
+            <MusicStyleControls form={form} style={styleText} brief={promptText || form.title} instrumental={isInstrumental} updateForm={updateForm} />
+            {styleLimitExceeded && <div className="music-message" role="alert">当前描述或风格过长，请缩短风格补充。</div>}
           </section>
 
-          {!isPrompt && <section className="music-form-panel">
-            <div className="music-panel-head"><span>02</span><div><strong>设置风格与声音</strong><small>从预设开始，再补充细节</small></div></div>
-            <div className="music-style-grid">{MUSIC_STYLES.map((style) => <button key={style.key} className={form.styleKey === style.key ? 'is-active' : ''} onClick={() => updateForm('styleKey', style.key)}><strong>{style.label}</strong><small>{style.desc}</small>{form.styleKey === style.key && <Check size={14} />}</button>)}</div>
-            <label className="music-field music-field--textarea is-compact"><span>风格补充 <em>可选</em></span><textarea value={form.customStyle} onChange={(event) => updateForm('customStyle', event.target.value)} placeholder="例如：钢琴、木吉他、女声、慢板" /></label>
+          {!isPrompt && <section className="music-form-panel music-generation-settings">
             {!isInstrumental ? <>
               <label className="music-field"><span>生成声音</span><select value={form.voiceId} onChange={(event) => updateForm('voiceId', event.target.value)}><option value="">默认声音</option>{voices.map((voice) => <option key={voice.id} value={voice.voiceId}>{voice.name}</option>)}</select></label>
               <div className="music-choice-row"><span>人声性别</span>{[['自动', ''], ['男声', 'm'], ['女声', 'f']].map(([label, value]) => <button key={label} className={form.vocalGender === value ? 'is-active' : ''} onClick={() => updateForm('vocalGender', value)}>{label}</button>)}</div>
