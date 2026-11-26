@@ -2094,7 +2094,7 @@ const takeMusicPrefill = () => {
         ...EMPTY_MUSIC_FORM,
         title: textOf(draft.title),
         prompt: inputType === 'lyrics' ? '' : textOf(draft.prompt || draft.lyrics),
-        lyrics: inputType === 'lyrics' ? cleanMusicLyrics(draft.lyrics || draft.prompt) : '',
+        lyrics: inputType === 'lyrics' ? textOf(draft.lyrics || draft.prompt) : '',
         customStyle: textOf(draft.customStyle || draft.style),
         negativeTags: textOf(draft.negativeTags),
         vocalGender: textOf(draft.vocalGender),
@@ -2268,7 +2268,7 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
   const authed = Boolean(getAccessToken());
   const isPrompt = inputType === 'prompt';
   const isInstrumental = inputType === 'instrumental';
-  const promptText = isPrompt || isInstrumental ? textOf(form.prompt) : cleanMusicLyrics(form.lyrics);
+  const promptText = textOf(isPrompt || isInstrumental ? form.prompt : form.lyrics);
   const cleanedLyrics = !isPrompt && !isInstrumental ? cleanMusicLyrics(form.lyrics) : '';
   const hasLyricPrompts = Boolean(form.lyrics && cleanedLyrics !== textOf(form.lyrics));
   const styleText = composeMusicStyle(form, inputType);
@@ -2403,7 +2403,7 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
     setForm({
       title: pick(retryPayload.title, music.title),
       prompt: nextType === 'lyrics' ? '' : prompt,
-      lyrics: nextType === 'lyrics' ? cleanMusicLyrics(prompt) : '',
+      lyrics: nextType === 'lyrics' ? textOf(prompt) : '',
       styleKey: '',
       styleChoices: {},
       customStyle: pick(retryPayload.customStyle, retryPayload.custom_style, retryPayload.style, music.style),
@@ -2486,11 +2486,10 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
     if (!canGenerate || submitting) return;
     setSubmitting(true);
     setMessage('正在提交音乐生成任务…');
-    const cleanedLyrics = isPrompt || isInstrumental ? promptText : cleanMusicLyrics(promptText);
     const payload = isPrompt
       ? { prompt: generationBrief, customMode: false }
       : omitEmpty({
-          prompt: cleanedLyrics,
+          prompt: promptText,
           style: styleText,
           title: textOf(form.title),
           customMode: true,
