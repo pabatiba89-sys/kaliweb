@@ -19791,7 +19791,7 @@ html[dir="rtl"] .training-submit-progress__fill {
   color: var(--muted);
   font-size: 13px;
 }
-.music-create-topline button, .music-options-toggle {
+.music-create-topline button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -19802,7 +19802,7 @@ html[dir="rtl"] .training-submit-progress__fill {
   color: var(--green-dark);
   font-weight: 650;
 }
-.music-create-topline button:hover, .music-options-toggle:hover { background: var(--mint); }
+.music-create-topline button:hover { background: var(--mint); }
 .music-compose-hero {
   position: relative;
   isolation: isolate;
@@ -19863,15 +19863,13 @@ html[dir="rtl"] .training-submit-progress__fill {
   font-size: 16px;
   background: var(--paper-soft);
 }
-.music-compose-card .music-idea-row { margin-top: 10px; }
+.music-brief-panel .music-source-grid { margin: 0 0 16px; }
 .music-compose-actions {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
-  column-gap: 12px;
   margin-top: 16px;
 }
-.music-options-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 .music-compose-actions > .primary-button { width: auto; min-width: 132px; }
 .music-compose-actions > .primary-button span { display: inline; color: inherit; }
 .music-compose-actions > .primary-button:disabled {
@@ -19879,11 +19877,7 @@ html[dir="rtl"] .training-submit-progress__fill {
   box-shadow: none;
   cursor: not-allowed;
 }
-.music-compose-options {
-  padding: 0 clamp(16px, 3vw, 28px) 20px;
-  border-top: 1px solid var(--line);
-}
-.music-compose-options .music-generation-settings { padding-inline: 0; margin-top: 16px; }
+.music-brief-panel .music-generation-settings { margin-top: 16px; padding-top: 8px; }
 @media (max-width: 560px) {
   .music-compose-hero { min-height: 132px; }
   .music-compose-wave { inset-inline-start: 53%; opacity: .42; }
