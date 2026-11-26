@@ -2079,6 +2079,7 @@ function MaterialsPage({ authVersion, onLogin }) {
 
 const MUSIC_PAGE_SIZE = 20;
 const MUSIC_DEFAULT_WEIGHT = 0.65;
+const MUSIC_CREDITS_PER_GENERATION = 10;
 const MUSIC_WAVE_HEIGHTS = [8, 12, 18, 24, 16, 28, 45, 64, 83, 56, 41, 30, 21, 35, 57, 76, 96, 74, 48, 34, 24, 36, 53, 81, 68, 47, 32, 18, 27, 49, 62, 43, 30, 21, 12, 8];
 const EMPTY_MUSIC_FORM = { title: '', prompt: '', lyrics: '', styleKey: '', styleChoices: {}, customStyle: '', negativeTags: '', vocalGender: '', voiceId: '' };
 
@@ -2233,8 +2234,10 @@ const normalizeMusicVoice = (item = {}, index = 0) => {
 const getMusicRemaining = (result = {}) => {
   for (const payload of getMusicPayloads(result)) {
     const plan = payload.user_plan || payload.userPlan || payload.plan || payload;
-    const value = plan.music_remaining ?? plan.musicRemaining;
-    if (value !== undefined && value !== null && value !== '') return Number(value);
+    const credits = plan.credits_remaining ?? plan.creditsRemaining;
+    if ((typeof credits !== 'number' && typeof credits !== 'string') || String(credits).trim() === '') continue;
+    const balance = Number(credits);
+    if (Number.isFinite(balance)) return Math.max(0, Math.floor(balance / MUSIC_CREDITS_PER_GENERATION));
   }
   return null;
 };
@@ -2334,13 +2337,19 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
     }
     append ? setLoadingMore(false) : setLoading(false);
   };
+  const loadMusicRemaining = async () => {
+    const result = await apiFetch('/api/plan/user-plan', { timeoutMs: 8000 });
+    setMusicRemaining(result.ok ? getMusicRemaining(result) : null);
+  };
   const loadCreationData = async () => {
-    if (!authed) return;
-    const [planResult, voiceResult] = await Promise.all([
-      apiFetch('/api/plan/user-plan', { timeoutMs: 8000 }),
+    if (!authed) {
+      setMusicRemaining(null);
+      return;
+    }
+    const [, voiceResult] = await Promise.all([
+      loadMusicRemaining(),
       apiFetch('/api/music/voice/list', { params: { page: 1, page_size: MUSIC_PAGE_SIZE, status: 'succeeded' }, timeoutMs: 8000 }),
     ]);
-    if (planResult.ok) setMusicRemaining(getMusicRemaining(planResult));
     if (voiceResult.ok) {
       setVoices(getMusicVoiceList(voiceResult).map(normalizeMusicVoice).filter((voice) => voice.voiceId && voice.status.key === 'success'));
     }
@@ -2503,11 +2512,9 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
         });
     const result = await apiFetch('/api/music/generate', { method: 'POST', body: payload, timeoutMs: 30000 });
     if (result.ok) {
-      const remaining = getMusicRemaining(result);
-      if (remaining !== null) setMusicRemaining(remaining);
       resetForm();
       setView('list');
-      await loadMusic({ nextPage: 1 });
+      await Promise.all([loadMusic({ nextPage: 1 }), loadMusicRemaining()]);
       setMessage('音乐任务已提交，可在列表查看生成进度。');
     } else {
       const error = getResultMessage(result, '音乐生成失败');
@@ -2614,10 +2621,10 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
           </header>
           <section className="music-form-panel music-brief-panel">
             <nav className="music-source-grid" aria-label="音乐创作方式">
+              <button type="button" className="music-lyrics-action" onClick={openLyrics} disabled={lyricsLoading} aria-busy={lyricsLoading}><Edit3 size={16} />{lyricsLoading ? '加载中…' : 'AI 写歌词'}</button>
               {[['prompt', '描述生成'], ['lyrics', '歌词歌曲'], ['instrumental', '纯音乐']].map(([mode, label]) => (
                 <button type="button" key={mode} className={inputType === mode ? 'is-active' : ''} aria-pressed={inputType === mode} onClick={() => setInputType(mode)}>{label}</button>
               ))}
-              {inputType === 'lyrics' && <button type="button" onClick={openLyrics} disabled={lyricsLoading}><Edit3 size={16} />{lyricsLoading ? '加载中…' : 'AI 写歌词'}</button>}
             </nav>
             {!isPrompt && <label className="music-field"><span>歌曲标题</span><input value={form.title} maxLength={80} onChange={(event) => updateForm('title', event.target.value)} placeholder="例如：下班以后" /></label>}
             {isPrompt ? (

@@ -19703,6 +19703,11 @@ html[dir="rtl"] .training-submit-progress__fill {
   border-color: var(--line);
   background: var(--paper);
 }
+.music-create-page .music-source-grid .music-lyrics-action {
+  color: var(--green-dark);
+  background: var(--mint);
+  font-weight: 700;
+}
 .music-create-page .music-source-grid button.is-active {
   color: var(--green-dark);
   border-color: var(--green);
@@ -19845,7 +19850,7 @@ html[dir="rtl"] .training-submit-progress__fill {
   border-radius: 99px;
   background: linear-gradient(#d5fff0, #5cffe1 62%, #4caf9f);
   box-shadow: 0 0 11px #62ffe15c;
-  animation: music-compose-wave 1.6s ease-in-out var(--delay) 2;
+  animation: music-compose-wave 1.6s ease-in-out var(--delay) infinite;
 }
 @keyframes music-compose-wave {
   0%, 100% { transform: scaleY(1); }
