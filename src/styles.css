@@ -19896,7 +19896,7 @@ html[dir="rtl"] .training-submit-progress__fill {
   gap: 8px;
   min-height: 42px;
   padding: 6px 10px;
-  margin-top: 10px;
+  margin-bottom: 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--paper);
