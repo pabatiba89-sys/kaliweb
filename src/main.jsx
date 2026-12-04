@@ -1,3 +1,4 @@
+import { selectRandomVideoMaterials } from './randomVideoMaterials.js';
 import MusicStyleControls from './MusicStyleControls.jsx';
 import { composeMusicBrief, composeMusicStyle } from './musicStyles.js';
 import RealmanSubtitleEditor from './RealmanSubtitleEditor.jsx';
@@ -60,6 +61,7 @@ import {
   ShieldCheck,
   ScanFace,
   Server,
+  Shuffle,
   Sparkles,
   TrendingUp,
   Trash2,
@@ -8120,6 +8122,8 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
   });
   const [cover, setCover] = useState(initial.cover);
   const [materials, setMaterials] = useState(initial.materials);
+  const [randomMaterialStatus, setRandomMaterialStatus] = useState('off');
+  const randomMaterialRequest = useRef(null);
   const [scenes, setScenes] = useState(() => initial.scenes?.length ? initial.scenes : getInitialCreatorScenes(initial.form, initial.materials));
   const [activeSceneId, setActiveSceneId] = useState('');
   const [draftId, setDraftId] = useState(initial.draftId);
@@ -8160,6 +8164,11 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
 
   useEffect(() => { coverRef.current = cover; }, [cover]);
   useEffect(() => { materialsRef.current = materials; }, [materials]);
+  useEffect(() => {
+    setRandomMaterialStatus((status) => status === 'loading' ? 'off' : status);
+    return () => { randomMaterialRequest.current = null; };
+  }, [currentProductionType, authVersion, token]);
+
   useEffect(() => { scenesRef.current = scenes; }, [scenes]);
   useEffect(() => { draftIdRef.current = draftId; }, [draftId]);
   useEffect(() => () => {
@@ -8401,6 +8410,54 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
     setMessage('');
   };
 
+  const toggleRandomMaterials = async () => {
+    if (randomMaterialStatus === 'on' || randomMaterialRequest.current) {
+      randomMaterialRequest.current = null;
+      setRandomMaterialStatus('off');
+      setMaterials((current) => current.filter((item) => !item.randomlySelected));
+      setScenes((current) => current.map((scene) => ({
+        ...scene,
+        materials: (scene.materials || []).filter((item) => !item.randomlySelected),
+      })));
+      return;
+    }
+    const request = {};
+    randomMaterialRequest.current = request;
+    setRandomMaterialStatus('loading');
+    const fetchPage = (page, includeTotal) => apiFetch('/api/material/list', {
+      params: { type: 'video', page, page_size: MATERIAL_PAGE_SIZE, include_total: includeTotal ? 1 : 0 },
+      timeoutMs: 12000,
+    });
+    try {
+      const first = await fetchPage(1, true);
+      if (randomMaterialRequest.current !== request) return;
+      if (!first.ok) throw new Error('Material list unavailable');
+      const total = Number(first.data?.total ?? first.raw?.data?.total) || 0;
+      const pages = Math.ceil(total / MATERIAL_PAGE_SIZE);
+      const extraPages = new Set();
+      while (extraPages.size < Math.min(3, pages - 1)) {
+        extraPages.add(2 + Math.floor(Math.random() * (pages - 1)));
+      }
+      const extra = await Promise.all([...extraPages].map((page) => fetchPage(page, false)));
+      if (randomMaterialRequest.current !== request) return;
+      if (extra.some((result) => !result.ok)) throw new Error('Material list unavailable');
+      const candidates = [first, ...extra].flatMap((result) => toList(result.data)).map(normalizeMaterial);
+      setMaterials((current) => current.concat(selectRandomVideoMaterials(candidates, current, {
+        getDuration: getCreatorMaterialDuration,
+        clipLimit: MAX_VIDEO_DURATION,
+      })));
+      setRandomMaterialStatus('on');
+    } catch {
+      if (randomMaterialRequest.current === request) setRandomMaterialStatus('error');
+    } finally {
+      if (randomMaterialRequest.current === request) randomMaterialRequest.current = null;
+    }
+  };
+
+  const randomMaterials = materials.filter((item) => item.randomlySelected);
+  const randomMaterialDuration = randomMaterials.reduce((sum, item) => sum + getCreatorMaterialDuration(item), 0);
+  const randomMaterialsEnabled = randomMaterialStatus === 'on' || randomMaterialStatus === 'loading';
+
   const chooseLocalMaterials = async (event, sceneId = '') => {
     const files = Array.from(event.target.files || []);
     event.target.value = '';
@@ -8415,7 +8472,8 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
         failures.push(`${file.name}：${error.message}`);
       }
     }
-    const nextDuration = materialDuration + accepted.reduce((sum, item) => sum + getCreatorMaterialDuration(item), 0);
+    const existingMaterials = isCustomMixcut ? getCreatorSceneMaterials(scenesRef.current) : materialsRef.current;
+    const nextDuration = existingMaterials.concat(accepted).reduce((sum, item) => sum + getCreatorMaterialDuration(item), 0);
     if (nextDuration > 300) {
       accepted.forEach((item) => URL.revokeObjectURL(item.previewUrl));
       setMessage('素材总时长不能超过 5 分钟');
@@ -8855,7 +8913,7 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
           <main className="video-creator-main">
             <section className="video-creator-section"><div className="video-creator-section__head"><span>01</span><div><h2>基础内容</h2><p>{isCustomMixcut ? '标题和话题用于成片包装，总文案可一键拆成分镜。' : isMixed ? '标题和话题用于成片包装，文案用于字幕、关键词和素材编排。' : '标题和话题用于成片包装，文案会由数字人朗读。'}</p></div></div><div className="video-creator-fields"><label><span>标题 <em>必填</em></span><input maxLength={80} value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="请输入视频标题" /><small>{form.title.length}/80</small></label><label><span>话题 <em>必填</em></span><input value={form.topic} onChange={(event) => updateForm('topic', event.target.value)} placeholder="例如：同城获客、门店活动" /></label><label className="is-wide"><span>{isCustomMixcut ? '总文案' : '文案'} {!isCustomMixcut && <em>必填</em>}</span><textarea maxLength={2000} value={form.script} onChange={(event) => updateForm('script', event.target.value)} placeholder={isCustomMixcut ? '可先输入完整文案，再点击按文案拆分' : isMixed ? '请输入混剪视频文案' : '请输入数字人口播文案'} /><small>{form.script.length}/2000</small></label></div></section>
             <section className="video-creator-section"><div className="video-creator-section__head"><span>02</span><div><h2>选择配置</h2><p>{isCustomMixcut ? '选择声音和包装混剪模板，并设置背景音乐和封面。' : isMixed ? '选择声音、混剪剪辑模板，并设置背景音乐和封面。' : '选择数字人、声音、视频包装，并设置背景音乐和封面。'}</p></div>{shouldShowPackagingPresetPicker(needsHuman) && <button type="button" className="video-creator-preset-button" onClick={() => setDialogType('preset')}>{loadingResources ? <RefreshCw className="is-spinning" size={16} /> : <Layers3 size={16} />}选择已配置</button>}</div>{optionalMediaControls}<div className="video-creator-select-list">{selectorRows.map(({ key, label, hint, icon: Icon }) => { const value = selected[key]; const preview = value.cover; return <button key={key} onClick={() => setDialogType(key)}><i><Icon size={19} /></i><span><strong>{label}</strong><small>{value.title || hint}</small></span>{preview && <img src={preview} alt="" />}{key === 'music' && value.audioUrl && <audio src={value.audioUrl} controls onClick={(event) => event.stopPropagation()} />}<ChevronRight size={18} /></button>; })}</div>{isCustomMixcut && useCover && <div className="video-creator-upload-grid video-creator-cover-grid">{coverPanel}</div>}</section>
-            <section className="video-creator-section"><div className="video-creator-section__head"><span>03</span><div><h2>{isCustomMixcut ? '文案分镜' : useCover ? '封面与素材' : '视频素材'}</h2><p>{isCustomMixcut ? '分镜需要字幕文本，素材可挂在任意分镜，但至少选择 1 个。' : '图片按 2 秒计，单个视频小于 60 秒，总时长不超过 5 分钟。'}</p></div></div>{!isCustomMixcut && <div className={`video-creator-upload-grid${useCover ? '' : ' is-single'}`}>{useCover && coverPanel}<div className="video-creator-material-actions"><h3>视频素材 <em>必填</em></h3><div><button onClick={() => setDialogType('material')}><Library size={18} />选择素材</button><label><Upload size={18} />本地上传<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" onChange={chooseLocalMaterials} /></label></div><small>已选 {materials.length} 个 · 总时长 {formatDuration(materialDuration)}</small></div></div>}{isCustomMixcut ? <div className="video-scene-builder"><div className="video-scene-builder__toolbar"><button onClick={splitScriptToScenes}><Sparkles size={16} />按文案拆分</button><button onClick={addScene}><Plus size={16} />新增分镜</button><span>{scenes.length} 个分镜 · {sceneMaterialCount} 个素材 · {formatDuration(materialDuration)}</span></div><div className="video-scene-list">{scenes.map((scene, index) => <article className="video-scene-card" key={scene.id}><header><span>分镜 {index + 1}</span><button onClick={() => removeScene(scene.id)} disabled={scenes.length <= 1} aria-label="删除分镜"><Trash2 size={15} /></button></header><label><span>字幕文本 <em>必填</em></span><textarea value={scene.content} onChange={(event) => changeSceneContent(scene.id, event.target.value)} onKeyDown={(event) => handleSceneKeyDown(event, scene.id)} placeholder="按回车从光标处分成两个分镜" /></label><div className="video-scene-actions"><button onClick={() => { setActiveSceneId(scene.id); setDialogType('material'); }}><Library size={16} />选择素材</button><label><Upload size={16} />本地上传<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" onChange={(event) => chooseLocalMaterials(event, scene.id)} /></label><small>{(scene.materials || []).length} 个素材</small></div>{(scene.materials || []).length > 0 && <div className="video-creator-material-grid video-scene-material-grid">{scene.materials.map((material) => <article key={`${scene.id}-${material.id}`}><span>{material.type === 'video' && material.file ? <video src={material.previewUrl} muted playsInline /> : material.previewUrl ? <img src={material.previewUrl} alt="" /> : <Video size={24} />}</span><div><strong>{material.title}</strong><small>{material.type === 'video' ? `视频 · ${formatDuration(material.duration)}` : '图片 · 2 秒'}</small></div><button onClick={() => removeSceneMaterial(scene.id, material.id)} aria-label="删除素材"><X size={16} /></button></article>)}</div>}</article>)}</div></div> : materials.length > 0 && <div className="video-creator-material-grid">{materials.map((material) => <article key={material.id}><span>{material.type === 'video' && material.file ? <video src={material.previewUrl} muted playsInline /> : material.previewUrl ? <img src={material.previewUrl} alt="" /> : <Video size={24} />}</span><div><strong>{material.title}</strong><small>{material.type === 'video' ? `视频 · ${formatDuration(material.duration)}` : '图片 · 2 秒'}</small></div><button onClick={() => removeMaterial(material.id)} aria-label="删除素材"><X size={16} /></button></article>)}</div>}</section>
+            <section className="video-creator-section"><div className="video-creator-section__head"><span>03</span><div><h2>{isCustomMixcut ? '文案分镜' : useCover ? '封面与素材' : '视频素材'}</h2><p>{isCustomMixcut ? '分镜需要字幕文本，素材可挂在任意分镜，但至少选择 1 个。' : '图片按 2 秒计，单个视频小于 60 秒，总时长不超过 5 分钟。'}</p></div></div>{!isCustomMixcut && <div className={`video-creator-upload-grid${useCover ? '' : ' is-single'}`}>{useCover && coverPanel}<div className="video-creator-material-actions"><h3>视频素材 <em>必填</em></h3><div><button onClick={() => setDialogType('material')}><Library size={18} />选择素材</button><label><Upload size={18} />本地上传<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" onChange={chooseLocalMaterials} /></label></div><button type="button" className="video-random-material-switch" role="switch" aria-checked={randomMaterialsEnabled} disabled={Boolean(busy)} onClick={toggleRandomMaterials}><Shuffle size={16} /><span>随机选择</span><i aria-hidden="true" /></button>{randomMaterialStatus === 'loading' && <small role="status">正在随机选择团队视频…</small>}{randomMaterialStatus === 'error' && <small role="alert">团队素材加载失败，请重试。</small>}{randomMaterialStatus === 'on' && <small role="status">{randomMaterials.length ? <>随机素材 · {formatDuration(randomMaterialDuration)}</> : '暂无可添加的团队视频，或剩余时长不足。'}</small>}<small>已选 {materials.length} 个 · 总时长 {formatDuration(materialDuration)}</small></div></div>}{isCustomMixcut ? <div className="video-scene-builder"><div className="video-scene-builder__toolbar"><button onClick={splitScriptToScenes}><Sparkles size={16} />按文案拆分</button><button onClick={addScene}><Plus size={16} />新增分镜</button><span>{scenes.length} 个分镜 · {sceneMaterialCount} 个素材 · {formatDuration(materialDuration)}</span></div><div className="video-scene-list">{scenes.map((scene, index) => <article className="video-scene-card" key={scene.id}><header><span>分镜 {index + 1}</span><button onClick={() => removeScene(scene.id)} disabled={scenes.length <= 1} aria-label="删除分镜"><Trash2 size={15} /></button></header><label><span>字幕文本 <em>必填</em></span><textarea value={scene.content} onChange={(event) => changeSceneContent(scene.id, event.target.value)} onKeyDown={(event) => handleSceneKeyDown(event, scene.id)} placeholder="按回车从光标处分成两个分镜" /></label><div className="video-scene-actions"><button onClick={() => { setActiveSceneId(scene.id); setDialogType('material'); }}><Library size={16} />选择素材</button><label><Upload size={16} />本地上传<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" onChange={(event) => chooseLocalMaterials(event, scene.id)} /></label><small>{(scene.materials || []).length} 个素材</small></div>{(scene.materials || []).length > 0 && <div className="video-creator-material-grid video-scene-material-grid">{scene.materials.map((material) => <article key={`${scene.id}-${material.id}`}><span>{material.type === 'video' && material.file ? <video src={material.previewUrl} muted playsInline /> : material.previewUrl ? <img src={material.previewUrl} alt="" /> : <Video size={24} />}</span><div><strong>{material.title}</strong><small>{material.type === 'video' ? `视频 · ${formatDuration(material.duration)}` : '图片 · 2 秒'}</small></div><button onClick={() => removeSceneMaterial(scene.id, material.id)} aria-label="删除素材"><X size={16} /></button></article>)}</div>}</article>)}</div></div> : materials.length > 0 && <div className="video-creator-material-grid">{materials.map((material) => <article key={material.id}><span>{material.type === 'video' && material.file ? <video src={material.previewUrl} muted playsInline /> : material.previewUrl ? <img src={material.previewUrl} alt="" /> : <Video size={24} />}</span><div><strong>{material.title}</strong><small>{material.type === 'video' ? `视频 · ${formatDuration(material.duration)}` : '图片 · 2 秒'}</small></div><button onClick={() => removeMaterial(material.id)} aria-label="删除素材"><X size={16} /></button></article>)}</div>}</section>
           </main>
           <aside className="video-creator-summary"><span>PRODUCTION SUMMARY</span><h2>制作确认</h2><dl><div><dt>标题</dt><dd>{form.title || '未填写'}</dd></div>{needsHuman && <div><dt>数字人</dt><dd>{selected.human.title || '未选择'}</dd></div>}<div><dt>声音</dt><dd>{selected.voice.title || '未选择'}</dd></div><div><dt>{isMixed ? '混剪模板' : isCustomMixcut ? '包装模板' : '视频包装'}</dt><dd>{selected.videoTemplate.title || '未选择'}</dd></div><div><dt>封面</dt><dd>{useCover ? (selected.coverTemplate.title || '未选择') : '关闭'}</dd></div><div><dt>背景音乐</dt><dd>{useBackgroundMusic ? (selected.music.title || '系统自动匹配') : '关闭'}</dd></div>{isCustomMixcut && <div><dt>分镜</dt><dd>{scenes.length} 个</dd></div>}<div><dt>素材</dt><dd>{isCustomMixcut ? sceneMaterialCount : materials.length} 个 / {formatDuration(materialDuration)}</dd></div></dl>{uploadProgress && <div className="video-creator-uploading"><RefreshCw className="is-spinning" size={17} />{uploadProgress}</div>}{message && <div className={`video-list-message ${/失败|请|不能|未返回|最多/.test(message) ? 'is-error' : ''}`}>{message}</div>}<div className="video-creator-submit"><button className="outline-button" onClick={() => submit(true)} disabled={Boolean(busy)}>{busy === 'draft' ? '暂存中…' : '暂存'}</button><button className="primary-button" onClick={() => submit(false)} disabled={Boolean(busy)}><Sparkles size={17} />{busy === 'submit' ? '提交中…' : '提交制作'}</button></div><p>提交后会进入制作队列，可在 Video Studio 查看进度。</p></aside>
         </div>

@@ -2732,5 +2732,12 @@ export const workspaceLocalizationOverrides = Object.fromEntries(Object.entries(
     overrides[key] = values[locale === 'zh-TW' ? 1 : 0];
   });
   if (locale === 'en-US') Object.assign(overrides, musicStyleEnglish);
+  if (locale === 'en-US') Object.assign(overrides, {
+    '随机选择': 'Random selection',
+    '随机素材': 'Random clips',
+    '正在随机选择团队视频…': 'Picking team videos…',
+    '团队素材加载失败，请重试。': 'Could not load team media. Try again.',
+    '暂无可添加的团队视频，或剩余时长不足。': 'No eligible team clips fit the remaining duration.',
+  });
   return [locale, overrides];
 }));

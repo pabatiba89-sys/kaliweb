@@ -19889,3 +19889,37 @@ html[dir="rtl"] .training-submit-progress__fill {
   .music-compose-wave i:nth-child(even) { display: none; }
   .music-compose-actions > .primary-button { min-width: 0; white-space: nowrap; }
 }
+
+.video-random-material-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 6px 10px;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--green-dark);
+  font-size: 13px;
+  font-weight: 700;
+}
+.video-random-material-switch > i {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  border-radius: 20px;
+  background: #adc5be;
+}
+.video-random-material-switch > i::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+.video-random-material-switch[aria-checked="true"] > i { background: var(--green); }
+.video-random-material-switch[aria-checked="true"] > i::after { inset-inline-start: 16px; }

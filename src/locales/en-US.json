@@ -1848,5 +1848,10 @@
   "摇篮曲": "Lullaby",
   "创作选项": "Creation options",
   "一句话，写出你想听的音乐": "Describe the music you want to hear",
-  "例如：写一首关于夜晚开车的歌，松弛一点，带复古合成器。": "A laid-back song for late-night drives, with vintage synths."
+  "例如：写一首关于夜晚开车的歌，松弛一点，带复古合成器。": "A laid-back song for late-night drives, with vintage synths.",
+  "随机选择": "Random selection",
+  "随机素材": "Random clips",
+  "正在随机选择团队视频…": "Picking team videos…",
+  "团队素材加载失败，请重试。": "Could not load team media. Try again.",
+  "暂无可添加的团队视频，或剩余时长不足。": "No eligible team clips fit the remaining duration."
 }
