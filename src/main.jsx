@@ -161,7 +161,7 @@ import packageJson from '../package.json';
 import './styles.css';
 import './components/workspace-home.css';
 import ProductionDashboard from './components/ProductionDashboard.jsx';
-import WorkspaceWorkflow from './components/WorkspaceWorkflow.jsx';
+import CreatorHome from './components/CreatorHome.jsx';
 import { useWorkspaceMotion } from './components/WorkspaceMotion.jsx';
 
 const APP_VERSION = `v${packageJson.version}`;
@@ -2676,8 +2676,8 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
   );
 }
 
-function ImageStudioPage({ authVersion, onLogin, onUseForDigitalHuman, onOpenBilling, onOpenInfo }) {
-  const [view, setView] = useState('list');
+function ImageStudioPage({ initialPrompt = '', authVersion, onLogin, onUseForDigitalHuman, onOpenBilling, onOpenInfo }) {
+  const [view, setView] = useState(initialPrompt ? 'create' : 'list');
   const [images, setImages] = useState([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -2691,7 +2691,7 @@ function ImageStudioPage({ authVersion, onLogin, onUseForDigitalHuman, onOpenBil
   const [sceneImage, setSceneImage] = useState(null);
   const [selectedSceneId, setSelectedSceneId] = useState('');
   const [selectedCameraId, setSelectedCameraId] = useState('');
-  const [templatePrompt, setTemplatePrompt] = useState('');
+  const [templatePrompt, setTemplatePrompt] = useState(initialPrompt);
   const [scenePrompt, setScenePrompt] = useState(DEFAULT_IMAGE_SCENE_PROMPT);
   const [imageAgreement, setImageAgreement] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -3342,8 +3342,8 @@ function AuthVideoSelect({ videos, selectedKey, onChange, title, emptyLabel }) {
   );
 }
 
-function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsset, initialImageId = '', initialMode = '' }) {
-  const [view, setView] = useState(initialImageId ? 'create' : 'library');
+function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsset, initialCreate = false, initialImageId = '', initialMode = '' }) {
+  const [view, setView] = useState(initialImageId || initialCreate ? 'create' : 'library');
   const [mode, setMode] = useState(initialMode || (initialImageId ? 'image' : 'video'));
   const [libraryTab, setLibraryTab] = useState(initialMode === 'voice' ? 'public-voice' : 'public-human');
   const [libraryQuery, setLibraryQuery] = useState('');
@@ -12730,7 +12730,7 @@ const isProInstructionAgent = (agent = {}) => {
   return /(?:^|[\s_-])pro$|pro(?:\s|$)|专业版|高阶/.test(suffixSource);
 };
 const buildTypedPrompt = (prompt, type, agent = {}) => {
-  if (agent?.purpose === 'ai-video-dialogue-prompt') return prompt;
+  if (agent?.purpose === 'ai-video-dialogue-prompt' || agent?.purpose === 'home-interview') return prompt;
   if (agent?.purpose === 'ai-video-prompt') {
     return buildAIVideoPromptInstruction(prompt, agent.videoContext);
   }
@@ -14429,10 +14429,45 @@ function useTaskNotifications({ authed, authVersion }) {
   };
 }
 
+async function loadHomeAsset(kind) {
+  const human = kind === 'human';
+  const path = human ? '/api/aihuman/list' : '/api/ai-voice/list';
+  const seen = new Set();
+  let pending = false;
+  for (let page = 1; ; page += 1) {
+    const result = await apiFetch(path, { params: { page, page_size: 50, pageSize: 50 } });
+    if (!result.ok) throw new Error('资产加载失败');
+    const items = human ? toList(result.data).map(normalizeHuman) : getVoiceItems(result).map(normalizeVoiceAsset);
+    const asset = items.find(item => !['failed', 'processing'].includes(item.status.key) &&
+      (human ? item.virtualmanId || item.aihumanId : item.speakerId || item.voiceId));
+    if (asset) return { label: asset.title, asset, manage: true };
+    pending ||= items.some(item => item.status.key === 'processing');
+    const signature = items.map(item => item.id).join(',');
+    if (items.length < 50 || seen.has(signature)) break;
+    seen.add(signature);
+  }
+  return { label: pending ? '训练中' : '待准备', manage: pending };
+}
+
 export default function App() {
   const initialVideoCreatorOpen = isInitialVideoCreatorRequest();
   const [language, setLanguage] = useState(getInitialLocale);
   const [active, setActive] = useState(() => (initialVideoCreatorOpen ? 'video' : getInitialWorkspacePage()));
+  const user = getStoredUserInfo();
+  const owner = getAccessToken() && (user.id || user.user_id || user.email || user.phone);
+  const homeDraftKey = owner ? 'creator-home-draft:' + owner : '';
+  const [homeSession, setHomeSession] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem(homeDraftKey) || '{}') || {}; }
+    catch { return {}; }
+  });
+  useEffect(() => {
+    if (homeDraftKey) {
+      try { sessionStorage.setItem(homeDraftKey, JSON.stringify(homeSession)); }
+      catch { /* Keep the current draft available in memory. */ }
+    }
+  }, [homeDraftKey, homeSession]);
+  const [homeImagePrompt, setHomeImagePrompt] = useState('');
+  const [homeAssetCreate, setHomeAssetCreate] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [videoCreatorOpen, setVideoCreatorOpen] = useState(initialVideoCreatorOpen);
@@ -14535,6 +14570,8 @@ export default function App() {
     const targetId = (id === 'affiliate' && !AFFILIATE_UI_ENABLED) || (id === 'trends' && !showTrends) ? 'home' : id;
     const useHotTopic = targetId === 'assistant' && preserveHotTopic;
     if (targetId === 'assistant' && !useHotTopic) window.localStorage.removeItem(HOT_TOPIC_FLOW_KEY);
+    setHomeImagePrompt('');
+    setHomeAssetCreate(false);
     setAssistantUsesHotTopic(useHotTopic);
     syncWorkspacePageQuery(targetId);
     setActive(targetId);
@@ -14552,6 +14589,9 @@ export default function App() {
   };
   const refreshAuth = () => setAuthVersion((value) => value + 1);
   const logout = () => {
+    if (homeDraftKey) sessionStorage.removeItem(homeDraftKey);
+    setHomeSession({});
+    setHomeImagePrompt('');
     clearSession();
     refreshAuth();
   };
@@ -14760,9 +14800,52 @@ export default function App() {
             null
           ) : isHome ? (
             <div className="workspace-home">
+              <CreatorHome key={authed ? 'member' : 'guest'} authed={authed} session={homeSession}
+                update={patch => setHomeSession(current => ({ ...current, ...patch }))}
+                loadAssets={loadHomeAsset} generate={requestGeneratedCopy} onLogin={() => setLoginOpen(true)}
+                train={(kind, manage) => {
+                  selectNav('assets');
+                  setAssetInitialMode(kind === 'human' ? 'video' : 'voice');
+                  setHomeAssetCreate(!manage);
+                }}
+                produce={async (format, draft, assets, signal) => {
+                  const { title, topic, content } = draft;
+                  let brief = '';
+                  if (format === 'music' || format === 'image') {
+                    const task = format === 'music' ? '改写成歌曲创作描述，包括主题、情绪和曲风' : '改写成图片提示词，包括主体、场景和构图';
+                    const result = await requestGeneratedCopy({ prompt: task + '。用原文语言，只输出描述，最多 450 个字符。原稿：' + content,
+                      agent: { purpose: 'home-interview' }, topic: title, messages: [], signal });
+                    if (signal.aborted) return;
+                    brief = Array.from(result.text).slice(0, 500).join('');
+                  }
+                  if (format === 'music') {
+                    window.localStorage.setItem(MUSIC_PREFILL_KEY, JSON.stringify({ title, prompt: brief, inputType: 'prompt' }));
+                    selectNav('music');
+                  } else if (format === 'image') {
+                    selectNav('image');
+                    setHomeImagePrompt(brief);
+                  } else if (format === 'dialogue') {
+                    const agent = await loadAgentByExactName(AI_VIDEO_DIALOGUE_AGENT_NAME);
+                    if (signal.aborted) return;
+                    if (!agent) throw new Error('未找到双人对话助手，请稍后重试。');
+                    selectNav('ai-video');
+                    setAIVideoPromptAssistant({ ...agent, purpose: 'ai-video-dialogue-prompt', initialPrompt: content });
+                  } else {
+                    const human = assets.human?.asset;
+                    const voice = assets.voice?.asset;
+                    window.localStorage.setItem(VIDEO_PREFILL_KEY, JSON.stringify({
+                      productionType: format, title, topic, script: content,
+                      humanId: human?.id, humanName: human?.title, humanPreviewUrl: human?.cover,
+                      speakerId: voice?.speakerId || voice?.voiceId, voiceName: voice?.title,
+                      voiceSpeedRatio: voice?.speed,
+                    }));
+                    openVideoCreator({ prefill: true, returnTo: 'home' });
+                  }
+                }} />
+              <details><summary>创作数据与工具</summary>
               <ProductionDashboard authVersion={authVersion} language={language} onLogin={() => setLoginOpen(true)} onCreate={() => openVideoCreator()} />
-              <WorkspaceWorkflow onSelect={selectNav} onStartVideo={openVideoCreator} />
               <SupportGrid active={active} onSelect={selectNav} showTrends={showTrends} />
+              </details>
             </div>
           ) : (
             active === 'trends' ? (
@@ -14790,7 +14873,7 @@ export default function App() {
                 onLogin={() => setLoginOpen(true)}
               />
             ) : active === 'image' ? (
-              <ImageStudioPage
+              <ImageStudioPage initialPrompt={homeImagePrompt}
                 authVersion={authVersion}
                 onLogin={() => setLoginOpen(true)}
                 onOpenBilling={() => { setImageTrainingSeed(null); setActive('billing'); }}
@@ -14919,7 +15002,7 @@ export default function App() {
                 onOpenInfo={selectNav}
                 onUseAsset={useAssetInVideo}
                 initialImageId={imageTrainingSeed?.id || ''}
-                initialMode={assetInitialMode}
+                initialCreate={homeAssetCreate} initialMode={assetInitialMode}
               />
             ) : active === 'billing' ? (
               <BillingPage language={language} authVersion={authVersion} onChangeLanguage={setLanguage} />
