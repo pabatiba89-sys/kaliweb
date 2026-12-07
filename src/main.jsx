@@ -2081,7 +2081,7 @@ function MaterialsPage({ authVersion, onLogin }) {
 
 const MUSIC_PAGE_SIZE = 20;
 const MUSIC_DEFAULT_WEIGHT = 0.65;
-const MUSIC_CREDITS_PER_GENERATION = 10;
+const MUSIC_CREDITS_PER_GENERATION = 15;
 const MUSIC_WAVE_HEIGHTS = [8, 12, 18, 24, 16, 28, 45, 64, 83, 56, 41, 30, 21, 35, 57, 76, 96, 74, 48, 34, 24, 36, 53, 81, 68, 47, 32, 18, 27, 49, 62, 43, 30, 21, 12, 8];
 const EMPTY_MUSIC_FORM = { title: '', prompt: '', lyrics: '', styleKey: '', styleChoices: {}, customStyle: '', negativeTags: '', vocalGender: '', voiceId: '' };
 
@@ -9406,9 +9406,10 @@ function useBillingHistory(path, page, params, authVersion) {
   return state;
 }
 const creditUsageRules = [
-  ['Script generation', '1 credit'],
-  ['Image generation', '2 credits'],
-  ['Music generation', '10 credits'],
+  ['Script generation', 2],
+  ['Image generation', 3],
+  ['Music generation', MUSIC_CREDITS_PER_GENERATION],
+  ['Music Video', 2],
   ['Digital human training', '500 credits'],
   ['Image digital human', '200 credits'],
   ['Voice training', '500 credits'],
@@ -10043,7 +10044,7 @@ function OverseasBillingPage({ language, authVersion, onChangeLanguage }) {
             {creditUsageRules.map(([label, cost]) => (
               <div key={label}>
                 <span>{label}</span>
-                <strong>{cost}</strong>
+                <strong>{typeof cost === 'number' ? `${formatCreditNumber(cost, language)} ${translateStatic('credits', language, localeCatalog)}` : cost}</strong>
               </div>
             ))}
           </div>
