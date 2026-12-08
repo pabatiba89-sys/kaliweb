@@ -1,3 +1,5 @@
+import { opcBilling } from './opcBilling.js';
+export { OpcPurchase } from './opcBilling.js';
 const API_ORIGIN = 'https://yixiuapi.xyaip.fun';
 const LOCALE_COOKIE = 'kali_site_locale';
 const DEFAULT_LOCALE = 'en';
@@ -86,6 +88,8 @@ export default {
         },
       });
     }
+
+    if (url.pathname.startsWith('/api/opcpay/')) return opcBilling(request, env, API_ORIGIN);
 
     if (!isApiRequest(url.pathname)) {
       return env.ASSETS.fetch(request);

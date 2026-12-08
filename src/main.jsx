@@ -1,3 +1,4 @@
+import OpcPayment from './OpcPayment.jsx';
 import { selectRandomVideoMaterials } from './randomVideoMaterials.js';
 import MusicStyleControls from './MusicStyleControls.jsx';
 import { composeMusicBrief, composeMusicStyle } from './musicStyles.js';
@@ -10099,6 +10100,7 @@ function OverseasBillingPage({ language, authVersion, onChangeLanguage }) {
               {planResult.authMissing ? 'Sign in to view your credits and purchase orders.' : planResult.ok === false ? planResult.message || 'Credit packages unavailable.' : 'No credit packages available yet.'}
             </div>
           )}
+          {language.startsWith('zh') && <OpcPayment key={authVersion} language={language} />}
         </section>
       ) : activeTab === 'payments' ? (
         <section className="billing-plans-panel">

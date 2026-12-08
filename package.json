@@ -16,12 +16,13 @@
     "check": "astro check",
     "seo:check": "node scripts/check-seo-output.mjs",
     "seo:audit": "node scripts/audit-google-seo.mjs",
-    "verify": "node scripts/check-production-stats.mjs && node scripts/check-brand-content.mjs && node scripts/check-language-entry.mjs && node --test tests/workspace-indexing.test.mjs tests/worker-routing.test.mjs tests/billing-policy.test.mjs && npm run check && npm run build"
+    "verify": "node scripts/check-production-stats.mjs && node scripts/check-brand-content.mjs && node scripts/check-language-entry.mjs && node --test tests/workspace-indexing.test.mjs tests/worker-routing.test.mjs tests/billing-policy.test.mjs tests/opc-billing.test.mjs && npm run check && npm run build"
   },
   "dependencies": {
     "@astrojs/react": "^6.0.1",
     "astro": "^7.0.7",
     "lucide-react": "^0.468.0",
+    "opcpay": "0.3.5",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "typescript": "^5.8.3",
