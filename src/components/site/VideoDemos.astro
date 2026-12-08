@@ -1,0 +1,25 @@
+---
+import { demoGroups, demoTitle } from '../../site/demo-videos.js';
+const { lang, preview = false } = Astro.props;
+const language = lang === 'zh-cn' ? 0 : lang === 'zh-tw' ? 1 : 2;
+---
+<section id="video-demos" class="demos">
+  <h2>{demoTitle(lang)}</h2>
+  {demoGroups.map(({label, videos}) => <div>
+    <h3>{label[language]}</h3>
+    <div class="clips">{(preview ? videos.slice(0, 1) : videos).map(video => <figure>
+      <video controls playsinline preload="none" poster={video.coverUrl} src={video.demoUrl} aria-label={video.name}></video>
+      <figcaption>{video.name}</figcaption>
+    </figure>)}</div>
+  </div>)}
+  {preview && <a href={`/${lang}/docs/#video-demos`}>{['查看全部案例','查看全部案例','View all demos'][language]} →</a>}
+</section>
+<style>
+  .demos { display:flex; flex-wrap:wrap; gap:1.25rem; margin-block:3rem; scroll-margin-top:5rem }
+  .demos h2,.demos>a {flex-basis:100%}
+  .demos>div {flex:1 1 16rem; min-width:0}
+  .clips {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.8rem}
+  figure {margin:0}
+  video {width:100%;height:clamp(14rem,32vw,23rem);display:block;background:#101918;border-radius:12px;object-fit:contain}
+  figcaption {margin-top:.45rem}
+</style>

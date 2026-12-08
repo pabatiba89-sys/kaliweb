@@ -1,4 +1,5 @@
 ---
+import VideoDemos from '../../components/site/VideoDemos.astro';
 import PublicLayout from '../../layouts/PublicLayout.astro';
 import WorkflowDemo from '../../components/site/WorkflowDemo.astro';
 import FlowStage from '../../components/site/FlowStage.astro';
@@ -40,6 +41,7 @@ const schema = {
     </div>
   </section>
   <nav class="pipeline-nav section-wrap" aria-label={c.ui[1]}>{stages.map((key, index) => <a href={`#story-${key}`}><span>0{index + 1}</span>{c[key][0]}</a>)}</nav>
+  <div class="section-wrap"><VideoDemos lang={lang} preview /></div>
   <section class="brand-intro section-wrap"><p class="eyebrow">{brandName(lang)}</p><h2>{c.ui[4]}</h2></section>
   <div class="brand-stories">
     {stages.map((key, index) => {

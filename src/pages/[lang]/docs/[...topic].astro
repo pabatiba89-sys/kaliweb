@@ -1,4 +1,6 @@
 ---
+import { demoTitle } from '../../../site/demo-videos.js';
+import VideoDemos from '../../../components/site/VideoDemos.astro';
 import { getGettingStartedGuide } from '../../../site/getting-started-guide.js';
 import PracticalGuide from '../../../components/site/PracticalGuide.astro';
 import { getMonetizationGuide } from '../../../site/monetization-guide.js';
@@ -95,7 +97,7 @@ const schema = [
   <div class="docs-shell">
     <aside class="docs-sidebar">
       <a class="docs-home" href={docsPath(lang)} aria-current={!current ? 'page' : undefined}>{copy.title}</a>
-      <nav aria-label={copy.title}>{copy.modules.map(({ id, label }, i) => <a href={docsPath(lang, id)} aria-current={id === topic ? 'page' : undefined}><span aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>{label}</a>)}</nav>
+      <nav aria-label={copy.title}>{copy.modules.map(({ id, label }, i) => <a href={docsPath(lang, id)} aria-current={id === topic ? 'page' : undefined}><span aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>{label}</a>)}<a href={`${docsPath(lang)}#video-demos`}>{demoTitle(lang)}</a></nav>
       <a class="docs-help" href={pagePath(lang, 'help')}>{t('Help center')} ↗</a>
     </aside>
     <article class="docs-article">
@@ -116,6 +118,7 @@ const schema = [
         const page = getSource(copy.modules[i]);
         return <a href={docsPath(lang, id)}><span class="docs-number">{String(i + 1).padStart(2, '0')} →</span><h2>{label}</h2><p>{page?.description}</p></a>;
       })}</div>}
+      {!current && <VideoDemos lang={lang} />}
     </article>
   </div>
 </PublicLayout>
