@@ -2972,6 +2972,43 @@ const getCommonAssetSid = (result = {}) => pick(
   result.raw?.sid,
 );
 
+const ASSET_LIBRARY_TABS = {
+  'mine-human': { label: '我的形象', path: '/api/aihuman/list', pageSize: PAGE_SIZE },
+  'public-human': { label: '公共形象', path: '/api/aihuman/common-list', pageSize: 50, cursor: true, timeoutMs: 30000 },
+  'mine-voice': { label: '我的声音', path: '/api/ai-voice/list', pageSize: 50 },
+  'public-voice': { label: '公共声音', path: '/api/ai-voice/common-list', pageSize: 50, local: true, timeoutMs: 30000 },
+};
+
+async function fetchAssetLibraryPage(tab, previous) {
+  const { path, pageSize, cursor, local, timeoutMs } = ASSET_LIBRARY_TABS[tab];
+  const page = (previous?.page || 0) + 1;
+  const result = await apiFetch(path, {
+    params: { page: cursor ? 1 : page, page_size: pageSize, pageSize, sid: previous?.sid },
+    timeoutMs,
+  });
+  if (!result.ok) return { ...previous, error: previous ? '加载失败，请重试。' : '加载失败，请点击“同步素材”重试。' };
+
+  const isVoice = tab.endsWith('-voice');
+  const isPublic = tab.startsWith('public-');
+  const records = isVoice ? getVoiceItems(result) : toList(result.data);
+  const existing = previous?.items || [];
+  const seen = new Set(existing.map((asset) => String(asset.id)));
+  const items = existing.slice();
+  records.forEach((record, index) => {
+    const asset = (isVoice ? normalizeVoiceAsset : normalizeHuman)(record, existing.length + index);
+    const key = String(asset.id);
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push(isPublic ? { ...asset, scope: 'public' } : asset);
+  });
+  const sid = cursor ? getCommonAssetSid(result) : '';
+  const total = result.data?.total ?? result.raw?.data?.total;
+  const hasMore = cursor
+    ? Boolean(sid && sid !== previous?.sid && !previous?.seenSids.includes(sid))
+    : !local && items.length > existing.length && (total == null ? records.length >= pageSize : page * pageSize < Number(total));
+  return { items, page, sid, seenSids: sid ? [...(previous?.seenSids || []), sid] : [], hasMore, error: '' };
+}
+
 function AssetStatusBadge({ status }) {
   const state = status?.key || 'ready';
   const label = status?.label || '待处理';
@@ -2986,9 +3023,8 @@ function AssetStatusBadge({ status }) {
 }
 
 function AssetLibraryPanel({
-  activeTab, onTabChange, query, onQueryChange, humans, voices, commonHumans, commonVoices,
-  authed, loading, message, commonHumanHasMore, loadingMoreCommonHumans,
-  onLoadMoreCommonHumans, onLogin, onRefresh, onUseAsset,
+  activeTab, onTabChange, query, onQueryChange, pages,
+  authed, loading, loadingMore, onLoadMore, onLogin, onRefresh, onUseAsset,
 }) {
   const [editTarget, setEditTarget] = useState(null);
   const [editName, setEditName] = useState('');
@@ -2998,17 +3034,18 @@ function AssetLibraryPanel({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
-  const tabs = [
-    ['mine-human', '我的形象', humans.length],
-    ['public-human', '公共形象', commonHumans.length],
-    ['mine-voice', '我的声音', voices.length],
-    ['public-voice', '公共声音', commonVoices.length],
-  ];
   const isPublic = activeTab.startsWith('public-');
   const isVoice = activeTab.endsWith('-voice');
-  const assets = activeTab === 'public-human' ? commonHumans : activeTab === 'mine-human' ? humans : activeTab === 'public-voice' ? commonVoices : voices;
+  const activePage = pages[activeTab];
+  const assets = activePage?.items || [];
   const keyword = query.trim().toLowerCase();
-  const visibleAssets = keyword ? assets.filter((asset) => `${asset.title} ${asset.meta}`.toLowerCase().includes(keyword)) : assets;
+  const matchingAssets = keyword ? assets.filter((asset) => `${asset.title} ${asset.meta}`.toLowerCase().includes(keyword)) : assets;
+  const { label, local, pageSize } = ASSET_LIBRARY_TABS[activeTab];
+  const [visiblePages, setVisiblePages] = useState(1);
+  const visibleLimit = visiblePages * pageSize;
+  const visibleAssets = local ? matchingAssets.slice(0, visibleLimit) : matchingAssets;
+  const hasMore = local ? matchingAssets.length > visibleLimit : activePage?.hasMore;
+
 
   useEffect(() => () => {
     if (editCoverPreview?.startsWith('blob:')) URL.revokeObjectURL(editCoverPreview);
@@ -3167,11 +3204,11 @@ function AssetLibraryPanel({
       </header>
       <div className="asset-library-toolbar">
         <div className="asset-library-tabs" role="tablist" aria-label="资产库分类">
-          {tabs.map(([id, label, count]) => <button key={id} role="tab" aria-selected={activeTab === id} className={activeTab === id ? 'is-active' : ''} onClick={() => onTabChange(id)}><span>{label}</span><em>{count}</em></button>)}
+          {Object.entries(ASSET_LIBRARY_TABS).map(([id, { label: tabLabel }]) => <button key={id} role="tab" aria-selected={activeTab === id} className={activeTab === id ? 'is-active' : ''} onClick={() => onTabChange(id)}><span>{tabLabel}</span><em>{pages[id]?.items?.length || 0}</em></button>)}
         </div>
         <label className="asset-library-search"><Search size={16} /><input value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={isVoice ? '搜索声音名称或语种' : '搜索形象名称'} /></label>
       </div>
-      {message && isPublic && <div className="asset-library-message">{message}</div>}
+      {activePage?.error && <div className="asset-library-message" role="status">{label}{activePage.error}</div>}
       {!authed ? (
         <div className="asset-library-empty"><Library size={34} /><strong>登录后查看资产库</strong><p>公共形象、公共声音和你的个人资产会集中展示在这里。</p><button className="primary-button" onClick={onLogin}>去登录</button></div>
       ) : loading && !assets.length ? (
@@ -3206,11 +3243,11 @@ function AssetLibraryPanel({
               </article>
             ))}
           </div>
-          {activeTab === 'public-human' && commonHumanHasMore && <button className="asset-library-more" onClick={onLoadMoreCommonHumans} disabled={loadingMoreCommonHumans}>{loadingMoreCommonHumans ? '加载中…' : '加载更多公共形象'}</button>}
         </>
       ) : (
-        <div className="asset-library-empty"><Library size={32} /><strong>{keyword ? '没有匹配的素材' : isVoice ? '暂无声音素材' : '暂无形象素材'}</strong><p>{keyword ? '换一个关键词试试。' : isPublic ? '公共素材上线后会自动显示。' : '可以切换到“创建资产”开始训练。'}</p></div>
+        <div className="asset-library-empty"><Library size={32} /><strong>{keyword ? '没有匹配的素材' : isVoice ? '暂无声音素材' : '暂无形象素材'}</strong><p>{keyword ? (hasMore ? '可继续加载更多素材。' : '换一个关键词试试。') : isPublic ? '公共素材上线后会自动显示。' : '可以切换到“创建资产”开始训练。'}</p></div>
       )}
+      {authed && hasMore && <button type="button" className="asset-library-more" onClick={local ? () => setVisiblePages((count) => count + 1) : () => onLoadMore(activeTab)} disabled={loading || loadingMore}>{loadingMore ? '加载中…' : activePage?.error ? '重试加载' : `加载更多${label}`}</button>}
       {editTarget && (
         <div className="asset-action-layer" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeEdit()}>
           <form className="asset-action-modal" role="dialog" aria-modal="true" aria-labelledby="asset-edit-title" onSubmit={saveAssetEdit}>
@@ -3348,14 +3385,11 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
   const [mode, setMode] = useState(initialMode || (initialImageId ? 'image' : 'video'));
   const [libraryTab, setLibraryTab] = useState(initialMode === 'voice' ? 'public-voice' : 'public-human');
   const [libraryQuery, setLibraryQuery] = useState('');
-  const [humans, setHumans] = useState([]);
-  const [voices, setVoices] = useState([]);
-  const [commonHumans, setCommonHumans] = useState([]);
-  const [commonVoices, setCommonVoices] = useState([]);
-  const [commonHumanSid, setCommonHumanSid] = useState('');
-  const [commonHumanHasMore, setCommonHumanHasMore] = useState(false);
-  const [loadingMoreCommonHumans, setLoadingMoreCommonHumans] = useState(false);
-  const [publicAssetMessage, setPublicAssetMessage] = useState('');
+  const [assetPages, setAssetPages] = useState({});
+  const [loadingMoreAssets, setLoadingMoreAssets] = useState({});
+  const assetLoadRef = useRef({ pending: new Set() });
+  const humans = assetPages['mine-human']?.items || [];
+  const voices = assetPages['mine-voice']?.items || [];
   const [images, setImages] = useState([]);
   const [authVideos, setAuthVideos] = useState([]);
   const [selectedAuthKey, setSelectedAuthKey] = useState('');
@@ -3388,33 +3422,20 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
   const uploadedAuthText = authorizationText.toLowerCase().includes('kaili') ? authorizationText : `${authorizationText}\nkaili`;
 
   const loadAssets = async () => {
+    const load = { pending: new Set(), syncing: true };
+    assetLoadRef.current = load;
     setLoading(true);
-    setPublicAssetMessage('');
-    const [humanResult, commonHumanResult, authResult, imageResult, voiceResult, commonVoiceResult] = await Promise.all([
-      apiFetch('/api/aihuman/list', { params: { page: 1, page_size: PAGE_SIZE, pageSize: PAGE_SIZE, limit: PAGE_SIZE } }),
-      apiFetch('/api/aihuman/common-list', { params: { page: 1, page_size: 50, pageSize: 50 }, timeoutMs: 30000 }),
+    setLoadingMoreAssets({});
+    const [pages, authResult, imageResult] = await Promise.all([
+      Promise.all(Object.keys(ASSET_LIBRARY_TABS).map(async (tab) => [tab, await fetchAssetLibraryPage(tab)])),
       apiFetch('/api/aihuman/auth-videos', { timeoutMs: 8000 }),
       apiFetch('/api/image-generation/images', { params: { page: 1, page_size: PAGE_SIZE, pageSize: PAGE_SIZE, limit: PAGE_SIZE } }),
-      apiFetch('/api/ai-voice/list', { params: { page: 1, page_size: 50, pageSize: 50, limit: 50 } }),
-      apiFetch('/api/ai-voice/common-list', { params: { page: 1, page_size: 50, pageSize: 50 }, timeoutMs: 30000 }),
     ]);
-    const nextHumans = toList(humanResult.data).map(normalizeHuman);
-    const nextCommonHumans = toList(commonHumanResult.data).map((item, index) => ({ ...normalizeHuman(item, index), scope: 'public' }));
+    if (assetLoadRef.current !== load) return;
+    load.syncing = false;
     const library = getAuthVideoLibrary(authResult);
     const nextImages = getImageGenerationItems(imageResult).map(normalizeGeneratedImage).filter((item) => item.url);
-    const nextCommonVoices = getVoiceItems(commonVoiceResult).map((item, index) => ({ ...normalizeVoiceAsset(item, index), scope: 'public' }));
-    const nextSid = getCommonAssetSid(commonHumanResult);
-
-    setHumans(nextHumans);
-    setVoices(getVoiceItems(voiceResult).map(normalizeVoiceAsset));
-    setCommonHumans(nextCommonHumans);
-    setCommonVoices(nextCommonVoices);
-    setCommonHumanSid(nextSid);
-    setCommonHumanHasMore(Boolean(commonHumanResult.ok && nextSid && nextCommonHumans.length));
-    if (!commonHumanResult.ok || !commonVoiceResult.ok) {
-      const failed = [!commonHumanResult.ok ? '公共形象' : '', !commonVoiceResult.ok ? '公共声音' : ''].filter(Boolean).join('、');
-      setPublicAssetMessage(`${failed}暂时加载失败，可点击“同步素材”重试。`);
-    }
+    setAssetPages(Object.fromEntries(pages));
     setAuthVideos(library.videos);
     setSelectedAuthKey((current) => current || library.selected?.key || library.videos[0]?.key || '');
     setImages(nextImages);
@@ -3427,44 +3448,32 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
     setLoading(false);
   };
 
-  const loadMoreCommonHumanAssets = async () => {
-    if (!authed || !commonHumanSid || loadingMoreCommonHumans) return;
-    setLoadingMoreCommonHumans(true);
-    setPublicAssetMessage('');
-    const result = await apiFetch('/api/aihuman/common-list', {
-      params: { page: 1, page_size: 50, pageSize: 50, sid: commonHumanSid },
-      timeoutMs: 30000,
-    });
-    if (result.ok) {
-      const received = toList(result.data).map((item, index) => ({ ...normalizeHuman(item, commonHumans.length + index), scope: 'public' }));
-      const known = new Set(commonHumans.map((item) => `${item.id}`));
-      const unique = received.filter((item) => !known.has(`${item.id}`));
-      const nextSid = getCommonAssetSid(result);
-      setCommonHumans((current) => current.concat(unique));
-      setCommonHumanSid(nextSid);
-      setCommonHumanHasMore(Boolean(nextSid && nextSid !== commonHumanSid && unique.length));
-    } else {
-      setPublicAssetMessage('公共形象加载失败，请稍后重试。');
-    }
-    setLoadingMoreCommonHumans(false);
+  const loadMoreAssets = async (tab) => {
+    const load = assetLoadRef.current;
+    const previous = assetPages[tab];
+    if (!authed || load.syncing || !previous?.hasMore || load.pending.has(tab)) return;
+    load.pending.add(tab);
+    setLoadingMoreAssets((current) => ({ ...current, [tab]: true }));
+    const next = await fetchAssetLibraryPage(tab, previous);
+    if (assetLoadRef.current !== load) return;
+    load.pending.delete(tab);
+    setAssetPages((current) => ({ ...current, [tab]: next }));
+    setLoadingMoreAssets((current) => ({ ...current, [tab]: false }));
   };
 
   useEffect(() => {
     if (authed) loadAssets();
     else {
-      setHumans([]);
-      setVoices([]);
-      setCommonHumans([]);
-      setCommonVoices([]);
-      setCommonHumanSid('');
-      setCommonHumanHasMore(false);
-      setPublicAssetMessage('');
+      setAssetPages({});
+      setLoadingMoreAssets({});
+      setLoading(false);
       setAuthVideos([]);
       setImages([]);
       setSelectedAuthKey('');
       setSelectedImageId('');
       setUploadedImage(null);
     }
+    return () => { assetLoadRef.current = { pending: new Set() }; };
   }, [authVersion]);
 
   useEffect(() => {
@@ -3852,7 +3861,7 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
       </section>
       <div className="asset-view-tabs" role="tablist" aria-label="Asset Studio 页面"><button role="tab" aria-selected={view === 'library'} className={view === 'library' ? 'is-active' : ''} onClick={() => setView('library')}><Library size={17} />资产库</button><button role="tab" aria-selected={view === 'create'} className={view === 'create' ? 'is-active' : ''} onClick={() => setView('create')}><Plus size={17} />创建资产</button></div>
       {view === 'library' ? (
-        <AssetLibraryPanel activeTab={libraryTab} onTabChange={(tab) => { setLibraryTab(tab); setLibraryQuery(''); }} query={libraryQuery} onQueryChange={setLibraryQuery} humans={humans} voices={voices} commonHumans={commonHumans} commonVoices={commonVoices} authed={authed} loading={loading} message={publicAssetMessage} commonHumanHasMore={commonHumanHasMore} loadingMoreCommonHumans={loadingMoreCommonHumans} onLoadMoreCommonHumans={loadMoreCommonHumanAssets} onLogin={onLogin} onRefresh={loadAssets} onUseAsset={onUseAsset} />
+        <AssetLibraryPanel activeTab={libraryTab} onTabChange={(tab) => { setLibraryTab(tab); setLibraryQuery(''); }} query={libraryQuery} onQueryChange={setLibraryQuery} pages={assetPages} authed={authed} loading={loading} loadingMore={loadingMoreAssets[libraryTab]} onLoadMore={loadMoreAssets} onLogin={onLogin} onRefresh={loadAssets} onUseAsset={onUseAsset} />
       ) : <>
       <section className="training-flow">
         {(mode === 'voice' ? ['准备声音', '选择语种', '确认声纹授权', '提交克隆'] : ['命名形象', '选择训练素材', '确认授权', '提交训练']).map((item, index) => (
