@@ -4171,6 +4171,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
   const authed = Boolean(getAccessToken());
   const localeCatalog = useLocaleCatalog(language);
   const tr = useCallback((value) => translateStatic(value, language, localeCatalog), [language, localeCatalog]);
+  const durationFormatter = useMemo(() => new Intl.NumberFormat(language, { style: 'unit', unit: 'second', unitDisplay: 'short' }), [language]);
   const selectedModel = models.find((model) => model.key === form.model) || models[0] || AI_VIDEO_FALLBACK_MODELS[0];
   const modes = getAIVideoModes(selectedModel);
   const isSeedance = form.model.startsWith('seedance-');
@@ -4878,8 +4879,8 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
   return (
     <div className="ai-video-page">
       <section className="ai-video-hero">
-        <div><span>ONE PROMPT · MULTIPLE VIDEO MODELS</span><h1>AI Video Lab</h1><p>选择模型与参考素材，系统自动计算整数积分，再提交生成。失败任务会按规则退回预扣积分。</p></div>
-        <div className="ai-video-hero__stats"><div><strong>{models.length}</strong><span>可用模型</span></div><div><strong>{tasks.filter((item) => item.status.key === 'processing').length}</strong><span>生成中</span></div><div><strong>{videoMeta.total || videos.length}</strong><span>已完成</span></div></div>
+        <div><h1>AI Video Lab</h1><p>从描述、图片或参考素材生成视频。</p></div>
+        <div className="ai-video-hero__stats"><div><strong>{models.length}</strong><span>可用模型</span></div><div><strong>{tasks.filter((item) => item.status.key === 'processing').length}</strong><span>{tr('Seedance 生成中')}</span></div><div><strong>{videoMeta.total || videos.length}</strong><span>{tr('Seedance 已完成')}</span></div></div>
       </section>
 
       <nav className="ai-video-tabs" aria-label="AI 视频页面">
@@ -4891,7 +4892,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
       {tab === 'create' ? (
         <div className="ai-video-create-grid">
           <section className="ai-video-compose-card">
-            <div className="ai-video-section-head"><span>01</span><div><strong>选择模型与生成方式</strong><small>价格和可用参数来自当前模型配置</small></div>{loading.models && <RefreshCw className="is-spinning" size={17} />}</div>
+            <div className="ai-video-section-head"><span>01</span><div><strong>选择模型与生成方式</strong></div>{loading.models && <RefreshCw className="is-spinning" size={17} />}</div>
             <div className="ai-video-model-row">
               <label><span>模型</span><select translate="no" value={form.model} onChange={(event) => changeModel(event.target.value)}>{models.map((model) => <option key={model.key} value={model.key}>{model.name}</option>)}</select></label>
               <div className="ai-video-mode-switch"><span>生成方式</span><div>{modes.map((mode) => <button type="button" key={mode} className={form.mode === mode ? 'is-active' : ''} onClick={() => updateForm('mode', mode)}>{AI_VIDEO_MODE_LABELS[mode] || mode}</button>)}</div></div>
@@ -4899,7 +4900,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
 
             <div className="ai-video-section-head ai-video-prompt-head">
               <span>02</span>
-              <div><strong>描述你想要的画面</strong><small>建议写清主体、动作、环境、镜头和氛围</small></div>
+              <div><strong>描述你想要的画面</strong></div>
               <div className="ai-video-prompt-head__actions">
                 <em>{form.prompt.length}</em>
                 <button
@@ -4915,15 +4916,15 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
               </div>
             </div>
             {promptAssistantOpen && authed && <VideoPromptAssistantPicker key={authVersion} onSelect={selectPromptAssistant} />}
-            <textarea ref={promptRef} className="ai-video-prompt" value={form.prompt} onChange={(event) => updateForm('prompt', event.target.value)} placeholder="例如：A woman walking through a neon city street, cinematic tracking shot, reflections on wet pavement..." />
+            <textarea ref={promptRef} className="ai-video-prompt" value={form.prompt} onChange={(event) => updateForm('prompt', event.target.value)} placeholder="建议写清主体、动作、环境、镜头和氛围" />
 
             <div className="ai-video-section-head"><span>03</span><div><strong>生成参数</strong><small>{selectedModel.name}</small></div></div>
             <div className="ai-video-settings-grid">
-              {!omniHasVideo && <label><span>时长</span>{durationOptions.length ? <select value={form.duration} onChange={(event) => updateForm('duration', Number(event.target.value))}>{durationOptions.map((value) => <option key={value} value={value}>{value} {tr('秒')}</option>)}</select> : <div className="ai-video-range"><input type="range" min={selectedModel.duration?.min || 4} max={selectedModel.duration?.max || 15} step="1" value={form.duration} onChange={(event) => updateForm('duration', Number(event.target.value))} /><strong>{form.duration} {tr('秒')}</strong></div>}</label>}
+              {!omniHasVideo && <label><span>时长</span>{durationOptions.length ? <select value={form.duration} onChange={(event) => updateForm('duration', Number(event.target.value))}>{durationOptions.map((value) => <option key={value} value={value}>{durationFormatter.format(value)}</option>)}</select> : <div className="ai-video-range"><input type="range" min={selectedModel.duration?.min || 4} max={selectedModel.duration?.max || 15} step="1" value={form.duration} onChange={(event) => updateForm('duration', Number(event.target.value))} /><strong>{durationFormatter.format(form.duration)}</strong></div>}</label>}
               {omniHasVideo && <div className="ai-video-static-field"><span>时长</span><strong>由输入视频决定</strong></div>}
               {selectedModel.resolutions?.length > 0 && <label><span>分辨率</span><select value={form.resolution} onChange={(event) => updateForm('resolution', event.target.value)}>{selectedModel.resolutions.map((value) => <option key={value} value={value}>{String(value).toUpperCase()}</option>)}</select></label>}
               {!(usesFrames && isH3) && <label><span>画面比例</span><select value={form.aspectRatio} onChange={(event) => updateForm('aspectRatio', event.target.value)}>{AI_VIDEO_ASPECT_RATIOS.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>}
-              {(isSeedance || isKling) ? <label className="ai-video-toggle-field"><span>生成声音</span><button type="button" className={form.generateAudio ? 'is-active' : ''} onClick={() => updateForm('generateAudio', !form.generateAudio)}><i />{form.generateAudio ? '开启' : '关闭'}</button></label> : <div className="ai-video-static-field"><span>声音</span><strong>模型默认生成</strong></div>}
+              {(isSeedance || isKling) ? <label className="ai-video-toggle-field"><span>生成声音</span><button type="button" className={form.generateAudio ? 'is-active' : ''} onClick={() => updateForm('generateAudio', !form.generateAudio)}><i />{form.generateAudio ? '声音已开启' : '声音已关闭'}</button></label> : <div className="ai-video-static-field"><span>声音</span><strong>模型默认生成</strong></div>}
               {isOmni && <label><span>Seed（可选）</span><input type="number" value={form.seed} onChange={(event) => updateForm('seed', event.target.value)} placeholder="随机" /></label>}
             </div>
 
@@ -4941,25 +4942,25 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
           </section>
 
           <aside className="ai-video-quote-card">
-            <div className="ai-video-section-head"><span>05</span><div><strong>积分试算</strong><small>{pricingVersion || '所有计费项合计后向上取整'}</small></div></div>
+            <div className="ai-video-section-head"><span>05</span><div><strong>积分试算</strong><small>{pricingVersion}</small></div></div>
             <div className="ai-video-quote-model"><span>{selectedModel.name}</span><strong>{AI_VIDEO_MODE_LABELS[form.mode] || form.mode}</strong></div>
-            <dl className="ai-video-quote-spec"><div><dt>输出</dt><dd>{omniHasVideo ? '跟随输入视频' : `${form.duration} ${tr('秒')}`}{form.resolution ? ` · ${String(form.resolution).toUpperCase()}` : ''}</dd></div><div><dt>比例</dt><dd>{form.aspectRatio || '自适应'}</dd></div><div><dt>参考素材</dt><dd>{references.images.length + references.videos.length + references.audios.length + Number(Boolean(form.firstFrameUrl)) + Number(Boolean(form.lastFrameUrl))} {tr('个')}</dd></div></dl>
-            <div className="ai-video-quote-result">{quote ? <><span>本次预计扣除</span><strong>{quote.charged_credits}<small>{tr('积分')}</small></strong><p>{tr('原始费用')} {quote.raw_credit_cost}, {tr('最终统一向上取整')}</p><div><span>当前余额</span><b>{quote.credits_remaining}</b></div>{quote.affordable === false && <em>余额不足，请先购买积分</em>}</> : quoteLoading ? <><RefreshCw className="is-spinning" size={30} /><strong>正在自动计算…</strong><p>参数变化后会自动更新积分。</p></> : quoteError ? <><AlertCircle size={30} /><strong>暂时无法计算</strong><p>{quoteError}</p></> : !authed ? <><Coins size={32} /><strong>登录后自动计算</strong><p>登录后填写参数，积分会自动更新。</p></> : <><Coins size={32} /><strong>等待填写参数</strong><p>输入画面描述后自动计算积分。</p></>}</div>
+            <dl className="ai-video-quote-spec"><div><dt>输出</dt><dd>{omniHasVideo ? '跟随输入视频' : durationFormatter.format(form.duration)}{form.resolution ? ` · ${String(form.resolution).toUpperCase()}` : ''}</dd></div><div><dt>比例</dt><dd>{form.aspectRatio || '自适应'}</dd></div><div><dt>参考素材</dt><dd>{references.images.length + references.videos.length + references.audios.length + Number(Boolean(form.firstFrameUrl)) + Number(Boolean(form.lastFrameUrl))} {tr('个')}</dd></div></dl>
+            <div className="ai-video-quote-result">{quote ? <><span>本次预计扣除</span><strong>{quote.charged_credits}<small>{tr('积分')}</small></strong><p>{tr('原始费用')} {quote.raw_credit_cost}, {tr('最终统一向上取整')}</p><div><span>当前余额</span><b>{quote.credits_remaining}</b></div>{quote.affordable === false && <em>余额不足，请先购买积分</em>}</> : quoteLoading ? <><RefreshCw className="is-spinning" size={30} /><strong>正在自动计算…</strong></> : quoteError ? <><AlertCircle size={30} /><strong>暂时无法计算</strong><p>{quoteError}</p></> : !authed ? <><Coins size={32} /><strong>请先登录</strong><p>输入画面描述后自动计算积分。</p></> : <><Coins size={32} /><strong>等待填写参数</strong><p>输入画面描述后自动计算积分。</p></>}</div>
             {pricingLines.length > 0 && <details className="ai-video-pricing-details"><summary>查看当前模型价格</summary><ul>{pricingLines.map((line) => <li key={line}>{line}</li>)}</ul></details>}
             <button type="button" className="primary-button ai-video-create-button" onClick={createVideo} disabled={Boolean(busy) || Boolean(uploadState.key)}><Sparkles size={18} />{busy === 'create' ? '正在创建任务…' : '创建 AI 视频'}</button>
             {quote?.affordable === false && <button type="button" className="ai-video-buy-link" onClick={onOpenBilling}>购买积分</button>}
-            <p className="ai-video-safety-note"><ShieldCheck size={14} />仅上传你拥有或已获授权的素材；任务失败时按后端结算状态幂等退款。</p>
+            <p className="ai-video-safety-note"><ShieldCheck size={14} />仅上传你拥有或已获授权的素材。任务失败后按结算规则退还积分。</p>
           </aside>
         </div>
       ) : tab === 'tasks' ? (
         <section className="ai-video-library">
-          <header><div><span>GENERATION QUEUE</span><h2>生成任务</h2><p>任务完成后会自动归档，并出现在成片库。</p></div><button type="button" className="outline-button" onClick={() => loadTasks()} disabled={loading.tasks}><RefreshCw className={loading.tasks ? 'is-spinning' : ''} size={16} />刷新全部</button></header>
-          {!authed ? <div className="ai-video-empty"><FileVideo size={34} /><strong>登录后查看任务</strong><button type="button" className="primary-button" onClick={onLogin}>去登录</button></div> : loading.tasks && !tasks.length ? <div className="ai-video-empty"><RefreshCw className="is-spinning" size={30} /><strong>正在加载任务…</strong></div> : tasks.length ? <div className="ai-video-task-list">{tasks.map((task) => <article className={`ai-video-task is-${task.status.key}`} key={task.taskId || task.id}><button type="button" className="ai-video-task__main" onClick={() => openDetail(task, 'task')}><span>{task.status.key === 'processing' ? <RefreshCw className="is-spinning" size={20} /> : task.status.key === 'failed' ? <AlertCircle size={20} /> : <CheckCircle2 size={20} />}</span><div><strong>{task.prompt}</strong><small>{[task.model, AI_VIDEO_MODE_LABELS[task.mode] || task.mode, task.duration ? `${task.duration} ${tr('秒')}` : '', task.resolution?.toUpperCase(), task.createdAt].filter(Boolean).join(' · ')}</small>{task.error && <p>{task.error}</p>}</div><em className={`state-dot state-dot--${task.status.key}`}>{task.status.label}</em></button><div className="ai-video-task__cost"><span>{task.credits || '—'} {tr('积分')}</span><button type="button" onClick={() => refreshTask(task)} disabled={busy === `task-${task.taskId}` || task.status.key !== 'processing'}><RefreshCw className={busy === `task-${task.taskId}` ? 'is-spinning' : ''} size={15} />刷新</button></div></article>)}</div> : <div className="ai-video-empty"><Clock3 size={34} /><strong>还没有 AI 视频任务</strong><p>创建后会在这里显示生成与归档进度。</p><button type="button" className="primary-button" onClick={() => setTab('create')}>创建视频</button></div>}
+          <header><div><h2>生成任务</h2><p>任务完成后会自动归档，并出现在成片库。</p></div><button type="button" className="outline-button" onClick={() => loadTasks()} disabled={loading.tasks}><RefreshCw className={loading.tasks ? 'is-spinning' : ''} size={16} />刷新全部</button></header>
+          {!authed ? <div className="ai-video-empty"><FileVideo size={34} /><strong>登录后查看任务</strong><button type="button" className="primary-button" onClick={onLogin}>去登录</button></div> : loading.tasks && !tasks.length ? <div className="ai-video-empty"><RefreshCw className="is-spinning" size={30} /><strong>正在加载任务…</strong></div> : tasks.length ? <div className="ai-video-task-list">{tasks.map((task) => <article className={`ai-video-task is-${task.status.key}`} key={task.taskId || task.id}><button type="button" className="ai-video-task__main" onClick={() => openDetail(task, 'task')}><span>{task.status.key === 'processing' ? <RefreshCw className="is-spinning" size={20} /> : task.status.key === 'failed' ? <AlertCircle size={20} /> : <CheckCircle2 size={20} />}</span><div><strong translate="no">{task.prompt}</strong><small>{[task.model, AI_VIDEO_MODE_LABELS[task.mode] || task.mode, task.duration ? durationFormatter.format(task.duration) : '', task.resolution?.toUpperCase(), task.createdAt].filter(Boolean).join(' · ')}</small>{task.error && <p>{task.error}</p>}</div><em className={`state-dot state-dot--${task.status.key}`}>{task.status.label}</em></button><div className="ai-video-task__cost"><span>{task.credits || '—'} {tr('积分')}</span><button type="button" onClick={() => refreshTask(task)} disabled={busy === `task-${task.taskId}` || task.status.key !== 'processing'}><RefreshCw className={busy === `task-${task.taskId}` ? 'is-spinning' : ''} size={15} />刷新</button></div></article>)}</div> : <div className="ai-video-empty"><Clock3 size={34} /><strong>还没有 AI 视频任务</strong><p>创建后会在这里显示生成与归档进度。</p><button type="button" className="primary-button" onClick={() => setTab('create')}>创建视频</button></div>}
           {tasks.length < taskMeta.total && <button type="button" className="load-more-button" onClick={() => loadTasks(taskMeta.page + 1, true)} disabled={loading.tasks}>{loading.tasks ? '加载中…' : '加载更多'}</button>}
         </section>
       ) : (
         <section className="ai-video-library">
-          <header><div><span>ARCHIVED OUTPUTS</span><h2>成片库</h2><p>这里只展示已成功归档的永久视频。</p></div><button type="button" className="outline-button" onClick={() => loadVideos()} disabled={loading.videos}><RefreshCw className={loading.videos ? 'is-spinning' : ''} size={16} />刷新</button></header>
+          <header><div><h2>成片库</h2><p>这里只展示已成功归档的永久视频。</p></div><button type="button" className="outline-button" onClick={() => loadVideos()} disabled={loading.videos}><RefreshCw className={loading.videos ? 'is-spinning' : ''} size={16} />刷新</button></header>
           {!authed ? <div className="ai-video-empty"><GalleryVerticalEnd size={34} /><strong>登录后查看成片</strong><button type="button" className="primary-button" onClick={onLogin}>去登录</button></div> : loading.videos && !videos.length ? <div className="ai-video-empty"><RefreshCw className="is-spinning" size={30} /><strong>正在加载成片…</strong></div> : videos.length ? <div className="ai-video-output-grid">{videos.map((video) => <article key={video.videoId || video.id}><button type="button" className="ai-video-output__preview" onClick={() => openDetail(video, 'video')}>{video.videoUrl ? <video src={video.videoUrl} muted playsInline preload="metadata" /> : video.lastFrameUrl ? <img src={video.lastFrameUrl} alt="" /> : <FileVideo size={34} />}<span><Play size={18} /></span></button><div><strong>{video.prompt}</strong><small>{[video.model, video.duration ? `${video.duration} ${tr('秒')}` : '', video.resolution?.toUpperCase(), `${video.credits} ${tr('积分')}`].filter(Boolean).join(' · ')}</small><p>{video.createdAt}</p></div><footer><button type="button" onClick={() => openDetail(video, 'video')}><Eye size={15} />查看</button>{video.videoUrl && <a href={video.videoUrl} download target="_blank" rel="noreferrer"><Download size={15} />下载</a>}</footer></article>)}</div> : <div className="ai-video-empty"><GalleryVerticalEnd size={34} /><strong>还没有已完成视频</strong><p>任务生成并归档成功后会自动出现在这里。</p><button type="button" className="primary-button" onClick={() => setTab('create')}>创建视频</button></div>}
           {videos.length < videoMeta.total && <button type="button" className="load-more-button" onClick={() => loadVideos(videoMeta.page + 1, true)} disabled={loading.videos}>{loading.videos ? '加载中…' : '加载更多'}</button>}
         </section>
@@ -4969,7 +4970,6 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
         <section className="ai-video-modal ai-video-detail-modal" role="dialog" aria-modal="true" aria-label="AI 视频详情">
           <header>
             <div>
-              <span>{detail.kind === 'video' ? 'VIDEO OUTPUT' : 'GENERATION TASK'}</span>
               <h2>{detail.kind === 'video' ? '成片详情' : '任务详情'}</h2>
             </div>
             <div className="ai-video-detail-header-actions">
@@ -4982,15 +4982,15 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
               <video className="ai-video-modal-video" src={detail.videoUrl} controls playsInline preload="metadata" poster={detail.lastFrameUrl || undefined} />
               <div className="ai-video-detail-stage-caption">
                 <div><strong>{detail.prompt || 'AI 视频成片'}</strong><small>当前成片是重试、改稿和续集的共同起点</small></div>
-                <div><span>{detail.model}</span><span>{detail.duration ? `${detail.duration} 秒` : '—'}</span><span>{detail.resolution?.toUpperCase() || '—'}</span></div>
+                <div><span>{detail.model}</span><span>{detail.duration ? durationFormatter.format(detail.duration) : '—'}</span><span>{detail.resolution?.toUpperCase() || '—'}</span></div>
               </div>
             </section>}
 
             <div className="ai-video-detail-controls">
-              <div className="ai-video-detail-controls-title"><span>CREATION CONTROLS</span><small>{AI_VIDEO_MODE_LABELS[detail.mode] || detail.mode || '—'}</small></div>
+              <div className="ai-video-detail-controls-title"><small>{AI_VIDEO_MODE_LABELS[detail.mode] || detail.mode || '—'}</small></div>
               <section className="ai-video-detail-prompt">
                 <header><strong>本次提示词</strong><button type="button" onClick={copyDetailPrompt} disabled={!detail.prompt}><Copy size={15} />{detailPromptCopied ? '已复制' : '复制提示词'}</button></header>
-                <p>{detail.prompt || '—'}</p>
+                <p translate="no">{detail.prompt || '—'}</p>
               </section>
 
               {detail.status.key !== 'processing' && <section className="ai-video-detail-generation">
@@ -5012,7 +5012,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
               <dl>
                 <div><dt>模型</dt><dd>{detail.model}</dd></div>
                 <div><dt>生成方式</dt><dd>{AI_VIDEO_MODE_LABELS[detail.mode] || detail.mode || '—'}</dd></div>
-                <div><dt>规格</dt><dd>{[detail.duration ? `${detail.duration} 秒` : '', detail.resolution?.toUpperCase(), detail.aspectRatio].filter(Boolean).join(' · ') || '—'}</dd></div>
+                <div><dt>规格</dt><dd>{[detail.duration ? durationFormatter.format(detail.duration) : '', detail.resolution?.toUpperCase(), detail.aspectRatio].filter(Boolean).join(' · ') || '—'}</dd></div>
                 <div><dt>积分</dt><dd>{detail.credits || '—'}</dd></div>
                 <div><dt>结算状态</dt><dd>{detail.settlementStatus || '—'}</dd></div>
                 <div><dt>创建时间</dt><dd>{detail.createdAt || '—'}</dd></div>
@@ -12064,12 +12064,12 @@ const mapAgent = (item = {}, index = 0) => {
 const VIDEO_PROMPT_PRESETS = [
   {
     name: '单人镜头',
-    desc: '保持单个主体的外观与动作连贯，适合独白、人物特写和动作展示。',
+    desc: '独白、人物特写和动作展示',
     guidance: '全片只设一位主要人物。保持外观、服装和道具连贯；为每个镜头写清表情、视线、动作、景别和运镜。有台词时，保留原句并标明说话时机。',
   },
   {
     name: '多人场景',
-    desc: '安排多位角色的站位、动作、对话和镜头切换。',
+    desc: '角色站位、动作和对话',
     guidance: '根据需求安排多位人物。用稳定的角色称呼区分各人的外观、站位和动作；逐镜标注说话人、说话顺序、听者反应和切镜时机，保持视线方向与空间关系连贯。保留用户提供的原台词。',
   },
 ];
@@ -12086,6 +12086,8 @@ const fetchInstructionSetPage = (page, pageSize, cursor, type) => apiFetch('/api
   },
   timeoutMs: 12000,
 });
+
+const isSeedanceBuiltInAgent = (agent) => ['双人对话', '古诗成片'].includes(agent?.name);
 
 function VideoPromptAssistantPicker({ onSelect }) {
   const [agents, setAgents] = useState([]);
@@ -12132,9 +12134,9 @@ function VideoPromptAssistantPicker({ onSelect }) {
       <div className="ai-video-prompt-assistant-options">
         {options.map((agent) => (
           <button type="button" key={agent.id || agent.name} onClick={() => onSelect(agent)}>
-            <strong>{agent.name}</strong>
+            <strong translate={agent.guidance || isSeedanceBuiltInAgent(agent) ? undefined : 'no'}>{agent.name}</strong>
             <ChevronRight size={15} aria-hidden="true" />
-            <small>{agent.desc}</small>
+            {agent.guidance && <small>{agent.desc}</small>}
           </button>
         ))}
       </div>
@@ -13149,7 +13151,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
         ? '现有视频指令已带入输入框，请确认或修改后再发送。'
         : initialPrompt
         ? '热点内容已带入输入框，请确认或修改后再发送。'
-        : agent?.desc || '输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案。',
+        : isVideoPromptAssistant ? '建议写清主体、动作、环境、镜头和氛围' : agent?.desc || '输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案。',
     },
   ]);
   const [loading, setLoading] = useState(false);
@@ -13233,7 +13235,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
         ? '现有视频指令已带入输入框，请确认或修改后再发送。'
         : initialPrompt
         ? '热点内容已带入输入框，请确认或修改后再发送。'
-        : agent?.desc || '输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案。',
+        : isVideoPromptAssistant ? '建议写清主体、动作、环境、镜头和氛围' : agent?.desc || '输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案。',
     }]);
     setInput(initialPrompt);
     setHistoryOpen(false);
@@ -13254,7 +13256,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
     const restoredMessages = normalizeCopyHistoryMessages(result.data);
     setMessages(restoredMessages.length ? restoredMessages : [{
       role: 'assistant',
-      text: agent?.desc || '输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案。',
+      text: isVideoPromptAssistant ? '建议写清主体、动作、环境、镜头和氛围' : agent?.desc || '输入你的产品、活动、场景或诉求，生成可直接用于视频制作的文案。',
     }]);
     setCurrentConversationId(conversationId);
     setCurrentConversationTitle(textOf(conversation.topic || conversation.title || item?.topic || item?.title));
@@ -13460,10 +13462,10 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
   return (
     <div className={`copy-page${isVideoPromptAssistant ? ' copy-page--video-prompt' : ''}`}>
       <header className="copy-header">
-        <button className="outline-top-button" onClick={onBack}><ArrowLeft size={16} />{promptAssistantFromWorkshop ? '返回 AI Video Lab' : '返回创作助手'}</button>
+        <button className="outline-top-button" onClick={onBack}><ArrowLeft size={16} />{promptAssistantFromWorkshop ? '返回 Seedance' : '返回创作助手'}</button>
         <div>
-          <h1>{isVideoPromptAssistant ? (agent?.name || '提示词助手') : '文案生成'}</h1>
-          <span>{agent?.name || 'Creative Agent'}</span>
+          <h1 translate={promptAssistantFromWorkshop && !agent?.guidance && !isSeedanceBuiltInAgent(agent) ? 'no' : undefined}>{isVideoPromptAssistant ? (agent?.name || '提示词助手') : '文案生成'}</h1>
+          {!isVideoPromptAssistant && <span>{agent?.name || 'Creative Agent'}</span>}
         </div>
         {!isVideoPromptAssistant && <button className="copy-history-trigger" onClick={openHistory}><Clock3 size={17} />生成记录</button>}
       </header>
@@ -13577,7 +13579,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
                         {copiedMessageKey === messageKey ? '已复制' : '复制'}
                       </button>
                       <button className="is-use-video-prompt" onClick={() => onUsePrompt?.(message.text)}>
-                        <FileVideo size={16} />{promptAssistantFromWorkshop || agent?.purpose === 'ai-video-instruction-set' ? '去制作' : '去 AI 工作坊'}
+                        <FileVideo size={16} />{promptAssistantFromWorkshop ? '使用提示词' : agent?.purpose === 'ai-video-instruction-set' ? '去制作' : '去 AI 工作坊'}
                       </button>
                     </>
                   ) : <>
@@ -13612,7 +13614,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
         })}
       </section>
       <form className="copy-submit" onSubmit={(event) => { event.preventDefault(); generate(); }}>
-        <textarea ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} placeholder={isVideoPromptAssistant ? '描述主体、动作、场景、镜头、风格与声音要求' : '输入你想生成的文案需求'} />
+        <textarea ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} placeholder={isVideoPromptAssistant ? '描述你想要的画面' : '输入你想生成的文案需求'} />
         <button className="primary-button" disabled={loading || !textOf(input)}>
           <Sparkles size={17} />
           {loading ? '生成中' : '发送'}

@@ -1,3 +1,4 @@
+import { seedanceLocalization, seedanceTraditionalFallbacks } from './seedance-localization.mjs';
 import { workspaceWorkflowOverrides } from './workspace-workflow-overrides.mjs';
 import { statisticsOverrides } from './statistics-overrides.mjs';
 import { workspaceHomeOverrides } from './workspace-home-overrides.mjs';
@@ -2700,7 +2701,10 @@ export const workspaceLocalizationOverrides = Object.fromEntries(Object.entries(
   Object.assign(overrides, affiliateOverrides[locale] || {});
   teamCoreKeys.forEach((key, index) => { overrides[key] = teamCoreRows[locale][index]; });
   Object.assign(overrides, teamDetailedOverrides[locale] || {});
-  Object.assign(overrides, aiVideoEnglishFallbacks);
+  const aiVideoFallbacks = locale === 'zh-CN'
+    ? Object.fromEntries(Object.entries(aiVideoEnglishFallbacks).filter(([key]) => /[\u3400-\u9fff]/.test(key)).map(([key]) => [key, key]))
+    : aiVideoEnglishFallbacks;
+  Object.assign(overrides, aiVideoFallbacks, locale === 'zh-TW' ? seedanceTraditionalFallbacks : {});
   Object.assign(overrides, aiVideoClonedVoiceOverrides[locale] || {});
   Object.assign(overrides, aiVideoPromptAssistantOverrides[locale] || aiVideoPromptAssistantOverrides['en-US']);
   Object.assign(overrides, aiVideoDetailFlowOverrides[locale] || aiVideoDetailFlowOverrides['en-US']);
@@ -2743,5 +2747,6 @@ export const workspaceLocalizationOverrides = Object.fromEntries(Object.entries(
     '团队素材加载失败，请重试。': 'Could not load team media. Try again.',
     '暂无可添加的团队视频，或剩余时长不足。': 'No eligible team clips fit the remaining duration.',
   });
+  Object.assign(overrides, seedanceLocalization[locale]);
   return [locale, overrides];
 }));
