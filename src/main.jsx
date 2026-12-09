@@ -2677,8 +2677,8 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
   );
 }
 
-function ImageStudioPage({ authVersion, onLogin, onUseForDigitalHuman, onOpenBilling, onOpenInfo }) {
-  const [view, setView] = useState('list');
+function ImageStudioPage({ authVersion, onLogin, onUseForDigitalHuman, onOpenBilling, onOpenInfo, initialPrompt = '' }) {
+  const [view, setView] = useState(initialPrompt ? 'create' : 'list');
   const [images, setImages] = useState([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -2692,14 +2692,14 @@ function ImageStudioPage({ authVersion, onLogin, onUseForDigitalHuman, onOpenBil
   const [sceneImage, setSceneImage] = useState(null);
   const [selectedSceneId, setSelectedSceneId] = useState('');
   const [selectedCameraId, setSelectedCameraId] = useState('');
-  const [templatePrompt, setTemplatePrompt] = useState('');
+  const [templatePrompt, setTemplatePrompt] = useState(initialPrompt);
   const [scenePrompt, setScenePrompt] = useState(DEFAULT_IMAGE_SCENE_PROMPT);
   const [imageAgreement, setImageAgreement] = useState(false);
   const [generating, setGenerating] = useState(false);
   const authed = Boolean(getAccessToken());
   const selectedScene = IMAGE_GENERATION_SCENES.find((item) => item.id === selectedSceneId) || null;
   const selectedCamera = IMAGE_CAMERA_LANGUAGES.find((item) => item.id === selectedCameraId) || null;
-  const canGenerate = Boolean(sourceImage && (sceneMode === 'template' ? selectedScene : sceneImage && textOf(scenePrompt)));
+  const canGenerate = Boolean(sourceImage && (sceneMode === 'template' ? selectedScene || textOf(templatePrompt) : sceneImage && textOf(scenePrompt)));
 
   const formatImageDate = (value) => {
     if (!value) return '';
@@ -2814,7 +2814,7 @@ function ImageStudioPage({ authVersion, onLogin, onUseForDigitalHuman, onOpenBil
           prompt: buildPrompt(),
           sceneMode,
           scene_mode: sceneMode,
-          scene: sceneMode === 'template' ? selectedScene?.id : 'custom',
+          scene: sceneMode === 'template' && selectedScene ? selectedScene.id : 'custom',
           sceneId: sceneMode === 'template' ? selectedScene?.id : '',
           scene_id: sceneMode === 'template' ? selectedScene?.id : '',
           cameraLanguage: selectedCamera?.id,
@@ -12146,7 +12146,6 @@ function VideoPromptAssistantPicker({ onSelect }) {
   );
 }
 
-const AI_VIDEO_DIALOGUE_AGENT_NAME = '双人对话';
 const normalizeAgentName = (value) => textOf(value).replace(/\s+/g, '');
 const loadAgentByExactName = async (targetName, errorMessage = '双人对话指令集加载失败，请重试。') => {
   const normalizedTarget = normalizeAgentName(targetName);
@@ -12197,9 +12196,9 @@ const isAIVideoPromptAgent = (agent = {}) => {
     .replace(/\s+/g, '');
   return name === '提示词助手' || name === '导演提示词助手';
 };
-const isAIVideoDialogueAgent = (agent = {}) => normalizeAgentName(
-  agent.name || agent.title || agent.instructionSetTitle || agent.instruction_set_name,
-) === normalizeAgentName(AI_VIDEO_DIALOGUE_AGENT_NAME);
+const isAIVideoSceneAgent = (agent = {}) => /^(单人|多人|双人|古诗词?)(?:镜头|场景|对话|成片|短视频|视频|分镜|口播|提示词|助手|智能体|创作|生成)*$/.test(
+  normalizeAgentName(agent.name || agent.title || agent.instructionSetTitle || agent.instruction_set_name),
+);
 
 function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, onOpenGenerator }) {
   const [agents, setAgents] = useState([]);
@@ -12299,7 +12298,7 @@ function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, o
       window.localStorage.setItem(HOT_TOPIC_FLOW_KEY, JSON.stringify({ ...flow, ...context, autoGenerate: false }));
     }
     setSelected(agent.id);
-    onOpenGenerator(isAIVideoDialogueAgent(agent) ? {
+    onOpenGenerator(isAIVideoSceneAgent(agent) ? {
       ...agent,
       purpose: 'ai-video-instruction-set',
       promptAssistantOrigin: 'assistant',
@@ -12738,12 +12737,12 @@ const selectGeneratedDraftText = (value, { allowUnstructured = true } = {}) => {
   if (draftStart >= 0) return text.slice(draftStart).trim();
   return allowUnstructured ? text : '';
 };
-const normalizeGeneratedStreamPreview = (value) => {
+const normalizeGeneratedStreamPreview = (value, selectDraft = selectGeneratedDraftText) => {
   const partial = extractPartialGeneratedEnvelopeText(value);
-  if (partial) return selectGeneratedDraftText(partial);
+  if (partial) return selectDraft(partial);
   const normalized = normalizeGeneratedText(value);
   if (/^[{[]/.test(normalized)) return '';
-  return selectGeneratedDraftText(normalized);
+  return selectDraft(normalized);
 };
 const mergeGeneratedStreamText = (currentValue, incomingValue) => {
   const current = `${currentValue || ''}`;
@@ -12830,7 +12829,9 @@ const buildTypedPrompt = (prompt, type, agent = {}) => {
     const instruction = buildAIVideoPromptInstruction(prompt, agent.videoContext);
     return agent.guidance ? `${agent.guidance}\n\n${instruction}` : instruction;
   }
-  if (normalizeInstructionType(type).value === '音乐创作') {
+  const creativeType = normalizeInstructionType(type).key;
+  if (creativeType === 'image') return prompt;
+  if (creativeType === 'music') {
     return [
       '请根据用户需求创作一首可直接进入歌曲制作的歌词方案。',
       '请严格按“歌名：”“风格：”“歌词：”三个段落输出。',
@@ -12930,6 +12931,8 @@ const parseGeneratedResult = (value) => {
   };
 };
 async function requestGeneratedCopy({ prompt, topic, agent, messages, conversationId, instructionSetId, signal, onActivity, onProgress }) {
+  const preservePrompt = ['ai-video-prompt', 'ai-video-instruction-set'].includes(agent?.purpose) || agent?.type?.key === 'image';
+  const selectDraft = preservePrompt ? textOf : selectGeneratedDraftText;
   const token = getAccessToken();
   const body = {
     content: buildTypedPrompt(prompt, agent?.type?.value, agent),
@@ -12974,7 +12977,7 @@ async function requestGeneratedCopy({ prompt, topic, agent, messages, conversati
     } catch {
       fallbackReply = parseStreamText(raw);
     }
-    fallbackReply = selectGeneratedDraftText(normalizeGeneratedText(fallbackReply));
+    fallbackReply = selectDraft(normalizeGeneratedText(fallbackReply));
     if (!response.ok || !fallbackReply) throw new Error(getGeneratedFailureMessage(fallbackReply));
     onProgress?.(fallbackReply);
     return {
@@ -13008,7 +13011,7 @@ async function requestGeneratedCopy({ prompt, topic, agent, messages, conversati
     // Delta content is additive: repeated words and spaces are meaningful.
     const isDelta = payload?.choices?.[0]?.delta != null || payload?.delta != null;
     rawReply = isDelta ? rawReply + chunk : mergeGeneratedStreamText(rawReply, chunk);
-    const preview = normalizeGeneratedStreamPreview(rawReply);
+    const preview = normalizeGeneratedStreamPreview(rawReply, selectDraft);
     if (preview && preview !== lastPreview) {
       lastPreview = preview;
       onProgress?.(preview);
@@ -13060,7 +13063,7 @@ async function requestGeneratedCopy({ prompt, topic, agent, messages, conversati
       reply = parseStreamText(transportText);
     }
   }
-  reply = selectGeneratedDraftText(normalizeGeneratedText(reply));
+  reply = selectDraft(normalizeGeneratedText(reply));
   if (streamError || !response.ok || !reply) throw new Error(getGeneratedFailureMessage(streamError || reply));
   return {
     text: reply,
@@ -13138,7 +13141,7 @@ const normalizeCopyHistoryMessages = (data) => {
     .filter((message) => message.text);
 };
 
-function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVideo, onMakeMusic, onUsePrompt }) {
+function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVideo, onMakeMusic, onMakeImage, onUsePrompt }) {
   const [flow] = useState(() => (useHotTopicFlow ? getPendingFlow() : null));
   const isVideoPromptAssistant = agent?.purpose === 'ai-video-prompt' || agent?.purpose === 'ai-video-instruction-set';
   const promptAssistantFromWorkshop = isVideoPromptAssistant && agent?.promptAssistantOrigin !== 'assistant';
@@ -13441,11 +13444,12 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
     onMakeVideo();
   };
   const makeMusic = (message) => {
-    const result = message.script || parseGeneratedResult(message.text);
+    const result = parseGeneratedResult(message.text);
+    const lyrics = findGeneratedSection(message.text, ['【歌词正文】', '歌词正文：', '歌词正文:', '【歌词】', '歌词：', '歌词:']);
     window.localStorage.setItem(MUSIC_PREFILL_KEY, JSON.stringify({
       inputType: 'lyrics',
       title: result.title,
-      lyrics: result.content,
+      lyrics: lyrics || result.content,
       customStyle: result.topic,
       instructionSetId: agent?.id || '',
       instructionSetTitle: agent?.name || '',
@@ -13454,7 +13458,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
     }));
     onMakeMusic();
   };
-  const isMusicAgent = normalizeInstructionType(agent?.type?.value || agent?.type).value === '音乐创作';
+  const creativeType = normalizeInstructionType(agent?.type?.value || agent?.type).key;
   const isProAgent = isProInstructionAgent(agent);
   const agentName = textOf(agent?.name) || '创作助手';
   const agentInitials = Array.from(agentName).slice(0, 2).join('');
@@ -13579,7 +13583,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
                         {copiedMessageKey === messageKey ? '已复制' : '复制'}
                       </button>
                       <button className="is-use-video-prompt" onClick={() => onUsePrompt?.(message.text)}>
-                        <FileVideo size={16} />{promptAssistantFromWorkshop ? '使用提示词' : agent?.purpose === 'ai-video-instruction-set' ? '去制作' : '去 AI 工作坊'}
+                        <FileVideo size={16} />{promptAssistantFromWorkshop ? '使用提示词' : '去 AI 工作坊'}
                       </button>
                     </>
                   ) : <>
@@ -13592,18 +13596,20 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
                         <RefreshCw size={16} />重新生成
                       </button>
                     )}
-                    {message.generated && !message.error && (isMusicAgent ? (
-                    <button className="is-music" onClick={() => makeMusic(message)}><Music2 size={16} />去制作音乐</button>
-                  ) : isProAgent ? (
-                    <>
-                      <button className="is-pro-broadcast" onClick={() => makeVideo(message, 'professional')}><GalleryVerticalEnd size={16} />形象播报 Pro</button>
-                      <button className="is-pro-material" onClick={() => makeVideo(message, 'materialPackage')}><Layers3 size={16} />素材成片 Pro</button>
-                    </>
-                  ) : (
-                    <>
-                      <button className="is-pro-broadcast" onClick={() => makeVideo(message)}><GalleryVerticalEnd size={16} />分镜制作</button>
-                    </>
-                    ))}
+                    {message.generated && !message.error && (
+                      creativeType === 'music' ? (
+                        <button className="is-music" onClick={() => makeMusic(message)}><Music2 size={16} />去制作音乐</button>
+                      ) : creativeType === 'image' ? (
+                        <button className="is-pro-broadcast" onClick={() => onMakeImage(message.text)}><Image size={16} />制作图片</button>
+                      ) : isProAgent ? (
+                        <>
+                          <button className="is-pro-broadcast" onClick={() => makeVideo(message, 'professional')}><GalleryVerticalEnd size={16} />形象播报 Pro</button>
+                          <button className="is-pro-material" onClick={() => makeVideo(message, 'materialPackage')}><Layers3 size={16} />素材成片 Pro</button>
+                        </>
+                      ) : (
+                        <button className="is-pro-broadcast" onClick={() => makeVideo(message)}><GalleryVerticalEnd size={16} />去制作</button>
+                      )
+                    )}
                   </>}
                 </div>
               )}
@@ -14555,6 +14561,7 @@ export default function App() {
   const [editorSeed, setEditorSeed] = useState(null);
   const [generatorAgent, setGeneratorAgent] = useState(null);
   const [imageTrainingSeed, setImageTrainingSeed] = useState(null);
+  const [imagePromptDraft, setImagePromptDraft] = useState('');
   const [assetInitialMode, setAssetInitialMode] = useState('');
   const [assistantUsesHotTopic, setAssistantUsesHotTopic] = useState(false);
   const [aiVideoPromptAssistant, setAIVideoPromptAssistant] = useState(null);
@@ -14653,6 +14660,7 @@ export default function App() {
     setAIVideoPackagingSource(null);
     if (targetId !== 'ai-video') setAIVideoPromptDraft(null);
     setImageTrainingSeed(null);
+    setImagePromptDraft('');
     setAssetInitialMode('');
     setMobileNav(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -14808,18 +14816,13 @@ export default function App() {
                 onLogin={() => setLoginOpen(true)}
                 onMakeVideo={openVideoCreatorPage}
                 onUsePrompt={(text) => {
+                  selectNav('ai-video');
                   setAIVideoPromptDraft({ text, revision: Date.now() });
-                  setGeneratorAgent(null);
-                  setAIVideoPromptAssistant(null);
-                  syncWorkspacePageQuery('ai-video');
-                  setActive('ai-video');
-                  setMobileNav(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                onMakeMusic={() => {
-                  setGeneratorAgent(null);
-                  setActive('music');
-                  setMobileNav(false);
+                onMakeMusic={() => selectNav('music')}
+                onMakeImage={(text) => {
+                  selectNav('image');
+                  setImagePromptDraft(text);
                 }}
               />
             </div>
@@ -14899,6 +14902,7 @@ export default function App() {
             ) : active === 'image' ? (
               <ImageStudioPage
                 authVersion={authVersion}
+                initialPrompt={imagePromptDraft}
                 onLogin={() => setLoginOpen(true)}
                 onOpenBilling={() => { setImageTrainingSeed(null); setActive('billing'); }}
                 onOpenInfo={selectNav}
