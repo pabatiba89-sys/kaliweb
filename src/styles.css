@@ -6795,10 +6795,9 @@ html[dir="rtl"] .legal-back-button svg {
   font-weight: 820;
 }
 
-.agent-page .hot-more {
-  width: 58px;
-  height: 38px;
-  font-size: 19px;
+.agent-refresh-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .agent-flow {

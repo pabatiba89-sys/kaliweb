@@ -12328,7 +12328,15 @@ function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, o
           <h1>{flow ? '选择创作助手' : '创作助手'}</h1>
           <span>Creative Agents</span>
         </div>
-        <button className="hot-more" aria-label="More options">•••</button>
+        <button
+          type="button"
+          className="outline-top-button agent-refresh-button"
+          onClick={() => loadAgents({ nextPage: 1 })}
+          disabled={loading || loadingMore}
+          aria-busy={loading}
+        >
+          <RefreshCw size={16} className={loading ? 'is-spinning' : undefined} aria-hidden="true" />刷新
+        </button>
       </header>
       {flow && (
         <section className="agent-flow">
