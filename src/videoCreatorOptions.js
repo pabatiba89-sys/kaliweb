@@ -23,6 +23,10 @@ const findFlag = (sources, keys) => {
 export const resolveCreatorOptionalMedia = (...sources) => ({
   useBackgroundMusic: parseBoolean(findFlag(sources, ['useBackgroundMusic', 'use_background_music']), true),
   useCover: parseBoolean(findFlag(sources, ['useCover', 'use_cover']), true),
+  watermarkShow: parseBoolean(findFlag(
+    sources.flatMap((source) => [source, source?.processRules, source?.process_rules]),
+    ['watermarkShow', 'watermark_show'],
+  )),
 });
 
 export const buildCreatorOptionalMedia = ({

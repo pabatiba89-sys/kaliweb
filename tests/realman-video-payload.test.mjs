@@ -27,6 +27,7 @@ test('builds a real-person packaging payload without digital-human-only fields',
   assert.equal(payload.cover, 'https://cdn.example.com/video-cover.jpg');
   assert.deepEqual(payload.processRules, {
     resourcePreprocessMethod: 'sliceMerge',
+    watermarkShow: true,
     firstFrameCover: {
       coverSwitch: true,
       imageUrl: 'https://cdn.example.com/video-cover.jpg',
@@ -55,7 +56,7 @@ test('leaves background music unset so the backend can pick one automatically', 
   assert.equal(payload.packRules.materialSwitch, false);
   assert.equal(Object.hasOwn(payload.packRules, 'backgroundMusic'), false);
   assert.equal(payload.coverUrl, '');
-  assert.deepEqual(payload.processRules, { resourcePreprocessMethod: 'sliceMerge' });
+  assert.deepEqual(payload.processRules, { resourcePreprocessMethod: 'sliceMerge', watermarkShow: true });
 });
 
 test('submits an uploaded source video through the existing packaging fields', () => {
@@ -90,6 +91,7 @@ test('keeps the cover template and cover image in separate submission fields', (
   assert.equal(payload.coverTemplatePreviewUrl, 'https://cdn.example.com/template-preview.jpg');
   assert.deepEqual(payload.processRules, {
     resourcePreprocessMethod: 'sliceMerge',
+    watermarkShow: true,
     firstFrameCover: {
       coverSwitch: true,
       templateId: 'cover-template-3',
@@ -122,7 +124,7 @@ test('explicitly disables background music and cover for real-person packaging',
     url: '',
     volume: 0.3,
   });
-  assert.deepEqual(payload.processRules, { resourcePreprocessMethod: 'sliceMerge', firstFrameCover: { coverSwitch: false } });
+  assert.deepEqual(payload.processRules, { resourcePreprocessMethod: 'sliceMerge', watermarkShow: true, firstFrameCover: { coverSwitch: false } });
   assert.equal(payload.shanjianData.useBackgroundMusic, false);
   assert.equal(payload.shanjianData.useCover, false);
 });
@@ -135,4 +137,13 @@ test('sends edited subtitles without changing the remaining packaging payload', 
   assert.deepEqual(topLevel, submitted);
   assert.equal(nested.processRules.resourcePreprocessMethod, 'sliceMerge');
   assert.deepEqual({ ...outer, shanjianData: nested }, buildRealmanPackagingPayload(options));
+});
+
+test('preserves an explicit disabled watermark with optional topic and materials empty', () => {
+  const payload = buildRealmanPackagingPayload({ watermarkShow: false });
+  assert.equal(payload.watermarkShow, false);
+  assert.equal(payload.shanjianData.processRules.watermarkShow, false);
+  assert.equal(payload.tags, '');
+  assert.deepEqual(payload.materials, []);
+  assert.equal(payload.packRules.materialSwitch, false);
 });

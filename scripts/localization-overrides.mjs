@@ -2733,6 +2733,10 @@ export const workspaceLocalizationOverrides = Object.fromEntries(Object.entries(
   });
   if (locale === 'en-US') Object.assign(overrides, musicStyleEnglish);
   if (locale === 'en-US') Object.assign(overrides, {
+    '是否添加 AI 生成水印': 'Add AI-generated watermark',
+    '分镜需要字幕文本，可按需为任意分镜添加素材。': 'Each scene needs captions. Add media to any scene as needed.',
+  });
+  if (locale === 'en-US') Object.assign(overrides, {
     '随机选择': 'Random selection',
     '随机素材': 'Random clips',
     '正在随机选择团队视频…': 'Picking team videos…',

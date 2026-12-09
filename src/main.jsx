@@ -6093,6 +6093,18 @@ function LocalPublisherSetupNotice() {
   );
 }
 
+function VideoWatermarkToggle({ enabled, onToggle }) {
+  return (
+    <article>
+      <span><Sparkles size={19} /></span>
+      <div><strong>是否添加 AI 生成水印</strong></div>
+      <button className={enabled ? 'is-on' : ''} type="button" role="switch" aria-checked={enabled} aria-label="是否添加 AI 生成水印" onClick={onToggle}>
+        <i /><em>{enabled ? '开启' : '关闭'}</em>
+      </button>
+    </article>
+  );
+}
+
 function AIVideoPackagingPage({ sourceVideo, authVersion, language, onBack, onLogin, onCreated }) {
   const [activeSourceVideo, setActiveSourceVideo] = useState(() => (sourceVideo?.videoUrl || sourceVideo?.video_url || sourceVideo?.url) ? sourceVideo : null);
   const sourceUrl = activeSourceVideo?.videoUrl || activeSourceVideo?.video_url || activeSourceVideo?.url || '';
@@ -6107,7 +6119,7 @@ function AIVideoPackagingPage({ sourceVideo, authVersion, language, onBack, onLo
   const sourceSelection = useRef(0);
   const [readingSource, setReadingSource] = useState(false);
   const [selected, setSelected] = useState({ videoTemplate: {}, coverTemplate: {}, music: {} });
-  const [optionalMedia, setOptionalMedia] = useState({ useBackgroundMusic: true, useCover: true });
+  const [optionalMedia, setOptionalMedia] = useState(() => resolveCreatorOptionalMedia());
   const [cover, setCover] = useState(null);
   const [materials, setMaterials] = useState([]);
   const [resources, setResources] = useState({ videoTemplate: [], coverTemplate: [], music: [], material: [], aiVideoMaterial: [], aiImageMaterial: [] });
@@ -6260,7 +6272,6 @@ function AIVideoPackagingPage({ sourceVideo, authVersion, language, onBack, onLo
     if (busy || readingSource || subtitles.isBusy()) return;
     if (!token) { onLogin(); return; }
     if (!form.title.trim()) { setMessage('请输入包装任务标题'); return; }
-    if (!form.topic.trim()) { setMessage('请输入视频话题'); return; }
     if (!sourceUrl && !activeSourceVideo?.file) { setMessage('请上传需要包装的视频'); return; }
     if (!selected.videoTemplate.id) { setMessage('请选择真人口播模板'); return; }
     if (optionalMedia.useCover && !cover) { setMessage('请选择或上传视频封面'); return; }
@@ -6308,6 +6319,7 @@ function AIVideoPackagingPage({ sourceVideo, authVersion, language, onBack, onLo
         subtitle,
         useBackgroundMusic: optionalMedia.useBackgroundMusic,
         useCover: optionalMedia.useCover,
+        watermarkShow: optionalMedia.watermarkShow,
       });
       const paths = ['/api/video/realman-broadcast/create', '/api/video/production/realman-broadcast/create'];
       let result = null;
@@ -6336,7 +6348,7 @@ function AIVideoPackagingPage({ sourceVideo, authVersion, language, onBack, onLo
     <div className="video-creator-page ai-video-packaging-page">
       <header className="video-creator-header"><button className="video-back-button" onClick={onBack} disabled={busy}><ArrowLeft size={18} />{sourceVideo?.returnTo === 'video' ? '返回视频制作' : '返回成片详情'}</button><div><span>REAL PERSON VIDEO PACKAGING</span><h1>真人视频包装</h1><p>直接上传视频或使用 AI 成片，选择真人口播模板、背景音乐和补充素材后提交包装。</p></div><div className="video-creator-progress"><span className="is-done"><Check size={14} />成片</span><i /><span className="is-done"><Check size={14} />包装</span><i /><span>提交</span></div></header>
       {!token ? <div className="video-empty-state"><Cuboid size={38} /><strong>登录后开始包装</strong><p>登录后才能读取模板、素材并提交真人视频包装任务。</p><button className="primary-button" onClick={onLogin}>登录</button></div> : <div className="video-creator-layout"><main className="video-creator-main">
-        <section className="video-creator-section"><div className="video-creator-section__head"><span>01</span><div><h2>选择需要包装的视频</h2><p>AI 成片会自动带入，也可以上传本地视频替换；其他包装规则保持不变。</p></div></div>{sourcePreviewUrl ? <div className="ai-video-packaging-source"><video src={sourcePreviewUrl} poster={activeSourceVideo?.lastFrameUrl || undefined} controls playsInline /><div><strong>{form.title || activeSourceVideo?.title || '待包装视频'}</strong><dl><div><dt>来源</dt><dd>{activeSourceVideo?.origin === 'local' ? '本地上传' : 'AI Video Lab'}</dd></div><div><dt>规格</dt><dd>{[activeSourceVideo?.duration ? `${formatDuration(activeSourceVideo.duration)}` : '', activeSourceVideo?.resolution?.toUpperCase(), activeSourceVideo?.aspectRatio].filter(Boolean).join(' · ') || '—'}</dd></div></dl><label className="ai-video-packaging-source-action"><Upload size={16} />更换视频<input type="file" accept="video/mp4,video/quicktime" disabled={busy} onChange={chooseSourceVideo} /></label></div></div> : <label className="ai-video-packaging-source-empty"><FileVideo size={32} /><strong>上传需要包装的视频</strong><small>支持 mp4 / mov</small><span><Upload size={16} />选择视频</span><input type="file" accept="video/mp4,video/quicktime" disabled={busy} onChange={chooseSourceVideo} /></label>}<div className="video-creator-fields"><label><span>视频标题 <em>必填</em></span><input maxLength={80} value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} placeholder="AI 成片默认使用第一句对白，本地视频可自行修改" /><small>{form.title.length}/80</small></label><label><span>话题 <em>必填</em></span><input maxLength={80} value={form.topic} onChange={(event) => setForm((current) => ({ ...current, topic: event.target.value }))} placeholder="例如：职场沟通、办公室幽默" /><small>{form.topic.length}/80</small></label><label><span>视频语种</span><select translate="no" value={form.language} disabled={busy || Boolean(subtitles.stage)} onChange={(event) => { subtitles.clear(); setForm((current) => ({ ...current, language: event.target.value })); }}>{VOICE_LANGUAGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label} · {option.value}</option>)}</select></label></div></section>
+        <section className="video-creator-section"><div className="video-creator-section__head"><span>01</span><div><h2>选择需要包装的视频</h2><p>AI 成片会自动带入，也可以上传本地视频替换；其他包装规则保持不变。</p></div></div>{sourcePreviewUrl ? <div className="ai-video-packaging-source"><video src={sourcePreviewUrl} poster={activeSourceVideo?.lastFrameUrl || undefined} controls playsInline /><div><strong>{form.title || activeSourceVideo?.title || '待包装视频'}</strong><dl><div><dt>来源</dt><dd>{activeSourceVideo?.origin === 'local' ? '本地上传' : 'AI Video Lab'}</dd></div><div><dt>规格</dt><dd>{[activeSourceVideo?.duration ? `${formatDuration(activeSourceVideo.duration)}` : '', activeSourceVideo?.resolution?.toUpperCase(), activeSourceVideo?.aspectRatio].filter(Boolean).join(' · ') || '—'}</dd></div></dl><label className="ai-video-packaging-source-action"><Upload size={16} />更换视频<input type="file" accept="video/mp4,video/quicktime" disabled={busy} onChange={chooseSourceVideo} /></label></div></div> : <label className="ai-video-packaging-source-empty"><FileVideo size={32} /><strong>上传需要包装的视频</strong><small>支持 mp4 / mov</small><span><Upload size={16} />选择视频</span><input type="file" accept="video/mp4,video/quicktime" disabled={busy} onChange={chooseSourceVideo} /></label>}<div className="video-creator-fields"><label><span>视频标题 <em>必填</em></span><input maxLength={80} value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} placeholder="AI 成片默认使用第一句对白，本地视频可自行修改" /><small>{form.title.length}/80</small></label><label><span>话题 <em>选填</em></span><input maxLength={80} value={form.topic} onChange={(event) => setForm((current) => ({ ...current, topic: event.target.value }))} placeholder="例如：职场沟通、办公室幽默" /><small>{form.topic.length}/80</small></label><label><span>视频语种</span><select translate="no" value={form.language} disabled={busy || Boolean(subtitles.stage)} onChange={(event) => { subtitles.clear(); setForm((current) => ({ ...current, language: event.target.value })); }}>{VOICE_LANGUAGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label} · {option.value}</option>)}</select></label></div></section>
         <section className="video-creator-section realman-subtitles">
           <div className="video-creator-section__head"><span><AudioLines size={18} /></span><div><h2>字幕识别与校对</h2><p>从源视频提取音频并上传识别。校对后的字幕会用在成片里；跳过则按原流程自动识别。</p></div></div>
           <div className="realman-subtitle-actions">
@@ -6352,7 +6364,7 @@ function AIVideoPackagingPage({ sourceVideo, authVersion, language, onBack, onLo
             <RealmanSubtitleEditor groups={subtitles.groups} disabled={busy} onEdit={subtitles.editCharacters} />
           )}
         </section>
-        <section className="video-creator-section"><div className="video-creator-section__head"><span>02</span><div><h2>选择包装配置</h2><p>真人口播模板必选；背景音乐和封面可按需关闭。</p></div>{optionalMedia.useCover && selected.coverTemplate.id && <button className="video-creator-preset-button" onClick={removeCoverTemplate}>清除封面模板</button>}{optionalMedia.useBackgroundMusic && selected.music.id && <button className="video-creator-preset-button" onClick={() => setSelected((current) => ({ ...current, music: {} }))}>改为自动音乐</button>}</div><div className="video-creator-option-toggles"><article><span><Music2 size={19} /></span><div><strong>背景音乐</strong><small>{optionalMedia.useBackgroundMusic ? (selected.music.title || '自动匹配背景音乐') : '关闭'}</small></div><button className={optionalMedia.useBackgroundMusic ? 'is-on' : ''} type="button" role="switch" aria-checked={optionalMedia.useBackgroundMusic} aria-label="是否开启背景音乐" onClick={() => toggleOptionalMedia('useBackgroundMusic')}><i /><em>{optionalMedia.useBackgroundMusic ? '开启' : '关闭'}</em></button></article><article><span><Image size={19} /></span><div><strong>封面</strong><small>{optionalMedia.useCover ? (selected.coverTemplate.title || cover?.title || '封面图片') : '关闭'}</small></div><button className={optionalMedia.useCover ? 'is-on' : ''} type="button" role="switch" aria-checked={optionalMedia.useCover} aria-label="是否使用封面" onClick={() => toggleOptionalMedia('useCover')}><i /><em>{optionalMedia.useCover ? '开启' : '关闭'}</em></button></article></div><div className="video-creator-select-list">{packagingSelectorRows.map(([key, label, hint, Icon]) => { const value = selected[key]; return <button type="button" key={key} onClick={() => setDialogType(key)}><i><Icon size={19} /></i><span><strong>{label}</strong><small>{value.title || hint}</small></span>{value.cover && <img src={value.cover} alt="" />}{key === 'music' && value.audioUrl && <audio src={value.audioUrl} controls onClick={(event) => event.stopPropagation()} />}<ChevronRight size={18} /></button>; })}</div></section>
+        <section className="video-creator-section"><div className="video-creator-section__head"><span>02</span><div><h2>选择包装配置</h2><p>真人口播模板必选；背景音乐和封面可按需关闭。</p></div>{optionalMedia.useCover && selected.coverTemplate.id && <button className="video-creator-preset-button" onClick={removeCoverTemplate}>清除封面模板</button>}{optionalMedia.useBackgroundMusic && selected.music.id && <button className="video-creator-preset-button" onClick={() => setSelected((current) => ({ ...current, music: {} }))}>改为自动音乐</button>}</div><div className="video-creator-option-toggles"><article><span><Music2 size={19} /></span><div><strong>背景音乐</strong><small>{optionalMedia.useBackgroundMusic ? (selected.music.title || '自动匹配背景音乐') : '关闭'}</small></div><button className={optionalMedia.useBackgroundMusic ? 'is-on' : ''} type="button" role="switch" aria-checked={optionalMedia.useBackgroundMusic} aria-label="是否开启背景音乐" onClick={() => toggleOptionalMedia('useBackgroundMusic')}><i /><em>{optionalMedia.useBackgroundMusic ? '开启' : '关闭'}</em></button></article><article><span><Image size={19} /></span><div><strong>封面</strong><small>{optionalMedia.useCover ? (selected.coverTemplate.title || cover?.title || '封面图片') : '关闭'}</small></div><button className={optionalMedia.useCover ? 'is-on' : ''} type="button" role="switch" aria-checked={optionalMedia.useCover} aria-label="是否使用封面" onClick={() => toggleOptionalMedia('useCover')}><i /><em>{optionalMedia.useCover ? '开启' : '关闭'}</em></button></article><VideoWatermarkToggle enabled={optionalMedia.watermarkShow} onToggle={() => toggleOptionalMedia('watermarkShow')} /></div><div className="video-creator-select-list">{packagingSelectorRows.map(([key, label, hint, Icon]) => { const value = selected[key]; return <button type="button" key={key} onClick={() => setDialogType(key)}><i><Icon size={19} /></i><span><strong>{label}</strong><small>{value.title || hint}</small></span>{value.cover && <img src={value.cover} alt="" />}{key === 'music' && value.audioUrl && <audio src={value.audioUrl} controls onClick={(event) => event.stopPropagation()} />}<ChevronRight size={18} /></button>; })}</div></section>
         <section className="video-creator-section"><div className="video-creator-section__head"><span>03</span><div><h2>{optionalMedia.useCover ? '封面与补充素材' : '补充素材'}</h2><p>{optionalMedia.useCover ? '封面图片必填，可本地上传或从 AI 图片选择；补充素材可选，总时长不超过 5 分钟。' : '补充素材可选，总时长不超过 5 分钟。'}</p></div></div><div className={`video-creator-upload-grid ai-video-packaging-upload-grid${optionalMedia.useCover ? '' : ' is-single'}`}>{optionalMedia.useCover && <div className="video-creator-cover"><h3>视频封面 <em>必填</em></h3>{cover ? <div className="video-creator-cover-preview"><img src={cover.previewUrl || cover.url} alt="" /><span><strong>{cover.title}</strong><small>{cover.origin === 'local' ? '本地图片' : 'AI 图片'}</small><button type="button" onClick={removeCover}><Trash2 size={15} />删除</button></span></div> : <div className="ai-video-packaging-cover-empty"><Image size={28} /><strong>请选择视频封面</strong><small>支持 jpg / png / webp</small></div>}<div className="ai-video-packaging-cover-actions"><label><Upload size={17} />{cover?.origin === 'local' ? '本地更换' : '本地上传'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseCover} /></label><button type="button" onClick={() => setDialogType('cover')}><Image size={17} />{cover?.origin === 'ai-image' ? '从 AI 图片更换' : '从 AI 图片选择'}</button></div></div>}<div className="video-creator-material-actions ai-video-packaging-material-actions"><h3>补充素材 <em>可选</em></h3><div><button type="button" onClick={() => setDialogType('material')}><Library size={18} />选择素材</button></div><small>已选 {materials.length} 个 · 总时长 {formatDuration(materialDuration)}</small></div></div>{materials.length > 0 && <div className="video-creator-material-grid">{materials.map((material) => <article key={material.id}><span>{material.previewUrl ? <img src={material.previewUrl} alt="" /> : <Video size={24} />}</span><div><strong>{material.title}</strong><small>{material.type === 'video' ? `视频 · ${formatDuration(material.duration)}` : '图片 · 2 秒'}</small></div><button onClick={() => setMaterials((current) => current.filter((item) => item.id !== material.id))} aria-label="删除素材"><X size={16} /></button></article>)}</div>}</section>
       </main><aside className="video-creator-summary"><span>PACKAGING SUMMARY</span><h2>包装确认</h2><dl><div><dt>标题</dt><dd>{form.title || '未填写'}</dd></div><div><dt>话题</dt><dd>{form.topic || '未填写'}</dd></div><div><dt>源视频</dt><dd>{activeSourceVideo ? (activeSourceVideo.duration ? formatDuration(activeSourceVideo.duration) : '已选择') : '未选择'}</dd></div><div><dt>口播模板</dt><dd>{selected.videoTemplate.title || '未选择'}</dd></div><div><dt>封面模板</dt><dd>{optionalMedia.useCover ? (selected.coverTemplate.title || '未选择') : '关闭'}</dd></div><div><dt>视频封面</dt><dd>{optionalMedia.useCover ? (cover?.title || '未选择') : '关闭'}</dd></div><div><dt>背景音乐</dt><dd>{optionalMedia.useBackgroundMusic ? (selected.music.title || '系统自动匹配') : '关闭'}</dd></div><div><dt>补充素材</dt><dd>{materials.length} 个 / {formatDuration(materialDuration)}</dd></div></dl>{loadingResources && <div className="video-creator-uploading"><RefreshCw className="is-spinning" size={17} />正在加载包装资源…</div>}{uploadProgress && <div className="video-creator-uploading"><RefreshCw className="is-spinning" size={17} />{uploadProgress}</div>}{message && <div className={`video-list-message ${/失败|请|不能|不存在|超过|仅支持|未返回/.test(message) ? 'is-error' : ''}`}>{message}</div>}<div className="video-creator-submit ai-video-packaging-submit"><button className="primary-button" onClick={submit} disabled={busy || loadingResources || readingSource || Boolean(subtitles.stage)}><Cuboid size={17} />{busy ? '提交中…' : '提交包装'}</button></div><p>提交后进入制作队列，可在 Video Studio 的“真人视频包装”查看进度。</p></aside></div>}
       {dialogType && <VideoCreatorDialog type={dialogType} titleOverride={dialogType === 'videoTemplate' ? '选择真人口播模板' : ''} options={resources[dialogType === 'material' ? materialResourceKey : dialogType === 'cover' ? 'aiImageMaterial' : dialogType] || []} selected={dialogType === 'material' ? materials : dialogType === 'cover' ? cover : selected[dialogType]} onRefresh={() => refreshResource(dialogResourceKey)} loading={loadingResources || refreshState[dialogResourceKey]?.loading || false} hasMore={false} loadingMore={false} loadMessage={refreshState[dialogResourceKey]?.message || ''} materialSource={materialSource} onMaterialSourceChange={setMaterialSource} onClose={() => setDialogType('')} onSelect={(option) => chooseResource(dialogType, option)} />}
@@ -8113,9 +8125,7 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
   const [professionalOptions] = useState({
     language: 'zh-CN',
     materialComposition: 'random',
-    showWatermark: true,
     headerSwitch: true,
-    materialSwitch: true,
     subtitleSwitch: true,
     keywordSwitch: true,
     headerLayer: true,
@@ -8549,7 +8559,6 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
       return validationDuration > 300 ? '素材总时长不能超过 5 分钟' : '';
     }
     if (!form.title.trim()) return '请填写标题';
-    if (!form.topic.trim()) return '请填写话题';
     if (modeSnapshot.needsHuman && !selected.human.id) return '请选择数字人形象';
     if (!selected.voice.id) return '请选择声音';
     if (!selected.videoTemplate.id) return modeSnapshot.isMixed ? '请选择混剪剪辑模板' : '请选择视频包装模板';
@@ -8560,12 +8569,10 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
       if (!validScenes.length) return '请至少创建一个分镜';
       const shortScene = validScenes.find((scene) => scene.content.trim().length < 3);
       if (shortScene) return '每个分镜字幕不能少于 3 个字符';
-      if (!getCreatorSceneMaterials(validScenes).length) return '请至少选择一个素材';
       if (validationDuration > 300) return '素材总时长不能超过 5 分钟';
       return '';
     }
     if (!form.script.trim()) return '请填写文案';
-    if (!materials.length) return '请至少选择一个素材';
     if (validationDuration > 300) return '素材总时长不能超过 5 分钟';
     return '';
   };
@@ -8669,16 +8676,18 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
       const humanSubmissionId = needsHuman ? getCreatorHumanSubmissionId(selected.human) : '';
       const customMixcutScenes = submitScenes;
       const scriptContent = isCustomMixcut ? (form.script.trim() || sceneScriptContent) : form.script.trim();
+      const hasMaterials = submitMaterials.length > 0;
+      const watermarkShow = optionalMedia.watermarkShow;
       const customMixcutPackRules = {
         headerSwitch: professionalOptions.headerSwitch,
-        materialSwitch: professionalOptions.materialSwitch,
+        materialSwitch: hasMaterials,
         subtitleSwitch: professionalOptions.subtitleSwitch,
         keywordSwitch: professionalOptions.keywordSwitch,
         backgroundMusic,
       };
       const customMixcutProcessRules = {
         materialComposition: professionalOptions.materialComposition,
-        watermarkShow: professionalOptions.showWatermark,
+        watermarkShow,
         firstFrameCover,
       };
       const customMixcutStructLayers = [{
@@ -8698,8 +8707,8 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
         scene: productionScene,
         templateScene,
         materials: submitMaterials,
-        packRules: { headerSwitch: true, materialSwitch: true, subtitleSwitch: true, keywordSwitch: true, backgroundMusic },
-        processRules: { watermarkShow: true, firstFrameCover },
+        packRules: { headerSwitch: true, materialSwitch: hasMaterials, subtitleSwitch: true, keywordSwitch: true, backgroundMusic },
+        processRules: { watermarkShow, firstFrameCover },
         bgmusic,
         useBackgroundMusic: optionalMediaPayload.useBackgroundMusic,
         useCover: optionalMediaPayload.useCover,
@@ -8745,7 +8754,7 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
         speakerExtra, speaker_extra: speakerExtra, coverTemplateId, coverTemplateName: submitUseCover ? selected.coverTemplate.title : '',
         videoTemplateId: selected.videoTemplate.id, videoTemplateName: selected.videoTemplate.title, scene: productionScene, templateScene,
         materials: submitMaterials, materialList: submitMaterials, material_list: submitMaterials, materialsJson: submitMaterials, materials_json: submitMaterials,
-        is_draft: Boolean(isDraft), bgmusic, useBackgroundMusic: optionalMediaPayload.useBackgroundMusic, useCover: optionalMediaPayload.useCover, shanjianData,
+        watermarkShow, is_draft: Boolean(isDraft), bgmusic, useBackgroundMusic: optionalMediaPayload.useBackgroundMusic, useCover: optionalMediaPayload.useCover, shanjianData,
         ...(creatorConfig.endpoint ? { endpoint: creatorConfig.endpoint } : {}),
         ...activeDraftPayload,
         ...(isCustomMixcut ? {
@@ -8868,6 +8877,7 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
           <i /><em>{useCover ? '开启' : '关闭'}</em>
         </button>
       </article>
+      <VideoWatermarkToggle enabled={optionalMedia.watermarkShow} onToggle={() => toggleOptionalMedia('watermarkShow')} />
     </div>
   );
   const coverPanel = (
@@ -8912,9 +8922,9 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
       {!token ? <div className="video-empty-state"><UserRound size={38} /><strong>登录后开始制作</strong><p>登录后才能读取数字人、声音、素材并提交制作任务。</p><button className="primary-button" onClick={onLogin}>登录</button></div> : <>
         <div className="video-creator-layout">
           <main className="video-creator-main">
-            <section className="video-creator-section"><div className="video-creator-section__head"><span>01</span><div><h2>基础内容</h2><p>{isCustomMixcut ? '标题和话题用于成片包装，总文案可一键拆成分镜。' : isMixed ? '标题和话题用于成片包装，文案用于字幕、关键词和素材编排。' : '标题和话题用于成片包装，文案会由数字人朗读。'}</p></div></div><div className="video-creator-fields"><label><span>标题 <em>必填</em></span><input maxLength={80} value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="请输入视频标题" /><small>{form.title.length}/80</small></label><label><span>话题 <em>必填</em></span><input value={form.topic} onChange={(event) => updateForm('topic', event.target.value)} placeholder="例如：同城获客、门店活动" /></label><label className="is-wide"><span>{isCustomMixcut ? '总文案' : '文案'} {!isCustomMixcut && <em>必填</em>}</span><textarea maxLength={2000} value={form.script} onChange={(event) => updateForm('script', event.target.value)} placeholder={isCustomMixcut ? '可先输入完整文案，再点击按文案拆分' : isMixed ? '请输入混剪视频文案' : '请输入数字人口播文案'} /><small>{form.script.length}/2000</small></label></div></section>
+            <section className="video-creator-section"><div className="video-creator-section__head"><span>01</span><div><h2>基础内容</h2><p>{isCustomMixcut ? '标题和话题用于成片包装，总文案可一键拆成分镜。' : isMixed ? '标题和话题用于成片包装，文案用于字幕、关键词和素材编排。' : '标题和话题用于成片包装，文案会由数字人朗读。'}</p></div></div><div className="video-creator-fields"><label><span>标题 <em>必填</em></span><input maxLength={80} value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="请输入视频标题" /><small>{form.title.length}/80</small></label><label><span>话题 <em>选填</em></span><input value={form.topic} onChange={(event) => updateForm('topic', event.target.value)} placeholder="例如：同城获客、门店活动" /></label><label className="is-wide"><span>{isCustomMixcut ? '总文案' : '文案'} {!isCustomMixcut && <em>必填</em>}</span><textarea maxLength={2000} value={form.script} onChange={(event) => updateForm('script', event.target.value)} placeholder={isCustomMixcut ? '可先输入完整文案，再点击按文案拆分' : isMixed ? '请输入混剪视频文案' : '请输入数字人口播文案'} /><small>{form.script.length}/2000</small></label></div></section>
             <section className="video-creator-section"><div className="video-creator-section__head"><span>02</span><div><h2>选择配置</h2><p>{isCustomMixcut ? '选择声音和包装混剪模板，并设置背景音乐和封面。' : isMixed ? '选择声音、混剪剪辑模板，并设置背景音乐和封面。' : '选择数字人、声音、视频包装，并设置背景音乐和封面。'}</p></div>{shouldShowPackagingPresetPicker(needsHuman) && <button type="button" className="video-creator-preset-button" onClick={() => setDialogType('preset')}>{loadingResources ? <RefreshCw className="is-spinning" size={16} /> : <Layers3 size={16} />}选择已配置</button>}</div>{optionalMediaControls}<div className="video-creator-select-list">{selectorRows.map(({ key, label, hint, icon: Icon }) => { const value = selected[key]; const preview = value.cover; return <button key={key} onClick={() => setDialogType(key)}><i><Icon size={19} /></i><span><strong>{label}</strong><small>{value.title || hint}</small></span>{preview && <img src={preview} alt="" />}{key === 'music' && value.audioUrl && <audio src={value.audioUrl} controls onClick={(event) => event.stopPropagation()} />}<ChevronRight size={18} /></button>; })}</div>{isCustomMixcut && useCover && <div className="video-creator-upload-grid video-creator-cover-grid">{coverPanel}</div>}</section>
-            <section className="video-creator-section"><div className="video-creator-section__head"><span>03</span><div><h2>{isCustomMixcut ? '文案分镜' : useCover ? '封面与素材' : '视频素材'}</h2><p>{isCustomMixcut ? '分镜需要字幕文本，素材可挂在任意分镜，但至少选择 1 个。' : '图片按 2 秒计，单个视频小于 60 秒，总时长不超过 5 分钟。'}</p></div></div>{!isCustomMixcut && <div className={`video-creator-upload-grid${useCover ? '' : ' is-single'}`}>{useCover && coverPanel}<div className="video-creator-material-actions"><h3>视频素材 <em>必填</em></h3>
+            <section className="video-creator-section"><div className="video-creator-section__head"><span>03</span><div><h2>{isCustomMixcut ? '文案分镜' : useCover ? '封面与素材' : '视频素材'}</h2><p>{isCustomMixcut ? '分镜需要字幕文本，可按需为任意分镜添加素材。' : '图片按 2 秒计，单个视频小于 60 秒，总时长不超过 5 分钟。'}</p></div></div>{!isCustomMixcut && <div className={`video-creator-upload-grid${useCover ? '' : ' is-single'}`}>{useCover && coverPanel}<div className="video-creator-material-actions"><h3>视频素材 <em>选填</em></h3>
               <button type="button" className="video-random-material-switch" role="switch" aria-checked={randomMaterialsEnabled} disabled={Boolean(busy)} onClick={toggleRandomMaterials}><Shuffle size={16} /><span>随机选择</span><i aria-hidden="true" /></button>
               <div><button onClick={() => setDialogType('material')}><Library size={18} />选择素材</button><label><Upload size={18} />本地上传<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" onChange={chooseLocalMaterials} /></label></div>{randomMaterialStatus === 'loading' && <small role="status">正在随机选择团队视频…</small>}{randomMaterialStatus === 'error' && <small role="alert">团队素材加载失败，请重试。</small>}{randomMaterialStatus === 'on' && <small role="status">{randomMaterials.length ? <>随机素材 · {formatDuration(randomMaterialDuration)}</> : '暂无可添加的团队视频，或剩余时长不足。'}</small>}<small>已选 {materials.length} 个 · 总时长 {formatDuration(materialDuration)}</small></div></div>}{isCustomMixcut ? <div className="video-scene-builder"><div className="video-scene-builder__toolbar"><button onClick={splitScriptToScenes}><Sparkles size={16} />按文案拆分</button><button onClick={addScene}><Plus size={16} />新增分镜</button><span>{scenes.length} 个分镜 · {sceneMaterialCount} 个素材 · {formatDuration(materialDuration)}</span></div><div className="video-scene-list">{scenes.map((scene, index) => <article className="video-scene-card" key={scene.id}><header><span>分镜 {index + 1}</span><button onClick={() => removeScene(scene.id)} disabled={scenes.length <= 1} aria-label="删除分镜"><Trash2 size={15} /></button></header><label><span>字幕文本 <em>必填</em></span><textarea value={scene.content} onChange={(event) => changeSceneContent(scene.id, event.target.value)} onKeyDown={(event) => handleSceneKeyDown(event, scene.id)} placeholder="按回车从光标处分成两个分镜" /></label><div className="video-scene-actions"><button onClick={() => { setActiveSceneId(scene.id); setDialogType('material'); }}><Library size={16} />选择素材</button><label><Upload size={16} />本地上传<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" onChange={(event) => chooseLocalMaterials(event, scene.id)} /></label><small>{(scene.materials || []).length} 个素材</small></div>{(scene.materials || []).length > 0 && <div className="video-creator-material-grid video-scene-material-grid">{scene.materials.map((material) => <article key={`${scene.id}-${material.id}`}><span>{material.type === 'video' && material.file ? <video src={material.previewUrl} muted playsInline /> : material.previewUrl ? <img src={material.previewUrl} alt="" /> : <Video size={24} />}</span><div><strong>{material.title}</strong><small>{material.type === 'video' ? `视频 · ${formatDuration(material.duration)}` : '图片 · 2 秒'}</small></div><button onClick={() => removeSceneMaterial(scene.id, material.id)} aria-label="删除素材"><X size={16} /></button></article>)}</div>}</article>)}</div></div> : materials.length > 0 && <div className="video-creator-material-grid">{materials.map((material) => <article key={material.id}><span>{material.type === 'video' && material.file ? <video src={material.previewUrl} muted playsInline /> : material.previewUrl ? <img src={material.previewUrl} alt="" /> : <Video size={24} />}</span><div><strong>{material.title}</strong><small>{material.type === 'video' ? `视频 · ${formatDuration(material.duration)}` : '图片 · 2 秒'}</small></div><button onClick={() => removeMaterial(material.id)} aria-label="删除素材"><X size={16} /></button></article>)}</div>}</section>
           </main>

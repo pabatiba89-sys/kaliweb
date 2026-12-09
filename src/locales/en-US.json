@@ -1853,5 +1853,7 @@
   "随机素材": "Random clips",
   "正在随机选择团队视频…": "Picking team videos…",
   "团队素材加载失败，请重试。": "Could not load team media. Try again.",
-  "暂无可添加的团队视频，或剩余时长不足。": "No eligible team clips fit the remaining duration."
+  "暂无可添加的团队视频，或剩余时长不足。": "No eligible team clips fit the remaining duration.",
+  "是否添加 AI 生成水印": "Add AI-generated watermark",
+  "分镜需要字幕文本，可按需为任意分镜添加素材。": "Each scene needs captions. Add media to any scene as needed."
 }

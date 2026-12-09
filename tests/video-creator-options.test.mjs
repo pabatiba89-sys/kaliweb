@@ -10,16 +10,18 @@ test('defaults background music and cover options to enabled', () => {
   assert.deepEqual(resolveCreatorOptionalMedia(), {
     useBackgroundMusic: true,
     useCover: true,
+    watermarkShow: true,
   });
 });
 
 test('restores disabled optional media flags from saved payloads', () => {
   assert.deepEqual(resolveCreatorOptionalMedia(
     { useBackgroundMusic: false },
-    { useCover: '0' },
+    { useCover: '0', processRules: { watermarkShow: false } },
   ), {
     useBackgroundMusic: false,
     useCover: false,
+    watermarkShow: false,
   });
 });
 

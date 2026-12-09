@@ -23,6 +23,7 @@ export const buildRealmanPackagingPayload = ({
   subtitle,
   useBackgroundMusic = true,
   useCover = true,
+  watermarkShow = true,
 } = {}) => {
   const videoUrl = cleanText(sourceVideo.videoUrl || sourceVideo.video_url || sourceVideo.url);
   const templateId = cleanText(template.id || template.styleId || template.style_id || template.videoTemplateId || template.video_template_id);
@@ -60,7 +61,8 @@ export const buildRealmanPackagingPayload = ({
         }
       : {};
 
-  const processRules = { ...coverRules, resourcePreprocessMethod: 'sliceMerge' };
+  const showWatermark = Boolean(watermarkShow);
+  const processRules = { ...coverRules, resourcePreprocessMethod: 'sliceMerge', watermarkShow: showWatermark };
   const subtitleFields = Array.isArray(subtitle) && subtitle.length ? { subtitle } : {};
 
   return {
@@ -83,6 +85,7 @@ export const buildRealmanPackagingPayload = ({
     coverTemplatePreviewUrl,
     useBackgroundMusic: backgroundMusicEnabled,
     useCover: coverEnabled,
+    watermarkShow: showWatermark,
     language: cleanText(language) || 'zh-CN',
     duration,
     durationSeconds: duration,
