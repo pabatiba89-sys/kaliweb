@@ -13614,8 +13614,19 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
         })}
       </section>
       <form className="copy-submit" onSubmit={(event) => { event.preventDefault(); generate(); }}>
-        <textarea ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} placeholder={isVideoPromptAssistant ? '描述你想要的画面' : '输入你想生成的文案需求'} />
-        <button className="primary-button" disabled={loading || !textOf(input)}>
+        <textarea
+          ref={inputRef}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
+            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            event.preventDefault();
+            if (!event.repeat && !loading && textOf(input)) event.currentTarget.form?.requestSubmit();
+          }}
+          placeholder={isVideoPromptAssistant ? '描述你想要的画面' : '输入你想生成的文案需求'}
+        />
+        <button type="submit" className="primary-button" disabled={loading || !textOf(input)}>
           <Sparkles size={17} />
           {loading ? '生成中' : '发送'}
         </button>
