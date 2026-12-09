@@ -4148,6 +4148,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
   const [videoMeta, setVideoMeta] = useState({ page: 1, total: 0 });
   const [loading, setLoading] = useState({ models: true, tasks: true, videos: true });
   const [busy, setBusy] = useState('');
+  const [promptAssistantOpen, setPromptAssistantOpen] = useState(false);
   const [message, setMessage] = useState({ text: '', error: false });
   const [uploadState, setUploadState] = useState({ key: '', progress: 0 });
   const [aiImagePicker, setAiImagePicker] = useState({ open: false, items: [], page: 1, hasMore: false, loading: false, loadingMore: false, message: '' });
@@ -4186,28 +4187,23 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
     setQuote(null);
     setQuoteError('');
   };
-  const openDialoguePromptAssistant = async () => {
+  const togglePromptAssistants = () => {
     if (!authed) {
       onLogin();
       return;
     }
-    if (busy) return;
-    setBusy('prompt-assistant');
-    setNotice('');
-    try {
-      await onOpenPromptAssistant?.({
-        prompt: form.prompt,
-        model: selectedModel.name || selectedModel.key,
-        duration: form.duration,
-        resolution: form.resolution,
-        aspectRatio: form.aspectRatio,
-        generateAudio: form.generateAudio,
-      });
-    } catch (error) {
-      setNotice(error?.message || '双人对话指令集加载失败，请重试。', true);
-    } finally {
-      setBusy('');
-    }
+    setPromptAssistantOpen((open) => !open);
+  };
+  const selectPromptAssistant = (agent) => {
+    setPromptAssistantOpen(false);
+    onOpenPromptAssistant?.(agent, {
+      prompt: form.prompt,
+      model: selectedModel.name || selectedModel.key,
+      duration: form.duration,
+      resolution: form.resolution,
+      aspectRatio: form.aspectRatio,
+      generateAudio: form.generateAudio,
+    });
   };
 
   useEffect(() => {
@@ -4909,14 +4905,16 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
                 <button
                   type="button"
                   className="ai-video-prompt-assistant-button"
-                  onClick={openDialoguePromptAssistant}
+                  onClick={togglePromptAssistants}
+                  aria-expanded={promptAssistantOpen && authed}
+                  aria-controls={promptAssistantOpen && authed ? 'ai-video-prompt-assistants' : undefined}
                   disabled={Boolean(busy)}
                 >
-                  {busy === 'prompt-assistant' ? <RefreshCw className="is-spinning" size={15} /> : <Sparkles size={15} />}
-                  {busy === 'prompt-assistant' ? '加载中…' : 'AI 提示词助手'}
+                  <Sparkles size={15} />AI 提示词助手<ChevronDown size={14} />
                 </button>
               </div>
             </div>
+            {promptAssistantOpen && authed && <VideoPromptAssistantPicker key={authVersion} onSelect={selectPromptAssistant} />}
             <textarea ref={promptRef} className="ai-video-prompt" value={form.prompt} onChange={(event) => updateForm('prompt', event.target.value)} placeholder="例如：A woman walking through a neon city street, cinematic tracking shot, reflections on wet pavement..." />
 
             <div className="ai-video-section-head"><span>03</span><div><strong>生成参数</strong><small>{selectedModel.name}</small></div></div>
@@ -12063,6 +12061,89 @@ const mapAgent = (item = {}, index = 0) => {
     isOwn: isOwnAgent(item),
   };
 };
+const VIDEO_PROMPT_PRESETS = [
+  {
+    name: '单人镜头',
+    desc: '保持单个主体的外观与动作连贯，适合独白、人物特写和动作展示。',
+    guidance: '全片只设一位主要人物。保持外观、服装和道具连贯；为每个镜头写清表情、视线、动作、景别和运镜。有台词时，保留原句并标明说话时机。',
+  },
+  {
+    name: '多人场景',
+    desc: '安排多位角色的站位、动作、对话和镜头切换。',
+    guidance: '根据需求安排多位人物。用稳定的角色称呼区分各人的外观、站位和动作；逐镜标注说话人、说话顺序、听者反应和切镜时机，保持视线方向与空间关系连贯。保留用户提供的原台词。',
+  },
+];
+
+const fetchInstructionSetPage = (page, pageSize, cursor, type) => apiFetch('/api/instruction_sets', {
+  params: {
+    page,
+    page_size: pageSize,
+    pageSize,
+    limit: pageSize,
+    include_total: true,
+    type,
+    ...(cursor ? { start_cursor: cursor, cursor, sid: cursor } : {}),
+  },
+  timeoutMs: 12000,
+});
+
+function VideoPromptAssistantPicker({ onSelect }) {
+  const [agents, setAgents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const catalog = new Map();
+      const pageSize = 100;
+      let cursor = '';
+      for (let page = 1; page <= 50; page += 1) {
+        const result = await fetchInstructionSetPage(page, pageSize, cursor, '视频创作');
+        if (!active) return;
+        if (!result.ok) {
+          setError('智能体列表加载失败。');
+          break;
+        }
+        const list = getAgentList(result);
+        const count = catalog.size;
+        list.forEach((item, index) => {
+          const agent = mapAgent(item, (page - 1) * pageSize + index);
+          catalog.set(agent.id, agent);
+        });
+        if (!getAgentHasMore({ result, page, list, uniqueCount: catalog.size - count, loadedCount: catalog.size, cursor })) break;
+        const nextCursor = getAgentNextCursor(result);
+        cursor = nextCursor !== cursor ? nextCursor : '';
+      }
+      setAgents([...catalog.values()].filter((agent) => agent.type.key === 'video'));
+      setLoading(false);
+    };
+    load();
+    return () => { active = false; };
+  }, [attempt]);
+
+  const options = [
+    ...VIDEO_PROMPT_PRESETS.filter((preset) => !agents.some((agent) => agent.name === preset.name)),
+    ...agents,
+  ];
+  return (
+    <section id="ai-video-prompt-assistants" className="ai-video-prompt-assistants" aria-label="选择提示词助手">
+      <div className="ai-video-prompt-assistant-options">
+        {options.map((agent) => (
+          <button type="button" key={agent.id || agent.name} onClick={() => onSelect(agent)}>
+            <strong>{agent.name}</strong>
+            <ChevronRight size={15} aria-hidden="true" />
+            <small>{agent.desc}</small>
+          </button>
+        ))}
+      </div>
+      {loading && <p role="status">正在加载视频创作智能体…</p>}
+      {error && <p role="status">{error}<button type="button" className="outline-button" onClick={() => { setError(''); setLoading(true); setAttempt((count) => count + 1); }}>重试</button></p>}
+    </section>
+  );
+}
+
 const AI_VIDEO_DIALOGUE_AGENT_NAME = '双人对话';
 const normalizeAgentName = (value) => textOf(value).replace(/\s+/g, '');
 const loadAgentByExactName = async (targetName, errorMessage = '双人对话指令集加载失败，请重试。') => {
@@ -12074,17 +12155,7 @@ const loadAgentByExactName = async (targetName, errorMessage = '双人对话指�
   let loadedCount = 0;
 
   while (page <= 50) {
-    const result = await apiFetch('/api/instruction_sets', {
-      params: {
-        page,
-        page_size: pageSize,
-        pageSize,
-        limit: pageSize,
-        include_total: true,
-        ...(cursor ? { start_cursor: cursor, cursor, sid: cursor } : {}),
-      },
-      timeoutMs: 12000,
-    });
+    const result = await fetchInstructionSetPage(page, pageSize, cursor);
     if (!result.ok) throw new Error(getResultMessage(result, errorMessage));
 
     const received = getAgentList(result).map((item, index) => mapAgent(item, (page - 1) * pageSize + index));
@@ -12228,7 +12299,7 @@ function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, o
     setSelected(agent.id);
     onOpenGenerator(isAIVideoDialogueAgent(agent) ? {
       ...agent,
-      purpose: 'ai-video-dialogue-prompt',
+      purpose: 'ai-video-instruction-set',
       promptAssistantOrigin: 'assistant',
     } : isAIVideoPromptAgent(agent) ? {
       ...agent,
@@ -12752,9 +12823,10 @@ const isProInstructionAgent = (agent = {}) => {
   return /(?:^|[\s_-])pro$|pro(?:\s|$)|专业版|高阶/.test(suffixSource);
 };
 const buildTypedPrompt = (prompt, type, agent = {}) => {
-  if (agent?.purpose === 'ai-video-dialogue-prompt') return prompt;
+  if (agent?.purpose === 'ai-video-instruction-set') return prompt;
   if (agent?.purpose === 'ai-video-prompt') {
-    return buildAIVideoPromptInstruction(prompt, agent.videoContext);
+    const instruction = buildAIVideoPromptInstruction(prompt, agent.videoContext);
+    return agent.guidance ? `${agent.guidance}\n\n${instruction}` : instruction;
   }
   if (normalizeInstructionType(type).value === '音乐创作') {
     return [
@@ -13066,7 +13138,7 @@ const normalizeCopyHistoryMessages = (data) => {
 
 function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVideo, onMakeMusic, onUsePrompt }) {
   const [flow] = useState(() => (useHotTopicFlow ? getPendingFlow() : null));
-  const isVideoPromptAssistant = agent?.purpose === 'ai-video-prompt' || agent?.purpose === 'ai-video-dialogue-prompt';
+  const isVideoPromptAssistant = agent?.purpose === 'ai-video-prompt' || agent?.purpose === 'ai-video-instruction-set';
   const promptAssistantFromWorkshop = isVideoPromptAssistant && agent?.promptAssistantOrigin !== 'assistant';
   const initialPrompt = isVideoPromptAssistant ? textOf(agent?.initialPrompt) : flow?.prompt || flow?.topic || '';
   const [input, setInput] = useState(initialPrompt);
@@ -13505,7 +13577,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
                         {copiedMessageKey === messageKey ? '已复制' : '复制'}
                       </button>
                       <button className="is-use-video-prompt" onClick={() => onUsePrompt?.(message.text)}>
-                        <FileVideo size={16} />{agent?.purpose === 'ai-video-dialogue-prompt' ? '去制作' : '去 AI 工作坊'}
+                        <FileVideo size={16} />{promptAssistantFromWorkshop || agent?.purpose === 'ai-video-instruction-set' ? '去制作' : '去 AI 工作坊'}
                       </button>
                     </>
                   ) : <>
@@ -14857,12 +14929,10 @@ export default function App() {
                       setAIVideoPackagingSource({ ...video, returnTo: 'ai-video' });
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    onOpenPromptAssistant={async (context) => {
-                      const dialogueAgent = await loadAgentByExactName(AI_VIDEO_DIALOGUE_AGENT_NAME);
-                      if (!dialogueAgent) throw new Error('未找到「双人对话」指令集，请确认该指令集已启用。');
+                    onOpenPromptAssistant={(agent, context) => {
                       setAIVideoPromptAssistant({
-                        ...dialogueAgent,
-                        purpose: 'ai-video-dialogue-prompt',
+                        ...agent,
+                        purpose: agent.id ? 'ai-video-instruction-set' : 'ai-video-prompt',
                         promptAssistantOrigin: 'ai-video',
                         initialPrompt: context.prompt,
                         videoContext: context,

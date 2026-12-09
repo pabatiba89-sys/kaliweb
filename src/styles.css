@@ -17957,6 +17957,58 @@ html[dir="rtl"] .training-submit-progress__fill {
   transform: translateY(-1px);
 }
 
+.ai-video-prompt-assistants {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #dae8e4;
+  border-radius: 16px;
+  background: #f5faf8;
+}
+
+.ai-video-prompt-assistant-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+}
+
+.ai-video-prompt-assistant-options button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid #dae8e4;
+  border-radius: 12px;
+  background: #fff;
+  color: #234b41;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ai-video-prompt-assistant-options button:hover,
+.ai-video-prompt-assistant-options button:focus-visible {
+  border-color: #65b9a5;
+  background: #effaf6;
+}
+
+.ai-video-prompt-assistant-options small {
+  grid-column: 1 / -1;
+  color: #58736b;
+  overflow-wrap: anywhere;
+}
+
+.ai-video-prompt-assistants p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #58736b;
+  font-size: 12px;
+}
+
 .ai-video-model-row {
   display: grid;
   grid-template-columns: minmax(230px, 0.75fr) minmax(0, 1.25fr);
