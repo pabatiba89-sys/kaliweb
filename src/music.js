@@ -201,23 +201,74 @@ const parseLrc = (source) => {
   return lyrics.sort((first, second) => first.start - second.start);
 };
 
+const LYRIC_SECTION = /^\[[^\]]+\]$|^【[^】]+】$|^\([^)]*\)$|^（[^）]*）$/u;
+
+const timestampInSeconds = (milliseconds, seconds) => {
+  const value = milliseconds ?? seconds;
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return undefined;
+  const timestamp = Number(value);
+  if (!Number.isFinite(timestamp) || timestamp < 0) return undefined;
+  return milliseconds != null ? timestamp / 1000 : timestamp;
+};
+
+const readLyricTime = (line) => {
+  const start = timestampInSeconds(line?.startMs ?? line?.start_ms, line?.startS ?? line?.start_s ?? line?.startSeconds ?? line?.start_seconds);
+  const end = timestampInSeconds(line?.endMs ?? line?.end_ms, line?.endS ?? line?.end_s ?? line?.endSeconds ?? line?.end_seconds);
+  return { start, end: end > start ? end : undefined };
+};
+
+function parseAlignedLyrics(words) {
+  const lines = [];
+  let current = null;
+  const appendLine = () => {
+    if (current?.text.trim()) lines.push({ ...current, text: current.text.trim() });
+    current = null;
+  };
+  for (const word of words) {
+    if (word?.success === false || typeof word?.word !== 'string') continue;
+    const { start, end } = readLyricTime(word);
+    if (start === undefined || end === undefined) continue;
+    const parts = word.word.split(/\r?\n/);
+    parts.forEach((part, index) => {
+      if (index > 0) appendLine();
+      const text = part.trim();
+      if (LYRIC_SECTION.test(text)) {
+        appendLine();
+        lines.push({ text, section: true });
+        return;
+      }
+      if (current && start - current.end > 1.25) appendLine();
+      if (!current && text) current = { text: '', start, end };
+      if (!current) return;
+      current.text += part;
+      current.end = end;
+    });
+  }
+  appendLine();
+  return lines;
+}
+
 export function getMusicTrackLyrics(track, music) {
   const raw = track?.raw || {};
   const result = raw.result_data || raw.resultData || {};
   const request = music.raw?.request || music.raw?.result_data?.request || music.raw?.related?.result_data?.request || {};
-  if ([true, 1, 'true', '1'].includes(request.instrumental)) return { lines: [], estimated: false };
+  if ([true, 1, 'true', '1'].includes(request.instrumental)) return { lines: [], synced: false };
   const values = [raw, result];
   for (const value of values) {
+    const aligned = value.alignedWords ?? value.aligned_words;
+    if (Array.isArray(aligned)) {
+      const lines = parseAlignedLyrics(aligned);
+      if (lines.some((line) => !line.section && line.start !== undefined)) return { lines, synced: true };
+    }
     for (const source of [value.lyricLines, value.lyric_lines, value.timedLyrics, value.timed_lyrics]) {
       if (!Array.isArray(source)) continue;
       const lines = source.flatMap((line) => {
         const text = String(line?.text || line?.line || '').trim();
-        const timestamp = line?.startMs ?? line?.start_ms ?? line?.startSeconds ?? line?.start_seconds;
-        const start = Number(timestamp);
-        if (!text || timestamp == null || timestamp === '' || !Number.isFinite(start) || start < 0) return [];
-        return [{ text, start: line.startMs != null || line.start_ms != null ? start / 1000 : start }];
-      }).sort((first, second) => first.start - second.start);
-      if (lines.length) return { lines, estimated: false };
+        const { start, end } = readLyricTime(line);
+        if (!text || start === undefined) return [];
+        return [{ text, start, end, section: LYRIC_SECTION.test(text) }];
+      }).sort((first, second) => (first.start ?? 0) - (second.start ?? 0));
+      if (lines.some((line) => !line.section && line.start !== undefined)) return { lines, synced: true };
     }
   }
   const sources = values.flatMap((value) => [value.lrc, value.lyrics, value.lyric]);
@@ -228,25 +279,12 @@ export function getMusicTrackLyrics(track, music) {
   const texts = sources.filter((source) => typeof source === 'string' && source.trim());
   for (const text of texts) {
     const timed = parseLrc(text);
-    if (timed.length) return { lines: timed, estimated: false };
+    if (timed.length) return { lines: timed, synced: true };
   }
   const text = texts[0] || '';
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => ({
     text: line,
-    section: /^\[[^\]]+\]$|^【[^】]+】$|^\([^)]*\)$|^（[^）]*）$/u.test(line),
+    section: LYRIC_SECTION.test(line),
   }));
-  return { lines, estimated: lines.some((line) => !line.section) };
-}
-
-export function getMusicLyricTimeline(lyrics, duration) {
-  if (!lyrics.estimated || !Number.isFinite(duration) || duration <= 0) return lyrics.lines;
-  const weights = lyrics.lines.map((line) => line.section ? 0 : Math.max(4, Array.from(line.text).length));
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
-  let elapsed = 0;
-  return lyrics.lines.map((line, index) => {
-    if (line.section) return line;
-    const start = duration * (0.04 + 0.92 * elapsed / total);
-    elapsed += weights[index];
-    return { ...line, start };
-  });
+  return { lines, synced: false };
 }

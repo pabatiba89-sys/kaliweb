@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Music2, Pause, Play, SkipBack, SkipForward, Video } from 'lucide-react';
-import { getMusicLyricTimeline, getMusicTrackLyrics } from './music.js';
+import { getMusicTrackLyrics } from './music.js';
 
 function SongArt({ url, className }) {
   return (
@@ -32,9 +32,9 @@ export default function MusicDetailPlayer({ music, creatingVideoId, onMakeVideo,
   const model = track?.raw?.model_name || track?.raw?.modelName || music.raw?.model || music.raw?.related?.model;
   const author = track?.raw?.author || music.raw?.author;
   const { time, duration, playing, error } = media;
-  const lyrics = useMemo(() => getMusicTrackLyrics(track, music), [track, music]);
-  const lines = useMemo(() => getMusicLyricTimeline(lyrics, duration), [lyrics, duration]);
-  const activeLine = lines.findLastIndex((line) => line.start != null && line.start <= time);
+  const { lines, synced } = useMemo(() => getMusicTrackLyrics(track, music), [track, music]);
+  const activeLine = synced ? lines.findLastIndex((line) => !line.section && line.start != null && line.start <= time) : -1;
+  const highlightedLine = activeLine >= 0 && (lines[activeLine].end == null || time < lines[activeLine].end) ? activeLine : -1;
 
   useEffect(() => {
     if (!trackId || autoPlayRef.current !== trackId) return;
@@ -45,15 +45,11 @@ export default function MusicDetailPlayer({ music, creatingVideoId, onMakeVideo,
   useEffect(() => {
     const viewport = lyricsRef.current;
     const line = activeLineRef.current;
-    if (!viewport) return;
-    if (!line) {
-      viewport.scrollTop = 0;
-      return;
-    }
+    if (!viewport || !line) return;
     const top = line.offsetTop - (viewport.clientHeight - line.offsetHeight) / 2;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     viewport.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
-  }, [activeLine, trackId]);
+  }, [highlightedLine, trackId]);
 
   if (!track) return children;
 
@@ -127,10 +123,10 @@ export default function MusicDetailPlayer({ music, creatingVideoId, onMakeVideo,
 
       <div className="song-detail-content">
         <section className="song-lyrics">
-          <header><h3>歌词</h3>{lyrics.estimated && <span>歌词进度为估算</span>}</header>
-          {lines.length ? <div className="song-lyrics-scroll" ref={lyricsRef} tabIndex={0} aria-label="歌词">
+          <header><h3>歌词</h3>{lines.length > 0 && !synced && <span>此版本暂无歌词时间码</span>}</header>
+          {lines.length ? <div className="song-lyrics-scroll" key={trackId} ref={lyricsRef} tabIndex={0} aria-label="歌词">
             {lines.map((line, index) => (
-              <p key={index} translate="no" ref={index === activeLine ? activeLineRef : undefined} className={line.section ? 'is-section' : undefined} aria-current={index === activeLine ? 'true' : undefined}>{line.text}</p>
+              <p key={index} translate="no" ref={index === highlightedLine ? activeLineRef : undefined} className={line.section ? 'is-section' : undefined} aria-current={index === highlightedLine ? 'true' : undefined}>{line.text}</p>
             ))}
           </div> : <p className="song-lyrics-empty">暂无歌词</p>}
         </section>
