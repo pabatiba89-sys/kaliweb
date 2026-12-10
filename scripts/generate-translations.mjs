@@ -10,6 +10,8 @@ const sourcePaths = [
   new URL('../src/main.jsx', import.meta.url),
   new URL('../src/pageConfig.js', import.meta.url),
   new URL('../src/api.js', import.meta.url),
+  new URL('../src/VideoRemixPage.jsx', import.meta.url),
+  new URL('../src/videoRemix.js', import.meta.url),
 ];
 const outputDirectory = new URL('../src/locales/', import.meta.url);
 const localeTargets = {
@@ -578,7 +580,9 @@ const texts = [...phrases].sort((a, b) => a.localeCompare(b, 'en'));
 const missingOnly = process.argv.includes('--missing-only');
 const changedOnly = process.argv.includes('--changed-only');
 const requestedScope = process.argv.find((argument) => argument.startsWith('--scope='))?.split('=')[1];
+const remixSource = await fs.readFile(new URL('../src/VideoRemixPage.jsx', import.meta.url), 'utf8') + await fs.readFile(new URL('../src/videoRemix.js', import.meta.url), 'utf8');
 const translationScopes = {
+  remix: new Set(texts.filter((text) => remixSource.includes(text) || ['Viral Remix', '返回爆款复刻', '参考文案已带入输入框，请确认或修改后再发送。'].includes(text))),
   credits: new Set([
     '1 credit',
     '1 credit / second',
