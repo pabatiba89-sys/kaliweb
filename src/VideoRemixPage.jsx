@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FileVideo, RefreshCw, Video, Bot, Link } from 'lucide-react';
 import { apiFetch, getAccessToken, uploadFile } from './api.js';
 import { extractVideoAudio, VIDEO_AUDIO_MAX_BYTES } from './videoAudio.js';
-import { parseVideoShare, remixTranscript, remixVideoDraft } from './videoRemix.js';
+import { parseVideoShare, remixTranscript, remixVideoDraft, remixPlatforms, remixStage, mergeRemixHistory } from './videoRemix.js';
 import { translateStatic, useLocaleCatalog } from './i18n';
 import { remixEnglish } from './videoRemixCopy.js';
 import './videoRemix.css';
@@ -17,6 +17,11 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
   const [file, setFile] = useState(null);
   const [mode, setMode] = useState('link');
   const [caps, setCaps] = useState(null);
+  const [serviceLoading, setServiceLoading] = useState(false);
+  const [serviceError, setServiceError] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [saveState, setSaveState] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [draft, setDraft] = useState({ text: '', title: '', original: '', id: '' });
@@ -27,57 +32,104 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
   const requestKeys = useRef(new Map());
   const uncertain = useRef(new Set());
   const input = useRef(null);
-  const editTimer = useRef(null);
+  const editTimers = useRef(new Map());
+  const serviceRequest = useRef(0);
+  const historyRequest = useRef(0);
   const cloudEdits = useRef(new Map());
+  const pendingSaves = useRef(new Map());
   useEffect(() => {
     const generation = ++alive.current;
     setScope(''); setRecords([]); currentRecords.current = []; setDraft({ text: '', title: '', original: '', id: '' }); setError(''); setBusy(''); setFile(null); setShare('');
-    lock.current = false;
+    lock.current = false; requestKeys.current.clear(); uncertain.current.clear();
+    setHistoryError(false); setHistoryLoading(false); setSaveState('');
     if (token) crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)).then(async (hash) => {
       if (alive.current !== generation) return;
       const key = 'kali-remix-' + Array.from(new Uint8Array(hash)).map((v) => v.toString(16).padStart(2, '0')).join('');
       let saved = [];
       try { saved = JSON.parse(localStorage.getItem(key) || '[]'); } catch { /* corrupted browser storage */ }
       saved = Array.isArray(saved) ? saved.filter((r) => r?.id && typeof r.text === 'string').slice(0, 20) : [];
-      const remote = await apiFetch('/api/video-remix/tasks', { timeoutMs: 10000 });
-      if (alive.current !== generation) return;
-      if (remote.ok && Array.isArray(remote.data?.items)) {
-        const cloud = remote.data.items.map((r) => ({ ...(saved.find((local) => local.id === r.task_id && local.dirty) || {}), id: r.task_id, kind: 'link', status: r.status,
-          sourceUrl: r.source_url, errorMsg: r.error_msg || '', title: saved.find((local) => local.id === r.task_id && local.dirty)?.title || r.edited_title || r.title || r.platform,
-          text: saved.find((local) => local.id === r.task_id && local.dirty)?.text ?? r.edited_text ?? r.transcript ?? '', original: r.transcript || '',
-          sourceKey: '', createdAt: r.created_at }));
-        saved = [...cloud, ...saved.filter((r) => r.kind !== 'link')].slice(0, 20);
-      }
       currentRecords.current = saved; setRecords(saved); setScope(key);
+      await refreshHistory(generation, key);
+      if (alive.current !== generation) return;
+      saved = currentRecords.current;
       const latest = saved.find((r) => r.status !== 'processing' && r.text);
-      if (latest) setDraft({ ...latest });
+      if (latest) setDraft((value) => value.id || value.text || value.title ? value : { ...latest });
     });
-    apiFetch('/api/video-remix/capabilities', { auth: false }).then((r) => { if (alive.current === generation) setCaps(r.ok && Array.isArray(r.data?.platforms) ? r.data : { platforms: [] }); });
+    refreshService(generation);
     return () => {
       alive.current++;
-      clearTimeout(editTimer.current);
+      editTimers.current.forEach(clearTimeout);
+      editTimers.current.clear();
       cloudEdits.current.clear();
     };
   }, [authVersion, token]);
 
+  async function refreshService(generation = alive.current) {
+    const requestId = ++serviceRequest.current;
+    setServiceLoading(true);
+    const result = await apiFetch('/api/video-remix/capabilities', { auth: false, timeoutMs: 10000 });
+    if (generation !== alive.current || requestId !== serviceRequest.current) return;
+    const valid = result.ok && Array.isArray(result.data?.platforms);
+    setCaps(valid ? { ...result.data, platforms: result.data.platforms.filter((key) => key in remixPlatforms) } : { platforms: [] });
+    setServiceError(!valid); setServiceLoading(false);
+  }
+  async function refreshHistory(generation = alive.current, storageScope = scope) {
+    if (!token) return;
+    const requestId = ++historyRequest.current;
+    setHistoryLoading(true);
+    const remote = await apiFetch('/api/video-remix/tasks', { timeoutMs: 10000 });
+    if (generation !== alive.current || requestId !== historyRequest.current) return;
+    if (remote.ok && Array.isArray(remote.data?.items)) {
+      const next = mergeRemixHistory(remote.data.items, currentRecords.current);
+      currentRecords.current = next; setRecords(next);
+      try { localStorage.setItem(storageScope, JSON.stringify(next)); } catch { /* keep in memory */ }
+      setHistoryError(false);
+    } else setHistoryError(true);
+    setHistoryLoading(false);
+  }
+  async function persistDraft(record, generation = alive.current) {
+    clearTimeout(editTimers.current.get(record.id)); editTimers.current.delete(record.id);
+    const body = cloudEdits.current.get(record.id) || { edited_text: record.text, edited_title: record.title.slice(0, 80) };
+    cloudEdits.current.delete(record.id);
+    setSaveState('正在保存校对稿…');
+    const previous = pendingSaves.current.get(record.id) || Promise.resolve();
+    const pending = previous.catch(() => {}).then(() => generation === alive.current
+      ? apiFetch('/api/video-remix/tasks/' + encodeURIComponent(record.id), { method: 'PATCH', body, timeoutMs: 10000 }) : null);
+    pendingSaves.current.set(record.id, pending);
+    const result = await pending;
+    if (pendingSaves.current.get(record.id) === pending) pendingSaves.current.delete(record.id);
+    if (generation !== alive.current || !result) return;
+    if (result.ok) {
+      const current = currentRecords.current.find((r) => r.id === record.id);
+      if (current?.text === body.edited_text && current?.title === body.edited_title) {
+        save({ ...current, dirty: false });
+        setDraft((value) => value.id === record.id && value.text === body.edited_text && value.title === body.edited_title ? { ...value, dirty: false } : value);
+        setSaveState('校对稿已保存');
+      }
+    } else setSaveState('校对稿已保存在本机，云端保存失败，请稍后重试。');
+  }
   function editDraft(patch) {
-    const next = { ...draft, ...patch, id: draft.id || 'local-' + crypto.randomUUID(), status: 'succeeded', dirty: true };
+    const editable = draft.status !== 'failed';
+    const next = { ...draft, ...patch, id: editable && draft.id || 'local-' + crypto.randomUUID(), kind: editable ? draft.kind : 'manual', status: 'succeeded', dirty: true };
     setDraft(next); if (scope) save(next);
     if (next.kind === 'link' && scope) {
       cloudEdits.current.set(next.id, { edited_text: next.text, edited_title: next.title.slice(0, 80) });
-      clearTimeout(editTimer.current);
+      clearTimeout(editTimers.current.get(next.id));
       const generation = alive.current;
-      editTimer.current = setTimeout(async () => {
-        const body = cloudEdits.current.get(next.id);
-        cloudEdits.current.delete(next.id);
-        const result = await apiFetch('/api/video-remix/tasks/' + encodeURIComponent(next.id), { method: 'PATCH', body });
-        if (generation === alive.current && result.ok) {
-          const current = currentRecords.current.find((r) => r.id === next.id);
-          if (current?.text === body.edited_text && current?.title === body.edited_title) save({ ...current, dirty: false });
-        }
-        if (generation === alive.current && !result.ok) setError('校对稿已保存在本机，云端保存失败，请稍后重试。');
-      }, 700);
-    }
+      editTimers.current.set(next.id, setTimeout(() => persistDraft(next, generation), 700));
+    } else setSaveState(scope ? '校对稿已保存在本机' : '');
+  }
+  function openRecord(record) {
+    setDraft({ ...record }); setError(record.errorMsg || ''); setSaveState('');
+    if (record.sourceUrl) { setShare(record.sourceUrl); setMode('link'); }
+  }
+  function retryRecord(record) {
+    // Only an explicitly failed task gets a new idempotency key.
+    if (record.status !== 'failed' || !record.sourceUrl) return;
+    const keys = [record.sourceKey || record.sourceUrl + ':' + speechLanguage];
+    for (const key of keys) { localStorage.removeItem(scope + ':request:' + key); requestKeys.current.delete(key); }
+    setShare(record.sourceUrl); setMode('link'); setError('');
+    setSaveState('链接已填回，请确认语种后重新提取。');
   }
   function save(record) {
     const next = [record, ...currentRecords.current.filter((r) => r.id !== record.id)].slice(0, 20);
@@ -90,13 +142,17 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
       const r = await apiFetch(path + encodeURIComponent(record.id), { params: n % 5 === 4 ? { refresh: 1 } : {}, timeoutMs: 23000 });
       if (generation !== alive.current) return;
       if (!r.ok) throw new Error(r.message || '暂时无法查询，请稍后继续查询。');
+      if (record.kind === 'link') {
+        save({ ...record, stage: r.data?.stage });
+        setBusy(remixStage(r.data || { status: 'processing' }));
+      }
       if (r.data?.status === 'failed') {
         if (record.sourceKey) { localStorage.removeItem(scope + ':request:' + record.sourceKey); requestKeys.current.delete(record.sourceKey); }
         save({ ...record, status: 'failed', errorMsg: r.data.error_msg || '' }); throw new Error(r.data.error_msg || '文案提取失败，请重试。'); }
       if (r.data?.status === 'succeeded') {
         const text = remixTranscript(r.data);
         if (!text) { save({ ...record, status: 'failed' }); throw new Error('未识别出人声文案，请检查视频或手动粘贴文案。'); }
-        const next = { ...record, text: r.data.edited_text ?? text, original: text, title: r.data.edited_title || r.data.title || record.title, status: 'succeeded' };
+        const next = { ...record, text: r.data.edited_text ?? text, original: text, title: String(r.data.edited_title ?? r.data.title ?? record.title).slice(0, 80), status: 'succeeded' };
         save(next); setDraft({ ...next }); return;
       }
       await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -144,7 +200,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
           if (kind === 'upload' && (!r.status || r.status >= 500 || r.ok)) uncertain.current.add(sourceKey);
           throw new Error(!r.status || r.status >= 500 ? '提交未确认，请先检查已有记录，避免重复扣费。' : r.message || '提交未确认，请先检查已有记录，避免重复扣费。');
         }
-        record = { sourceUrl: body.source_url || '', id: String(r.data.task_id), kind, title, sourceKey, text: '', original: '', status: 'processing', createdAt: Date.now() };
+        record = { sourceUrl: body.source_url || '', id: String(r.data.task_id), kind, title, sourceKey, stage: r.data.stage, text: '', original: '', status: 'processing', createdAt: Date.now() };
         save(record);
       }
       setBusy('正在识别字幕…');
@@ -165,19 +221,32 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
       <section className="tts-compose-card remix-source" aria-busy={Boolean(busy)}>
         <h2>{t("01 · 导入视频")}</h2>
         <div className="remix-tabs"><button className={mode === 'link' ? 'is-active' : ''} disabled={Boolean(busy)} onClick={() => setMode('link')}><Link size={16} />{t("粘贴链接")}</button><button className={mode === 'upload' ? 'is-active' : ''} disabled={Boolean(busy)} onClick={() => setMode('upload')}><FileVideo size={16} />{t("上传视频")}</button></div>
-        {mode === 'link' ? <><label>{t("视频分享链接")}<textarea value={share} disabled={Boolean(busy)} onChange={(e) => setShare(e.target.value)} placeholder={t("Douyin / Kuaishou / TikTok / YouTube")} /></label><p role="status">{caps === null ? t('正在检查支持的平台…') : caps.platforms.length ? caps.platforms.join(' · ') : t('链接提取暂未开放，可上传视频或直接粘贴文案。')}</p></> : <><input type="file" ref={input} hidden accept=".mp4,.mov,video/mp4,video/quicktime" onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} /><button className="outline-button" disabled={Boolean(busy)} onClick={() => input.current?.click()}>{t("选择视频")}</button><p translate="no">{file?.name}</p><p>{t("支持 MP4、MOV，最多 5 分钟、100 MB。")}</p></>}
+        {mode === 'link' ? <><label>{t("视频分享链接")}<textarea value={share} disabled={Boolean(busy)} onChange={(e) => setShare(e.target.value)} placeholder={t("Douyin / Kuaishou / TikTok / YouTube")} /></label><div className="remix-service" aria-busy={serviceLoading}>
+          <div className="remix-service-heading"><strong>{t('链接提取服务')}</strong><button className="outline-button" disabled={serviceLoading || Boolean(busy)} onClick={() => refreshService()}><RefreshCw size={14} className={serviceLoading ? 'is-spinning' : ''} />{t('刷新服务状态')}</button></div>
+          <div className="remix-platforms">{Object.entries(remixPlatforms).map(([key, label]) => <span key={key} className={caps?.platforms.includes(key) ? 'is-available' : ''}>{t(label)} · {t(caps?.platforms.includes(key) ? '可提取' : '暂未开放')}</span>)}</div>
+          <p role="status">{serviceLoading ? t('正在检查支持的平台…') : serviceError ? t('暂时无法连接提取服务，请刷新重试。') : !caps?.platforms.length ? t('服务端尚未开放链接提取，可刷新状态、上传视频或粘贴文案。') : t('粘贴分享链接或整段分享文字，提取后可校对并制作。')}</p>
+          {Number.isFinite(caps?.recognition_credits) && <p>{t('语音识别积分：')}{caps.recognition_credits}{t(' / 次；改写与视频制作分别计费。')}</p>}
+        </div></> : <><input type="file" ref={input} hidden accept=".mp4,.mov,video/mp4,video/quicktime" onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} /><button className="outline-button" disabled={Boolean(busy)} onClick={() => input.current?.click()}>{t("选择视频")}</button><p translate="no">{file?.name}</p><p>{t("支持 MP4、MOV，最多 5 分钟、100 MB。")}</p></>}
         <label>{t("视频语种")}<select value={speechLanguage} disabled={Boolean(busy)} onChange={(e) => setSpeechLanguage(e.target.value)}><option value="zh-CN">{t("中文")}</option><option value="en-US">{t("English")}</option><option value="ja-JP">{t("日本語")}</option><option value="ko-KR">한국어</option><option value="es-MX">{t("Español")}</option></select></label>
         <p>{t("请使用自己的或已获授权的视频。识别按现有积分规则计费；改写与视频制作分别计费。")}</p>
-        <button className="primary-button" disabled={Boolean(busy) || Boolean(token && !scope) || (mode === 'link' ? !share.trim() || !caps?.platforms.length : !file)} onClick={() => run()}>{busy ? <><RefreshCw className="is-spinning" size={16} />{t(busy)}</> : t('提取文案')}</button>
+        <button className="primary-button" disabled={Boolean(busy) || Boolean(token && !scope) || (mode === 'link' && serviceLoading) || (mode === 'link' ? !share.trim() || !caps?.platforms.length : !file)} onClick={() => run()}>{busy ? <><RefreshCw className="is-spinning" size={16} />{t(busy)}</> : t('提取文案')}</button>
         <button className="outline-button" disabled={Boolean(busy)} onClick={() => { setDraft({ text: '', title: '', original: '', id: '' }); }}>{t("手动粘贴文案")}</button>
         {error && <p className="remix-error" role="alert">{t(error)}</p>}
       </section>
       <section className="tts-compose-card remix-editor"><h2>{t("02 · 校对与制作")}</h2><label>{t("视频标题")}<input value={draft.title} maxLength={80} disabled={Boolean(busy)} onChange={(e) => editDraft({ title: e.target.value })} /></label>
         {draft.original && <details><summary>{t("查看提取原文")}</summary><p translate="no">{draft.original}</p></details>}
         <label>{t("口播文案")}<textarea value={draft.text} maxLength={3600} disabled={Boolean(busy)} onChange={(e) => { editDraft({ text: e.target.value }); }} placeholder={t("在这里校对识别结果，或粘贴已有文案。")} /></label><small>{draft.text.length} / 3600</small>
+        {saveState && <p role="status">{t(saveState)}</p>}
+        {draft.kind === 'link' && draft.dirty && <button className="outline-button" disabled={Boolean(busy)} onClick={() => persistDraft(draft)}>{t('保存校对稿')}</button>}
         <div className="remix-actions"><button className="outline-button" disabled={!draft.text.trim() || Boolean(busy)} onClick={() => handoff(true)}><Bot size={16} />{t("用我的智能体改写")}</button><button className="primary-button" disabled={!draft.text.trim() || Boolean(busy)} onClick={() => handoff(false)}><Video size={16} />{t("制作数字人口播")}</button></div>
       </section>
     </div>
-    <section className="tts-compose-card remix-history"><h2>{t("提取记录")}</h2><p>{t(caps?.history === 'server' ? '链接提取记录保存在账号中，上传视频记录保存在当前浏览器。处理中可继续查询，无需重新提交。' : '最近 20 条记录保存在当前浏览器，按登录会话隔离。处理中可继续查询，无需重新提交。')}</p>{records.map((record) => <div key={record.id}><span translate="no">{record.title}</span><button className="outline-button" disabled={Boolean(busy)} onClick={() => { if (record.status === 'processing') run(record); else { setDraft({ ...record }); setError(record.errorMsg || ''); if (record.sourceUrl) { setShare(record.sourceUrl); setMode('link'); } } }}>{t(record.status === 'processing' ? '继续查询' : record.status === 'failed' ? '提取失败' : '查看文案')}</button></div>)}</section>
+    <section className="tts-compose-card remix-history">
+      <header className="remix-service-heading"><h2>{t("提取记录")}</h2><button className="outline-button" disabled={!token || !scope || historyLoading || Boolean(busy)} onClick={() => refreshHistory()}><RefreshCw size={14} className={historyLoading ? 'is-spinning' : ''} />{t('刷新记录')}</button></header>
+      <p>{t(caps?.history === 'server' ? '链接提取记录保存在账号中，上传视频记录保存在当前浏览器。处理中可继续查询，无需重新提交。' : '最近 20 条记录保存在当前浏览器，按登录会话隔离。处理中可继续查询，无需重新提交。')}</p>
+      {historyError && <p className="remix-error" role="alert">{t('云端记录加载失败，已保留本机记录，请刷新重试。')}</p>}
+      {!records.length && <p>{t(historyLoading ? '正在加载记录…' : token ? '暂无提取记录' : '登录后查看提取记录')}</p>}
+      {records.map((record) => <div key={record.id} className="remix-history-row"><div className="remix-record-info"><strong translate="no">{record.title}</strong><small>{t(remixStage(record))}</small>{record.status === 'failed' && record.errorMsg && <p className="remix-error" translate="no">{record.errorMsg}</p>}</div><div className="remix-actions"><button className="outline-button" disabled={Boolean(busy)} onClick={() => record.status === 'processing' ? run(record) : openRecord(record)}>{t(record.status === 'processing' ? '继续查询' : record.status === 'failed' ? '查看详情' : '查看文案')}</button>{record.status === 'failed' && record.sourceUrl && <button className="outline-button" disabled={Boolean(busy)} onClick={() => retryRecord(record)}>{t('重新提取')}</button>}</div></div>)}
+    </section>
   </div>;
 }

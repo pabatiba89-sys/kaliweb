@@ -19,3 +19,21 @@ export function remixVideoDraft(text, title) {
   if (!script || script.length > 3600) throw new Error('文案需为 1–3600 字，请先校对。');
   return { source: 'video-remix', productionType: 'oral', title: String(title || script.split(/[\n。！？.!?]/u)[0]).slice(0, 80), script, content: script, topic: '', createdAt: Date.now() };
 }
+
+export const remixPlatforms = { douyin: '抖音', kuaishou: '快手', tiktok: 'TikTok', youtube: 'YouTube' };
+export function remixStage(record) {
+  if (record.status === 'succeeded') return '提取完成';
+  if (record.status === 'failed') return '提取失败';
+  return ({ queued: '等待处理', claimed: '正在解析视频…', submitting: '正在提交识别任务…', recognizing: '正在识别字幕…' })[record.stage] || '正在提取文案…';
+}
+export function mergeRemixHistory(items, saved) {
+  const cloud = items.filter((r) => r && typeof r.task_id === 'string').map((r) => {
+    const local = saved.find((item) => item.id === r.task_id);
+    return { ...local, id: r.task_id, kind: 'link', status: r.status, stage: r.stage,
+      sourceUrl: r.source_url, errorMsg: r.error_msg || '',
+      title: String(local?.dirty ? local.title : r.edited_title ?? r.title ?? r.platform ?? '').slice(0, 80),
+      text: local?.dirty ? local.text : r.edited_text ?? r.transcript ?? '', original: r.transcript || '',
+      sourceKey: local?.sourceKey || '', createdAt: r.created_at };
+  });
+  return [...cloud, ...saved.filter((r) => !cloud.some((remote) => remote.id === r.id) && (r.kind !== 'link' || r.status === 'processing' || r.dirty))].slice(0, 20);
+}
