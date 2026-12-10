@@ -59,7 +59,7 @@ URL 首次请求及每次重定向都重新校验协议、域名、DNS/IP；直�
 
 ## 无 Key 运行条件
 
-使用开源 yt-dlp 2026.11.23、yt-dlp-ejs 和 Node >=22；保留 TLS 证书校验。公开页面与媒体使用临时访客 CookieJar。抖音接自建 Evil0ctal/Douyin_TikTok_Download_API v5自动访客池，内部VIDEO_REMIX_DTK_URL仅允许本机/私网，按官方接口权限配置可无需API Key，不要求用户导出Cookie。不得将官方演示站作为生产依赖。媒体始终受公网下载校验，不读取个人浏览器、不绕过验证码或私密限制。生产平台开关默认关闭，逐平台验收后启用；worker 无心跳时停止新任务准入。
+使用开源 yt-dlp 2026.11.23、yt-dlp-ejs 和 Node >=22；保留 TLS 证书校验。公开页面与媒体使用临时访客 CookieJar。抖音接自建 Evil0ctal/Douyin_TikTok_Download_API v5自动访客池，config/config.py中的VIDEO_REMIX_DTK_URL仅允许本机/私网，按官方接口权限配置可无需API Key，不要求用户导出Cookie。不得将官方演示站作为生产依赖。媒体始终受公网下载校验，不读取个人浏览器、不绕过验证码或私密限制。生产平台开关默认关闭，逐平台验收后启用；worker 无心跳时停止新任务准入。
 
 
 ## 仅运行Flask Web服务（2026-12-10更新）
@@ -73,3 +73,10 @@ URL 首次请求及每次重定向都重新校验协议、域名、DNS/IP；直�
 Nginx需允许SSE响应流动并保留`X-Accel-Buffering: no`，Gunicorn/WSGI仍需允许足够的请求执行时间（建议660秒，对应600秒流响应上限）；心跳能处理网关无响应超时，不能改变宿主平台的硬执行时限。Web模式不取消ffmpeg/ffprobe、yt-dlp/Node等媒体条件，也不把DTK抖音解析服务变成纯静态网页功能。
 
 前端兼容旧后台：未返回execution_mode或返回worker时沿用原查询方式。更新后端和前端后再从服务器逐平台做真实链路验收；不能因去掉worker准入而直接声称四个平台都已上线。
+
+
+## 配置文件作为唯一来源（2026-12-10，取代此前.env说明）
+
+用户明确要求爆款复刻走config文件。本功能全部VIDEO_REMIX_*设置只读取后台`config/config.py`，不读取环境变量、.env或系统代理配置；改动后按原方式重新加载Flask。`VIDEO_REMIX_EXECUTION_MODE = "web"`，平台字符串`VIDEO_REMIX_PLATFORMS = "douyin,kuaishou,tiktok,youtube"`；DTK私网地址、可选内部认证、代理、兼容会话文件位置也在同一配置段。旧环境中的同名变量不再覆盖config。其他业务配置来源不受此次修改影响。
+
+后端交付只包含配置片段及可选增量合并脚本，不打包本机完整config/config.py。合并时只添加缺失字段，已有字段由维护者在原文件中修改；保留其他业务配置及既有值，改写前备份。平台开关不代替媒体依赖、生产网络和抖音解析服务本身的验证。

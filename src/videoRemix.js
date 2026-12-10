@@ -77,7 +77,7 @@ export async function readRemixStep(response, onChunk = () => {}) {
 
 
 export const remixUnavailableReasons = {
-  platforms_not_configured: '后台尚未配置开放平台，请设置 VIDEO_REMIX_PLATFORMS。',
+  platforms_not_configured: '请在后台 config/config.py 中配置 VIDEO_REMIX_PLATFORMS。',
   ffmpeg_missing: '后台缺少视频处理组件 FFmpeg。',
   ffprobe_missing: '后台缺少视频信息组件 FFprobe。',
   yt_dlp_missing: '后台缺少视频下载组件 yt-dlp。',
