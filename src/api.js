@@ -1,3 +1,4 @@
+import { readRemixStep } from './videoRemix.js';
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 const UPLOAD_API_BASE = (import.meta.env.VITE_UPLOAD_API_BASE_URL || 'https://yixiuapi.xyaip.fun').replace(/\/+$/, '');
 const AUTH_KEYS = ['access_token', 'token', 'accessToken'];
@@ -536,4 +537,33 @@ export function toList(data) {
   if (Array.isArray(data)) return data;
   if (!data || typeof data !== 'object') return [];
   return data.materials || data.results || data.list || data.items || data.records || data.rows || data.data || data.instruction_sets || data.instructionSets || [];
+}
+
+
+export async function advanceVideoRemixTask(taskId, { signal } = {}) {
+  const token = getAccessToken();
+  if (!token) return { ok: false, message: 'Sign in required' };
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  if (signal?.aborted) controller.abort();
+  let idleTimer;
+  const resetIdle = () => { clearTimeout(idleTimer); idleTimer = setTimeout(abort, 45000); };
+  const totalTimer = setTimeout(abort, 620000);
+  resetIdle();
+  try {
+    const response = await fetch(normalizeUrl('/api/video-remix/tasks/' + encodeURIComponent(taskId) + '/advance'), {
+      method: 'POST', signal: controller.signal,
+      headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+    });
+    resetIdle();
+    const data = await readRemixStep(response, resetIdle);
+    if (data.task_id !== taskId) throw new Error('任务进度暂未确认，请在记录中继续查询。');
+    return { ok: true, data };
+  } catch (error) {
+    return { ok: false, message: error.name === 'AbortError' ? '任务进度暂未确认，请在记录中继续查询。' : error.message };
+  } finally {
+    clearTimeout(idleTimer); clearTimeout(totalTimer);
+    signal?.removeEventListener('abort', abort);
+  }
 }

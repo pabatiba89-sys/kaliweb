@@ -1,4 +1,5 @@
 export const remixEnglish = {
+  '任务进度暂未确认，请在记录中继续查询。': 'Task progress could not be confirmed. Continue checking it from your history.',
   '抖音': 'Douyin', '快手': 'Kuaishou',
   '链接提取服务': 'Video link extraction', '刷新服务状态': 'Refresh service status',
   '可提取': 'Available', '暂未开放': 'Unavailable',

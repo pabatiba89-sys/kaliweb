@@ -60,3 +60,16 @@ URL 首次请求及每次重定向都重新校验协议、域名、DNS/IP；直�
 ## 无 Key 运行条件
 
 使用开源 yt-dlp 2026.11.23、yt-dlp-ejs 和 Node >=22；保留 TLS 证书校验。公开页面与媒体使用临时访客 CookieJar。抖音接自建 Evil0ctal/Douyin_TikTok_Download_API v5自动访客池，内部VIDEO_REMIX_DTK_URL仅允许本机/私网，按官方接口权限配置可无需API Key，不要求用户导出Cookie。不得将官方演示站作为生产依赖。媒体始终受公网下载校验，不读取个人浏览器、不绕过验证码或私密限制。生产平台开关默认关闭，逐平台验收后启用；worker 无心跳时停止新任务准入。
+
+
+## 仅运行Flask Web服务（2026-12-10更新）
+
+用户确认按现有Flask后端适配。新增`execution_mode: "web"`为默认执行方式，capabilities不再要求worker心跳；仍需平台开关、媒体工具及现有识别/存储配置。旧worker模式显式配置`VIDEO_REMIX_EXECUTION_MODE=worker`后保留。
+
+创建任务仍立即返回。前端仅在Web模式中对本人任务调用`POST /api/video-remix/tasks/{task_id}/advance`，服务端推进一个已持久化的步骤，先返回SSE注释首包，每10秒发送心跳，结果通过`event: result`返回任务对象。已终态任务直接返回原JSON对象。轮询会继续推进识别查询，GET只读；超时/中断保留原任务与幂等键，恢复时不重新创建任务。每个Web进程最多2个执行步骤，繁忙HTTP429时从记录继续。离开页面会中止前端等待；已开始的有界步骤仍可能完成，因此重新连接先读取原任务，不能重提收费任务。
+
+请求内使用与既有chat相同的短期线程处理阻塞I/O，不创建独立daemon或要求开机自启worker。Web进程若被强制回收，未完成阶段由数据库领取标记保护，不重复提交不确定的收费请求。原任务超过12分钟未推进会明确失败。
+
+Nginx需允许SSE响应流动并保留`X-Accel-Buffering: no`，Gunicorn/WSGI仍需允许足够的请求执行时间（建议660秒，对应600秒流响应上限）；心跳能处理网关无响应超时，不能改变宿主平台的硬执行时限。Web模式不取消ffmpeg/ffprobe、yt-dlp/Node等媒体条件，也不把DTK抖音解析服务变成纯静态网页功能。
+
+前端兼容旧后台：未返回execution_mode或返回worker时沿用原查询方式。更新后端和前端后再从服务器逐平台做真实链路验收；不能因去掉worker准入而直接声称四个平台都已上线。

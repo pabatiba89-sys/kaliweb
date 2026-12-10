@@ -50,3 +50,19 @@ test('an older cloud snapshot does not discard a newly submitted pending task or
  const dirty={id:'dirty',kind:'link',status:'succeeded',text:'Unsynced script',dirty:true};
  assert.deepEqual(mergeRemixHistory([], [pending,dirty]),[pending,dirty]);
 });
+
+test('web step reader handles heartbeats and split transcript events without treating disconnect as completion', async () => {
+ const { readRemixStep }=await import('../src/videoRemix.js');
+ const encoder=new TextEncoder();let heartbeats=0;
+ const chunks=[': connected\r','\n\r\n: heartbeat\n\n','event: res','ult\ndata: {"task_id":"remix-1","status":"succeeded","transcript":"','真实口播"}\n\n'];
+ const response=new Response(new ReadableStream({start(controller){for(const chunk of chunks)controller.enqueue(encoder.encode(chunk));controller.close();}}),{headers:{'content-type':'text/event-stream'}});
+ const data=await readRemixStep(response,()=>heartbeats++);
+ assert.equal(data.transcript,'真实口播');assert.equal(heartbeats,chunks.length);
+ await assert.rejects(()=>readRemixStep(new Response(': heartbeat\n\n',{headers:{'content-type':'text/event-stream'}})));
+ await assert.rejects(()=>readRemixStep(new Response('event: error\ndata: {"message":"Try history"}\n\n',{headers:{'content-type':'text/event-stream'}})),/Try history/);
+});
+test('web step reader accepts an already completed task and rejects HTTP errors', async()=>{
+ const { readRemixStep }=await import('../src/videoRemix.js');
+ assert.equal((await readRemixStep(Response.json({code:200,data:{task_id:'done',status:'succeeded'}}))).task_id,'done');
+ await assert.rejects(()=>readRemixStep(Response.json({msg:'Not your task'},{status:404})),/Not your task/);
+});

@@ -37,3 +37,40 @@ export function mergeRemixHistory(items, saved) {
   });
   return [...cloud, ...saved.filter((r) => !cloud.some((remote) => remote.id === r.id) && (r.kind !== 'link' || r.status === 'processing' || r.dirty))].slice(0, 20);
 }
+
+// Heartbeat comments keep the request alive; only a result event is completion.
+export async function readRemixStep(response, onChunk = () => {}) {
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.msg || body.message || '任务进度暂未确认，请在记录中继续查询。');
+  }
+  if (!response.headers.get('content-type')?.includes('text/event-stream')) {
+    const body = await response.json();
+    if (body.code !== 200 || !body.data?.task_id) throw new Error('任务进度暂未确认，请在记录中继续查询。');
+    return body.data;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      onChunk();
+      buffer = (buffer + decoder.decode(value, { stream: true })).replace(/\r\n/g, '\n');
+      if (buffer.length > 1024 * 1024) throw new Error('任务进度暂未确认，请在记录中继续查询。');
+      let boundary;
+      while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+        const block = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
+        const type = block.split('\n').find((line) => line.startsWith('event:'))?.slice(6).trim();
+        if (type !== 'result' && type !== 'error') continue;
+        const data = block.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n');
+        const payload = JSON.parse(data);
+        if (type === 'error') throw new Error(payload.message || '任务进度暂未确认，请在记录中继续查询。');
+        if (!payload?.task_id) throw new Error('任务进度暂未确认，请在记录中继续查询。');
+        return payload;
+      }
+    }
+    throw new Error('任务进度暂未确认，请在记录中继续查询。');
+  } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+}

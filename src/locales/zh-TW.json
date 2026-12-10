@@ -2518,5 +2518,6 @@
   "正在加载记录…": "正在載入紀錄…",
   "暂无提取记录": "尚無擷取紀錄",
   "登录后查看提取记录": "登入後查看擷取紀錄",
-  "重新提取": "重新擷取"
+  "重新提取": "重新擷取",
+  "任务进度暂未确认，请在记录中继续查询。": "Task progress could not be confirmed. Continue checking it from your history."
 }

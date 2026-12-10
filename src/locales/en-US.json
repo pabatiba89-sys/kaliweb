@@ -1936,5 +1936,6 @@
   "正在加载记录…": "Loading history…",
   "暂无提取记录": "No extraction history yet",
   "登录后查看提取记录": "Sign in to view extraction history",
-  "重新提取": "Extract again"
+  "重新提取": "Extract again",
+  "任务进度暂未确认，请在记录中继续查询。": "Task progress could not be confirmed. Continue checking it from your history."
 }

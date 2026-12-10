@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileVideo, RefreshCw, Video, Bot, Link } from 'lucide-react';
-import { apiFetch, getAccessToken, uploadFile } from './api.js';
+import { apiFetch, getAccessToken, uploadFile, advanceVideoRemixTask } from './api.js';
 import { extractVideoAudio, VIDEO_AUDIO_MAX_BYTES } from './videoAudio.js';
 import { parseVideoShare, remixTranscript, remixVideoDraft, remixPlatforms, remixStage, mergeRemixHistory } from './videoRemix.js';
 import { translateStatic, useLocaleCatalog } from './i18n';
@@ -28,6 +28,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
   const [speechLanguage, setSpeechLanguage] = useState(['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'es-MX'].includes(language) ? language : 'en-US');
   const alive = useRef(0);
   const lock = useRef(false);
+  const stepController = useRef(null);
   const currentRecords = useRef([]);
   const requestKeys = useRef(new Map());
   const uncertain = useRef(new Set());
@@ -58,6 +59,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
     refreshService(generation);
     return () => {
       alive.current++;
+      stepController.current?.abort();
       editTimers.current.forEach(clearTimeout);
       editTimers.current.clear();
       cloudEdits.current.clear();
@@ -139,7 +141,13 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
   async function query(record, generation) {
     const path = record.kind === 'link' ? '/api/video-remix/tasks/' : '/api/shanjian/asr/';
     for (let n = 0; n < 40 && generation === alive.current; n++) {
-      const r = await apiFetch(path + encodeURIComponent(record.id), { params: n % 5 === 4 ? { refresh: 1 } : {}, timeoutMs: 23000 });
+      let r;
+      if (record.kind === 'link' && caps?.execution_mode === 'web') {
+        const controller = new AbortController();
+        stepController.current = controller;
+        r = await advanceVideoRemixTask(record.id, { signal: controller.signal });
+        if (stepController.current === controller) stepController.current = null;
+      } else r = await apiFetch(path + encodeURIComponent(record.id), { params: n % 5 === 4 ? { refresh: 1 } : {}, timeoutMs: 23000 });
       if (generation !== alive.current) return;
       if (!r.ok) throw new Error(r.message || '暂时无法查询，请稍后继续查询。');
       if (record.kind === 'link') {
