@@ -19,6 +19,7 @@ const booleanOf = (value, fallback = true) => {
 };
 
 export const AI_VIDEO_DEFAULT_MODEL_KEY = 'seedance-2-mini';
+export const isHappyWanVideoModel = (key) => key === 'happywan-video' || key === 'happywan/video';
 
 export function normalizeAIVideoTopics(value) {
   return normalizePublishTopics(value);
@@ -129,7 +130,7 @@ export function getAIVideoRemakeDraft(record = {}) {
       duration: Number(firstValue(record.duration, source.duration, input.duration)) || 5,
       resolution: String(firstValue(record.resolution, source.resolution, input.resolution) || '').toLowerCase(),
       aspectRatio: String(firstValue(record.aspectRatio, source.aspect_ratio, source.aspectRatio, input.aspect_ratio, input.aspectRatio) || '9:16'),
-      generateAudio: booleanOf(firstValue(source.generate_audio, source.generateAudio, input.generate_audio, input.generateAudio, input.sound), true),
+      generateAudio: booleanOf(firstValue(source.generate_audio, source.generateAudio, input.generate_audio, input.generateAudio, input.sound, input.audio), true),
       firstFrameUrl: klingFrameUrl,
       lastFrameUrl,
       seed: String(firstValue(input.seed) || ''),
@@ -229,7 +230,7 @@ export function buildAIVideoPayload(form = {}, references = {}) {
 
   return withoutEmptyValues({
     ...common,
-    ...(isH3 ? { mode: form.mode } : {}),
+    ...(isH3 || isHappyWanVideoModel(form.model) ? { mode: form.mode } : {}),
     first_frame_url: usesFrames ? form.firstFrameUrl : undefined,
     last_frame_url: usesFrames ? form.lastFrameUrl : undefined,
     reference_image_urls: usesReferences && imageUrls.length ? imageUrls : undefined,

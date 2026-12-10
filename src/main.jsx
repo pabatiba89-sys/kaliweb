@@ -131,6 +131,7 @@ import {
   getAIVideoDialogueTitle,
   getAIVideoRemakeDraft,
   getAIVideoSequelDraft,
+  isHappyWanVideoModel,
   normalizeAIVideoTopics,
 } from './aiVideo';
 import { buildRealmanPackagingPayload } from './realmanVideo';
@@ -4181,6 +4182,8 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
   const isKling = form.model === 'kling-2.6';
   const isOmni = form.model === 'gemini-omni-1.1-flash';
   const isH3 = form.model === 'minimax-h3';
+  const isHappyWan = isHappyWanVideoModel(form.model);
+  const aspectRatios = isHappyWan ? ['adaptive', ...AI_VIDEO_ASPECT_RATIOS] : AI_VIDEO_ASPECT_RATIOS;
   const usesFrames = form.mode === 'first-last-frame' || form.mode === 'image-to-video';
   const usesReferences = form.mode === 'reference-to-video' || form.mode === 'multimodal';
   const omniHasVideo = isOmni && references.videos.length > 0;
@@ -4352,6 +4355,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
       mode: getAIVideoModes(model)[0],
       duration: getAIVideoDefaultDuration(model),
       resolution: getAIVideoDefaultResolution(model),
+      aspectRatio: isHappyWanVideoModel(model.key) ? 'adaptive' : current.aspectRatio === 'adaptive' ? '9:16' : current.aspectRatio,
       generateAudio: true,
       firstFrameUrl: '',
       lastFrameUrl: '',
@@ -4867,7 +4871,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
   const durationOptions = Array.isArray(selectedModel.durations) ? selectedModel.durations : [];
   const rawPricing = videoObject(selectedModel.pricing);
   const pricingLines = (() => {
-    if (isSeedance) return Object.entries(rawPricing).map(([resolution, price]) => `${resolution.toUpperCase()} · ${tr('输出')} ${price.output_per_second} ${tr('积分/秒')}${price.input_video_per_second ? ` · ${tr('输入视频')} ${price.input_video_per_second} ${tr('积分/秒')}` : ''}`);
+    if (isSeedance || isHappyWan) return Object.entries(rawPricing).map(([resolution, price]) => `${resolution.toUpperCase()} · ${tr('输出')} ${price.output_per_second} ${tr('积分/秒')}${price.input_video_per_second ? ` · ${tr('输入视频')} ${price.input_video_per_second} ${tr('积分/秒')}` : ''}`);
     if (isKling) return Object.entries(rawPricing).map(([duration, price]) => `${duration} ${tr('秒')} · ${tr('无声')} ${price.without_audio} ${tr('积分')} · ${tr('有声')} ${price.with_audio} ${tr('积分')}`);
     if (isH3) return Object.entries(rawPricing).map(([resolution, price]) => `${resolution.toUpperCase()} · ${price.per_second} ${tr('积分/秒')} · ${tr('超出 5 张后每张')} ${price.extra_image} ${tr('积分')}`);
     if (isOmni) {
@@ -4926,8 +4930,8 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
               {!omniHasVideo && <label><span>时长</span>{durationOptions.length ? <select value={form.duration} onChange={(event) => updateForm('duration', Number(event.target.value))}>{durationOptions.map((value) => <option key={value} value={value}>{durationFormatter.format(value)}</option>)}</select> : <div className="ai-video-range"><input type="range" min={selectedModel.duration?.min || 4} max={selectedModel.duration?.max || 15} step="1" value={form.duration} onChange={(event) => updateForm('duration', Number(event.target.value))} /><strong>{durationFormatter.format(form.duration)}</strong></div>}</label>}
               {omniHasVideo && <div className="ai-video-static-field"><span>时长</span><strong>由输入视频决定</strong></div>}
               {selectedModel.resolutions?.length > 0 && <label><span>分辨率</span><select value={form.resolution} onChange={(event) => updateForm('resolution', event.target.value)}>{selectedModel.resolutions.map((value) => <option key={value} value={value}>{String(value).toUpperCase()}</option>)}</select></label>}
-              {!(usesFrames && isH3) && <label><span>画面比例</span><select value={form.aspectRatio} onChange={(event) => updateForm('aspectRatio', event.target.value)}>{AI_VIDEO_ASPECT_RATIOS.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>}
-              {(isSeedance || isKling) ? <label className="ai-video-toggle-field"><span>生成声音</span><button type="button" className={form.generateAudio ? 'is-active' : ''} onClick={() => updateForm('generateAudio', !form.generateAudio)}><i />{form.generateAudio ? '声音已开启' : '声音已关闭'}</button></label> : <div className="ai-video-static-field"><span>声音</span><strong>模型默认生成</strong></div>}
+              {!(usesFrames && isH3) && <label><span>画面比例</span><select value={form.aspectRatio} onChange={(event) => updateForm('aspectRatio', event.target.value)}>{aspectRatios.map((value) => <option key={value} value={value}>{value === 'adaptive' ? '自适应' : value}</option>)}</select></label>}
+              {(isSeedance || isKling || isHappyWan) ? <label className="ai-video-toggle-field"><span>生成声音</span><button type="button" className={form.generateAudio ? 'is-active' : ''} onClick={() => updateForm('generateAudio', !form.generateAudio)}><i />{form.generateAudio ? '声音已开启' : '声音已关闭'}</button></label> : <div className="ai-video-static-field"><span>声音</span><strong>模型默认生成</strong></div>}
               {isOmni && <label><span>Seed（可选）</span><input type="number" value={form.seed} onChange={(event) => updateForm('seed', event.target.value)} placeholder="随机" /></label>}
             </div>
 
@@ -4947,7 +4951,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
           <aside className="ai-video-quote-card">
             <div className="ai-video-section-head"><span>05</span><div><strong>积分试算</strong><small>{pricingVersion}</small></div></div>
             <div className="ai-video-quote-model"><span>{selectedModel.name}</span><strong>{AI_VIDEO_MODE_LABELS[form.mode] || form.mode}</strong></div>
-            <dl className="ai-video-quote-spec"><div><dt>输出</dt><dd>{omniHasVideo ? '跟随输入视频' : durationFormatter.format(form.duration)}{form.resolution ? ` · ${String(form.resolution).toUpperCase()}` : ''}</dd></div><div><dt>比例</dt><dd>{form.aspectRatio || '自适应'}</dd></div><div><dt>参考素材</dt><dd>{references.images.length + references.videos.length + references.audios.length + Number(Boolean(form.firstFrameUrl)) + Number(Boolean(form.lastFrameUrl))} {tr('个')}</dd></div></dl>
+            <dl className="ai-video-quote-spec"><div><dt>输出</dt><dd>{omniHasVideo ? '跟随输入视频' : durationFormatter.format(form.duration)}{form.resolution ? ` · ${String(form.resolution).toUpperCase()}` : ''}</dd></div><div><dt>比例</dt><dd>{form.aspectRatio && form.aspectRatio !== 'adaptive' ? form.aspectRatio : '自适应'}</dd></div><div><dt>参考素材</dt><dd>{references.images.length + references.videos.length + references.audios.length + Number(Boolean(form.firstFrameUrl)) + Number(Boolean(form.lastFrameUrl))} {tr('个')}</dd></div></dl>
             <div className="ai-video-quote-result">{quote ? <><span>本次预计扣除</span><strong>{quote.charged_credits}<small>{tr('积分')}</small></strong><p>{tr('原始费用')} {quote.raw_credit_cost}, {tr('最终统一向上取整')}</p><div><span>当前余额</span><b>{quote.credits_remaining}</b></div>{quote.affordable === false && <em>余额不足，请先购买积分</em>}</> : quoteLoading ? <><RefreshCw className="is-spinning" size={30} /><strong>正在自动计算…</strong></> : quoteError ? <><AlertCircle size={30} /><strong>暂时无法计算</strong><p>{quoteError}</p></> : !authed ? <><Coins size={32} /><strong>请先登录</strong><p>输入画面描述后自动计算积分。</p></> : <><Coins size={32} /><strong>等待填写参数</strong><p>输入画面描述后自动计算积分。</p></>}</div>
             {pricingLines.length > 0 && <details className="ai-video-pricing-details"><summary>查看当前模型价格</summary><ul>{pricingLines.map((line) => <li key={line}>{line}</li>)}</ul></details>}
             <button type="button" className="primary-button ai-video-create-button" onClick={createVideo} disabled={Boolean(busy) || Boolean(uploadState.key)}><Sparkles size={18} />{busy === 'create' ? '正在创建任务…' : '创建 AI 视频'}</button>

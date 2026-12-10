@@ -214,3 +214,47 @@ test('builds the dedicated AI video publish payload', () => {
     publish_now: false,
   });
 });
+
+test('uses the selected HappyWan mode and sends only its matching media', () => {
+  const form = {
+    ...baseForm,
+    model: 'happywan/video',
+    aspectRatio: 'adaptive',
+    generateAudio: false,
+    lastFrameUrl: 'https://example.com/last.jpg',
+  };
+  const references = {
+    images: [{ url: 'https://example.com/input.jpg' }],
+    videos: [{ url: 'https://example.com/input.mp4', duration: 3 }],
+    audios: [{ url: 'https://example.com/input.mp3' }],
+  };
+
+  const text = buildAIVideoPayload({ ...form, mode: 'text-to-video' }, references);
+  assert.equal(text.mode, 'text-to-video');
+  assert.equal(text.generate_audio, false);
+  assert.equal(text.aspect_ratio, 'adaptive');
+  assert.equal('last_frame_url' in text, false);
+  assert.equal('reference_video_urls' in text, false);
+
+  const frames = buildAIVideoPayload({ ...form, mode: 'first-last-frame' }, references);
+  assert.equal(frames.mode, 'first-last-frame');
+  assert.equal(frames.last_frame_url, form.lastFrameUrl);
+  assert.equal('reference_image_urls' in frames, false);
+
+  const reference = buildAIVideoPayload({ ...form, model: 'happywan-video', mode: 'reference-to-video' }, references);
+  assert.equal(reference.mode, 'reference-to-video');
+  assert.deepEqual(reference.reference_video_durations, [3]);
+  assert.deepEqual(reference.reference_audio_urls, ['https://example.com/input.mp3']);
+  assert.equal('last_frame_url' in reference, false);
+});
+
+test('restores HappyWan audio and adaptive ratio from provider input', () => {
+  const draft = getAIVideoRemakeDraft({
+    model: 'happywan/video',
+    raw: { input: { audio: false, aspect_ratio: 'adaptive', resolution: '1080P', duration: 10 } },
+  });
+
+  assert.equal(draft.form.generateAudio, false);
+  assert.equal(draft.form.aspectRatio, 'adaptive');
+  assert.equal(draft.form.resolution, '1080p');
+});
