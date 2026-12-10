@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Music2, Pause, Play, SkipBack, SkipForward, Video } from 'lucide-react';
+import { Download, Music2, Pause, Play, SkipBack, SkipForward, Upload, Video } from 'lucide-react';
 import { getMusicTrackLyrics } from './music.js';
 
 function SongArt({ url, className }) {
@@ -15,11 +15,25 @@ function playbackTime(value) {
   return `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
 }
 
+const MAX_LYRIC_FILE_BYTES = 256 * 1024;
+
+function readLocalLyrics(key) {
+  if (!key) return null;
+  try {
+    const source = JSON.parse(window.localStorage.getItem(key) || 'null');
+    const result = source && getMusicTrackLyrics({ raw: source }, { raw: {} });
+    return result?.synced ? result : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function MusicDetailPlayer({ music, creatingVideoId, onMakeVideo, children }) {
   const tracks = music.tracks.length ? music.tracks : [music];
   const playable = tracks.filter((item) => item.audioUrl);
   const [selectedId, setSelectedId] = useState('');
   const [media, setMedia] = useState({ time: 0, duration: 0, playing: false, error: false });
+  const [lyricImport, setLyricImport] = useState(null);
   const audioRef = useRef(null);
   const autoPlayRef = useRef('');
   const lyricsRef = useRef(null);
@@ -32,7 +46,9 @@ export default function MusicDetailPlayer({ music, creatingVideoId, onMakeVideo,
   const model = track?.raw?.model_name || track?.raw?.modelName || music.raw?.model || music.raw?.related?.model;
   const author = track?.raw?.author || music.raw?.author;
   const { time, duration, playing, error } = media;
-  const { lines, synced } = useMemo(() => getMusicTrackLyrics(track, music), [track, music]);
+  const lyricKey = audioUrl ? `kali_song_lyrics:${JSON.stringify([music.taskId || audioUrl, track.audioId || trackId])}` : '';
+  const localLyrics = useMemo(() => readLocalLyrics(lyricKey), [lyricKey, lyricImport]);
+  const { lines, synced } = useMemo(() => localLyrics || getMusicTrackLyrics(track, music), [localLyrics, track, music]);
   const activeLine = synced ? lines.findLastIndex((line) => !line.section && line.start != null && line.start <= time) : -1;
   const highlightedLine = activeLine >= 0 && (lines[activeLine].end == null || time < lines[activeLine].end) ? activeLine : -1;
 
@@ -84,6 +100,43 @@ export default function MusicDetailPlayer({ music, creatingVideoId, onMakeVideo,
       setMedia((current) => ({ ...current, time: audio.currentTime }));
     }
   };
+  const importLyrics = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const notify = (message) => setLyricImport({ key: lyricKey, message });
+    if (file.size > MAX_LYRIC_FILE_BYTES || !/\.(lrc|json)$/i.test(file.name)) {
+      notify('请选择 256 KB 以内的 LRC 或 JSON 文件。');
+      return;
+    }
+    try {
+      const text = await file.text();
+      const source = /\.json$/i.test(file.name) ? { timed_lyrics: JSON.parse(text).timed_lyrics } : { lrc: text };
+      const result = getMusicTrackLyrics({ raw: source }, { raw: {} });
+      if (!result.synced) throw new Error();
+      if (duration > 0 && result.lines.some((line) => line.start >= duration || line.end > duration + 0.5)) {
+        notify('时间码超出歌曲时长，请检查是否选中了对应版本。');
+        return;
+      }
+      try {
+        window.localStorage.setItem(lyricKey, JSON.stringify(source));
+      } catch {
+        notify('浏览器无法保存时间轴。');
+        return;
+      }
+      notify('时间轴已导入并保存到此浏览器。');
+    } catch {
+      notify('文件中没有可用的歌词时间码。');
+    }
+  };
+  const removeLocalLyrics = () => {
+    try {
+      window.localStorage.removeItem(lyricKey);
+      setLyricImport({ key: lyricKey, message: '已移除本地时间轴。' });
+    } catch {
+      setLyricImport({ key: lyricKey, message: '浏览器无法移除时间轴。' });
+    }
+  };
   const playbackLabel = playing ? '暂停' : '播放';
   const PlaybackIcon = playing ? Pause : Play;
 
@@ -123,7 +176,18 @@ export default function MusicDetailPlayer({ music, creatingVideoId, onMakeVideo,
 
       <div className="song-detail-content">
         <section className="song-lyrics">
-          <header><h3>歌词</h3>{lines.length > 0 && !synced && <span>此版本暂无歌词时间码</span>}</header>
+          <header>
+            <h3>歌词</h3>
+            {!synced && <span>此版本暂无歌词时间码</span>}
+            {localLyrics && <span>已保存到此浏览器</span>}
+            <label className="song-lyrics-import">
+              <Upload size={15} aria-hidden="true" />
+              {localLyrics ? '更换时间轴' : '导入时间轴'}
+              <input type="file" accept=".lrc,.json" aria-label={localLyrics ? '更换时间轴' : '导入时间轴'} onChange={importLyrics} />
+            </label>
+            {localLyrics && <button type="button" className="song-lyrics-clear" onClick={removeLocalLyrics}>移除</button>}
+          </header>
+          {lyricImport?.key === lyricKey && <p className="song-lyrics-empty" role="status">{lyricImport.message}</p>}
           {lines.length ? <div className="song-lyrics-scroll" key={trackId} ref={lyricsRef} tabIndex={0} aria-label="歌词">
             {lines.map((line, index) => (
               <p key={index} translate="no" ref={index === highlightedLine ? activeLineRef : undefined} className={line.section ? 'is-section' : undefined} aria-current={index === highlightedLine ? 'true' : undefined}>{line.text}</p>

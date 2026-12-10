@@ -20121,6 +20121,31 @@ html[dir="rtl"] .training-submit-progress__fill {
 .song-lyrics header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .song-lyrics h3, .song-versions h3 { margin: 0 0 12px; font-size: 15px; }
 .song-lyrics header span, .song-lyrics-empty { color: var(--song-muted); font-size: 12px; }
+.song-lyrics-import,
+.song-lyrics-clear {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid #43625e;
+  border-radius: 8px;
+  color: var(--song-accent);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.song-lyrics-import input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.song-lyrics-import:focus-within { outline: 2px solid var(--song-accent); }
 .song-lyrics-scroll {
   position: relative;
   max-height: min(46vh, 380px);
