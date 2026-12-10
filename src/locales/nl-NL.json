@@ -2448,5 +2448,7 @@
   "返回爆款复刻": "Back to Viral Remix",
   "参考文案": "Reference script",
   "参考文案已带入输入框，请确认或修改后再发送。": "Your reference script is ready. Review or edit it before sending.",
-  "Viral Remix": "Video opnieuw maken"
+  "Viral Remix": "Video opnieuw maken",
+  "链接提取记录保存在账号中，上传视频记录保存在当前浏览器。处理中可继续查询，无需重新提交。": "Link extraction history is saved to your account. Uploaded-video history stays in this browser. Check pending tasks without submitting again.",
+  "校对稿已保存在本机，云端保存失败，请稍后重试。": "Your reviewed script is saved locally. Cloud saving failed; please try again later."
 }

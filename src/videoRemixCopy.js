@@ -1,4 +1,6 @@
 export const remixEnglish = {
+  '链接提取记录保存在账号中，上传视频记录保存在当前浏览器。处理中可继续查询，无需重新提交。': 'Link extraction history is saved to your account. Uploaded-video history stays in this browser. Check pending tasks without submitting again.',
+  '校对稿已保存在本机，云端保存失败，请稍后重试。': 'Your reviewed script is saved locally. Cloud saving failed; please try again later.',
   '提取口播文案，融入自己的观点，再用自己的数字人制作视频。': 'Extract a spoken script, add your perspective, and make a video with your own avatar.',
   '01 · 导入视频': '01 · Import video', '02 · 校对与制作': '02 · Review and create',
   '粘贴链接': 'Paste link', '上传视频': 'Upload video', '视频分享链接': 'Video share link',
