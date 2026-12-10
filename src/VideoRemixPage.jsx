@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FileVideo, RefreshCw, Video, Bot, Link } from 'lucide-react';
 import { apiFetch, getAccessToken, uploadFile, advanceVideoRemixTask } from './api.js';
 import { extractVideoAudio, VIDEO_AUDIO_MAX_BYTES } from './videoAudio.js';
-import { parseVideoShare, remixTranscript, remixVideoDraft, remixPlatforms, remixStage, mergeRemixHistory } from './videoRemix.js';
+import { parseVideoShare, remixTranscript, remixVideoDraft, remixPlatforms, remixStage, mergeRemixHistory, remixUnavailableReasons } from './videoRemix.js';
 import { translateStatic, useLocaleCatalog } from './i18n';
 import { remixEnglish } from './videoRemixCopy.js';
 import './videoRemix.css';
@@ -233,6 +233,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
           <div className="remix-service-heading"><strong>{t('链接提取服务')}</strong><button className="outline-button" disabled={serviceLoading || Boolean(busy)} onClick={() => refreshService()}><RefreshCw size={14} className={serviceLoading ? 'is-spinning' : ''} />{t('刷新服务状态')}</button></div>
           <div className="remix-platforms">{Object.entries(remixPlatforms).map(([key, label]) => <span key={key} className={caps?.platforms.includes(key) ? 'is-available' : ''}>{t(label)} · {t(caps?.platforms.includes(key) ? '可提取' : '暂未开放')}</span>)}</div>
           <p role="status">{serviceLoading ? t('正在检查支持的平台…') : serviceError ? t('暂时无法连接提取服务，请刷新重试。') : !caps?.platforms.length ? t('服务端尚未开放链接提取，可刷新状态、上传视频或粘贴文案。') : t('粘贴分享链接或整段分享文字，提取后可校对并制作。')}</p>
+          {!caps?.platforms.length && Array.isArray(caps?.unavailable_reasons) && <ul className="remix-unavailable">{caps.unavailable_reasons.filter((code) => Object.hasOwn(remixUnavailableReasons, code)).map((code) => <li key={code}>{t(remixUnavailableReasons[code])}</li>)}</ul>}
           {Number.isFinite(caps?.recognition_credits) && <p>{t('语音识别积分：')}{caps.recognition_credits}{t(' / 次；改写与视频制作分别计费。')}</p>}
         </div></> : <><input type="file" ref={input} hidden accept=".mp4,.mov,video/mp4,video/quicktime" onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} /><button className="outline-button" disabled={Boolean(busy)} onClick={() => input.current?.click()}>{t("选择视频")}</button><p translate="no">{file?.name}</p><p>{t("支持 MP4、MOV，最多 5 分钟、100 MB。")}</p></>}
         <label>{t("视频语种")}<select value={speechLanguage} disabled={Boolean(busy)} onChange={(e) => setSpeechLanguage(e.target.value)}><option value="zh-CN">{t("中文")}</option><option value="en-US">{t("English")}</option><option value="ja-JP">{t("日本語")}</option><option value="ko-KR">한국어</option><option value="es-MX">{t("Español")}</option></select></label>

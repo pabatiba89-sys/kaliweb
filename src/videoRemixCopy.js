@@ -1,4 +1,11 @@
 export const remixEnglish = {
+  '后台尚未配置开放平台，请设置 VIDEO_REMIX_PLATFORMS。': 'No platforms are enabled on the server. Configure VIDEO_REMIX_PLATFORMS.',
+  '后台缺少视频处理组件 FFmpeg。': 'The server is missing FFmpeg for video processing.',
+  '后台缺少视频信息组件 FFprobe。': 'The server is missing FFprobe for reading video information.',
+  '后台缺少视频下载组件 yt-dlp。': 'The server is missing yt-dlp for video downloads.',
+  '后台音频存储尚未配置完成。': 'Audio storage is not configured on the server.',
+  '后台仍使用独立任务进程模式，请切换为 Web 模式。': 'The server is using a separate worker. Switch it to Web mode.',
+
   '任务进度暂未确认，请在记录中继续查询。': 'Task progress could not be confirmed. Continue checking it from your history.',
   '抖音': 'Douyin', '快手': 'Kuaishou',
   '链接提取服务': 'Video link extraction', '刷新服务状态': 'Refresh service status',

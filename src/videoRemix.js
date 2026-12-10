@@ -74,3 +74,13 @@ export async function readRemixStep(response, onChunk = () => {}) {
     throw new Error('任务进度暂未确认，请在记录中继续查询。');
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
 }
+
+
+export const remixUnavailableReasons = {
+  platforms_not_configured: '后台尚未配置开放平台，请设置 VIDEO_REMIX_PLATFORMS。',
+  ffmpeg_missing: '后台缺少视频处理组件 FFmpeg。',
+  ffprobe_missing: '后台缺少视频信息组件 FFprobe。',
+  yt_dlp_missing: '后台缺少视频下载组件 yt-dlp。',
+  storage_not_configured: '后台音频存储尚未配置完成。',
+  worker_unavailable: '后台仍使用独立任务进程模式，请切换为 Web 模式。',
+};
