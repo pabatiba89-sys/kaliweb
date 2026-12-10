@@ -1,6 +1,7 @@
 import OpcPayment from './OpcPayment.jsx';
 import { selectRandomVideoMaterials } from './randomVideoMaterials.js';
 import MusicStyleControls from './MusicStyleControls.jsx';
+import MusicDetailPlayer from './MusicDetailPlayer.jsx';
 import { composeMusicBrief, composeMusicStyle } from './musicStyles.js';
 import RealmanSubtitleEditor from './RealmanSubtitleEditor.jsx';
 import { useRealmanSubtitles } from './useRealmanSubtitles.js';
@@ -2175,6 +2176,7 @@ const normalizeMusicTrack = (item = {}, index = 0, parent = {}) => {
     taskId: parent.taskId,
     title: pick(item.title, item.name, item.version_name, item.versionName) || `${parent.title || 'AI 音乐'} ${index + 1}`,
     audioUrl,
+    imageUrl: getApiMediaUrl(pick(item.image_url, item.imageUrl, item.cover_url, item.coverUrl, item.provider_image_url)),
     duration: formatDuration(item.duration || item.duration_seconds || item.durationSeconds || 0),
     createdAt: formatMusicDate(item.created_at || item.createdAt),
     raw: item,
@@ -2531,17 +2533,50 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
     const videoEntries = music?.tracks?.length
       ? music.tracks.map((track) => ({ key: track.id, title: track.title, track, video: track.video }))
       : music ? [{ key: music.id, title: music.title, track: null, video: music.video }] : [];
+    const canPlay = Boolean(music && (music.tracks.length ? music.tracks.some((track) => track.audioUrl) : music.audioUrl));
     const completedVideoCount = videoEntries.filter((entry) => entry.video?.videoUrl).length;
+    const detailSections = music && <>
+      {detailMessage && <div className="music-message"><span>{detailMessage}</span></div>}
+
+      {!canPlay && music.tracks?.length > 0 && <section className="music-detail-section">
+        <div className="music-detail-section-head"><div><span>GENERATED TRACKS</span><h2>成品歌曲</h2></div><em>{music.tracks.length} 个版本</em></div>
+        <div className="music-track-list">{music.tracks.map((track, index) => <article className="music-track-card" key={track.id}>
+          <div className="music-track-number">{String(index + 1).padStart(2, '0')}</div>
+          <div className="music-track-main"><div><strong>{track.title}</strong><small>{track.duration || track.createdAt || '已生成'}</small></div><span className="music-audio-pending">音频尚未生成</span></div>
+        </article>)}</div>
+      </section>}
+
+      <section className="music-detail-section music-video-library">
+        <div className="music-detail-section-head"><div><span>MUSIC VIDEO</span><h2>音乐视频</h2></div><em>{completedVideoCount} / {videoEntries.length} <b>成片</b></em></div>
+        <div className="music-video-grid">
+          {videoEntries.map((entry) => <article className={`music-video-card is-${entry.video?.status.key || 'empty'}`} key={entry.key}>
+            <div className="music-video-preview">
+              {entry.video?.videoUrl
+                ? <video src={entry.video.videoUrl} poster={entry.video.coverUrl || music.imageUrl} controls playsInline preload="metadata" />
+                : <div><Video size={30} /><strong>{entry.video?.status.label || '尚未制作视频'}</strong><span>{entry.video ? '刷新状态后会在这里显示成片' : '制作后会在这里显示成片'}</span></div>}
+            </div>
+            <div className="music-video-card__body">
+              <div><strong>{entry.video?.title || entry.title}</strong><span>{entry.video?.author ? <><b>作者</b>：{entry.video.author}</> : '待填写作者'}</span></div>
+              <span className={`state-chip--${entry.video?.status.key || 'neutral'}`}>{entry.video?.status.label || '未制作'}</span>
+            </div>
+            {entry.video?.failReason && <p>{entry.video.failReason}</p>}
+            {!entry.video && (entry.track?.audioUrl || (!entry.track && music.audioUrl)) && <button className="outline-button" onClick={() => openMusicVideoDialog(music, entry.track)}><Video size={15} />制作视频</button>}
+          </article>)}
+        </div>
+      </section>
+
+      <section className="music-detail-section music-prompt-section"><div className="music-detail-section-head"><div><span>CREATIVE BRIEF</span><h2>创作描述</h2></div></div><p>{music.prompt || '暂无创作描述'}</p></section>
+    </>;
     return (
-      <div className="music-detail-page">
+      <div className={`music-detail-page${canPlay ? ' is-listening' : ''}`}>
         <header className="music-detail-header">
           <button className="outline-button" onClick={() => { setView('list'); setDetailMessage(''); }}>返回我的音乐</button>
-          <div><span>MUSIC DETAIL</span><h1>音乐详情</h1><p>查看任务状态、试听每一首成品，并继续制作音乐视频。</p></div>
+          {!canPlay && <div><h1>音乐详情</h1></div>}
           {music?.taskId && <button className="music-detail-refresh" disabled={detailRefreshing || detailLoading} onClick={() => loadMusicDetail(music, { refresh: true })}><Sparkles size={16} />{detailRefreshing ? '刷新中…' : '刷新状态'}</button>}
         </header>
 
         {detailLoading && !music ? <div className="music-detail-state"><Music2 size={34} /><strong>音乐详情加载中</strong></div> : music ? <>
-          <section className="music-detail-overview">
+          {!canPlay && <section className="music-detail-overview">
             <div className="music-detail-cover">
               {music.imageUrl ? <img src={music.imageUrl} alt={music.title} /> : <div className="music-cover-art art-0"><span /><Music2 size={46} /></div>}
               <em className={`state-chip--${music.status.key}`}>{music.status.label}</em>
@@ -2554,49 +2589,17 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
                 {music.duration && <span><strong>时长</strong>{music.duration}</span>}
               </div>
               {music.status.key === 'failed' && <div className="music-detail-error"><strong>生成失败</strong><span>{music.failReason || '暂无失败原因'}</span></div>}
-              {!music.tracks?.length && music.audioUrl && <audio controls preload="metadata" src={music.audioUrl} />}
               <div className="music-detail-actions">
                 {music.status.key === 'failed' && <button className="danger-button" onClick={() => retryMusic(music)}>重试制作</button>}
-                {!music.tracks?.length && music.audioUrl && <button className="primary-button" disabled={creatingVideoId === music.id} onClick={() => openMusicVideoDialog(music)}><Video size={16} /><span>{creatingVideoId === music.id ? '提交中…' : '制作音乐视频'}</span></button>}
-                {!music.tracks?.length && music.audioUrl && <a className="music-download-link" href={music.audioUrl} target="_blank" rel="noreferrer">下载音乐</a>}
               </div>
             </div>
-          </section>
-
-          {detailMessage && <div className="music-message"><span>{detailMessage}</span></div>}
-
-          {music.tracks?.length > 0 && <section className="music-detail-section">
-            <div className="music-detail-section-head"><div><span>GENERATED TRACKS</span><h2>成品歌曲</h2></div><em>{music.tracks.length} 个版本</em></div>
-            <div className="music-track-list">{music.tracks.map((track, index) => <article className="music-track-card" key={track.id}>
-              <div className="music-track-number">{String(index + 1).padStart(2, '0')}</div>
-              <div className="music-track-main"><div><strong>{track.title}</strong><small>{track.duration || track.createdAt || '已生成'}</small></div>{track.audioUrl ? <audio controls preload="none" src={track.audioUrl} /> : <span className="music-audio-pending">音频尚未生成</span>}</div>
-              <div className="music-track-actions">
-                {track.audioUrl && <button onClick={() => openMusicVideoDialog(music, track)} disabled={creatingVideoId === track.id}><Video size={15} />{creatingVideoId === track.id ? '提交中' : '制作视频'}</button>}
-                {track.audioUrl && <a href={track.audioUrl} target="_blank" rel="noreferrer">下载</a>}
-              </div>
-            </article>)}</div>
           </section>}
 
-          <section className="music-detail-section music-video-library">
-            <div className="music-detail-section-head"><div><span>MUSIC VIDEO</span><h2>音乐视频</h2></div><em>{completedVideoCount} / {videoEntries.length} <b>成片</b></em></div>
-            <div className="music-video-grid">
-              {videoEntries.map((entry) => <article className={`music-video-card is-${entry.video?.status.key || 'empty'}`} key={entry.key}>
-                <div className="music-video-preview">
-                  {entry.video?.videoUrl
-                    ? <video src={entry.video.videoUrl} poster={entry.video.coverUrl || music.imageUrl} controls playsInline preload="metadata" />
-                    : <div><Video size={30} /><strong>{entry.video?.status.label || '尚未制作视频'}</strong><span>{entry.video ? '刷新状态后会在这里显示成片' : '制作后会在这里显示成片'}</span></div>}
-                </div>
-                <div className="music-video-card__body">
-                  <div><strong>{entry.video?.title || entry.title}</strong><span>{entry.video?.author ? <><b>作者</b>：{entry.video.author}</> : '待填写作者'}</span></div>
-                  <span className={`state-chip--${entry.video?.status.key || 'neutral'}`}>{entry.video?.status.label || '未制作'}</span>
-                </div>
-                {entry.video?.failReason && <p>{entry.video.failReason}</p>}
-                {!entry.video && (entry.track?.audioUrl || (!entry.track && music.audioUrl)) && <button className="outline-button" onClick={() => openMusicVideoDialog(music, entry.track)}><Video size={15} />制作视频</button>}
-              </article>)}
-            </div>
-          </section>
-
-          <section className="music-detail-section music-prompt-section"><div className="music-detail-section-head"><div><span>CREATIVE BRIEF</span><h2>创作描述</h2></div></div><p>{music.prompt || '暂无创作描述'}</p></section>
+          {canPlay ? (
+            <MusicDetailPlayer key={music.taskId || music.id} music={music} creatingVideoId={creatingVideoId} onMakeVideo={(track) => openMusicVideoDialog(music, track)}>
+              {detailSections}
+            </MusicDetailPlayer>
+          ) : detailSections}
         </> : <div className="music-detail-state"><Music2 size={36} /><strong>没有找到音乐详情</strong><button className="primary-button" onClick={() => setView('list')}>返回我的音乐</button></div>}
         {musicVideoDraft && <VideoActionDialog className="music-video-author-dialog" title="制作音乐视频" description="填写歌曲名称和作者后提交，成片会显示在音乐详情页。" busy={Boolean(creatingVideoId)} submitLabel="提交制作" onClose={() => { setMusicVideoDraft(null); setMusicVideoFormMessage(''); }} onSubmit={createMusicVideo}>
           <label className="video-dialog-field"><span>歌曲名称 <em>必填</em></span><input autoFocus maxLength={80} value={musicVideoTitle} onChange={(event) => { setMusicVideoTitle(event.target.value); setMusicVideoFormMessage(''); }} /><small>{musicVideoTitle.length}/80</small></label>

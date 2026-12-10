@@ -185,3 +185,68 @@ export function getMusicErrorMessage(item = {}) {
     related.message,
   ].find((value) => typeof value === 'string' && value.trim())?.trim() || '';
 }
+
+const parseLrc = (source) => {
+  const lyrics = [];
+  const offset = Number(source.match(/\[offset:([+-]?\d+)\]/i)?.[1] || 0) / 1000;
+  for (const line of source.split(/\r?\n/)) {
+    const timestamps = [...line.matchAll(/\[(\d{1,3}):([0-5]?\d)(?:[.:](\d{1,3}))?\]/g)];
+    const text = line.replace(/\[\d{1,3}:[0-5]?\d(?:[.:]\d{1,3})?\]/g, '').trim();
+    if (!text) continue;
+    for (const [, minutes, seconds, fraction = '0'] of timestamps) {
+      const start = Number(minutes) * 60 + Number(seconds) + Number(`0.${fraction}`) + offset;
+      lyrics.push({ text, start: Math.max(0, start) });
+    }
+  }
+  return lyrics.sort((first, second) => first.start - second.start);
+};
+
+export function getMusicTrackLyrics(track, music) {
+  const raw = track?.raw || {};
+  const result = raw.result_data || raw.resultData || {};
+  const request = music.raw?.request || music.raw?.result_data?.request || music.raw?.related?.result_data?.request || {};
+  if ([true, 1, 'true', '1'].includes(request.instrumental)) return { lines: [], estimated: false };
+  const values = [raw, result];
+  for (const value of values) {
+    for (const source of [value.lyricLines, value.lyric_lines, value.timedLyrics, value.timed_lyrics]) {
+      if (!Array.isArray(source)) continue;
+      const lines = source.flatMap((line) => {
+        const text = String(line?.text || line?.line || '').trim();
+        const timestamp = line?.startMs ?? line?.start_ms ?? line?.startSeconds ?? line?.start_seconds;
+        const start = Number(timestamp);
+        if (!text || timestamp == null || timestamp === '' || !Number.isFinite(start) || start < 0) return [];
+        return [{ text, start: line.startMs != null || line.start_ms != null ? start / 1000 : start }];
+      }).sort((first, second) => first.start - second.start);
+      if (lines.length) return { lines, estimated: false };
+    }
+  }
+  const sources = values.flatMap((value) => [value.lrc, value.lyrics, value.lyric]);
+  if (track !== music) sources.push(result.prompt, raw.prompt);
+  if ([true, 1, 'true', '1'].includes(request.customMode ?? request.custom_mode)) {
+    sources.push(request.lyrics, request.prompt);
+  }
+  const texts = sources.filter((source) => typeof source === 'string' && source.trim());
+  for (const text of texts) {
+    const timed = parseLrc(text);
+    if (timed.length) return { lines: timed, estimated: false };
+  }
+  const text = texts[0] || '';
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => ({
+    text: line,
+    section: /^\[[^\]]+\]$|^【[^】]+】$|^\([^)]*\)$|^（[^）]*）$/u.test(line),
+  }));
+  return { lines, estimated: lines.some((line) => !line.section) };
+}
+
+export function getMusicLyricTimeline(lyrics, duration) {
+  if (!lyrics.estimated || !Number.isFinite(duration) || duration <= 0) return lyrics.lines;
+  const weights = lyrics.lines.map((line) => line.section ? 0 : Math.max(4, Array.from(line.text).length));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let elapsed = 0;
+  return lyrics.lines.map((line, index) => {
+    if (line.section) return line;
+    const start = duration * (0.04 + 0.92 * elapsed / total);
+    elapsed += weights[index];
+    return { ...line, start };
+  });
+}
