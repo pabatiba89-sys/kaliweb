@@ -9,6 +9,7 @@ import {
   getAIVideoDialogueTitle,
   getAIVideoRemakeDraft,
   getAIVideoSequelDraft,
+  getHappyWanInputError,
   normalizeAIVideoTopics,
 } from '../src/aiVideo.js';
 
@@ -225,27 +226,51 @@ test('uses the selected HappyWan mode and sends only its matching media', () => 
   };
   const references = {
     images: [{ url: 'https://example.com/input.jpg' }],
-    videos: [{ url: 'https://example.com/input.mp4', duration: 3 }],
+    videos: [{ url: 'https://example.com/input.mp4', duration: 2.01 }],
     audios: [{ url: 'https://example.com/input.mp3' }],
   };
 
   const text = buildAIVideoPayload({ ...form, mode: 'text-to-video' }, references);
-  assert.equal(text.mode, 'text-to-video');
-  assert.equal(text.generate_audio, false);
+  assert.equal(text.model, 'happywan');
+  assert.equal(text.reference_task_type, 'auto');
+  assert.equal(text.audio, false);
+  assert.equal('generate_audio' in text, false);
+  assert.equal('mode' in text, false);
   assert.equal(text.aspect_ratio, 'adaptive');
   assert.equal('last_frame_url' in text, false);
   assert.equal('reference_video_urls' in text, false);
 
-  const frames = buildAIVideoPayload({ ...form, mode: 'first-last-frame' }, references);
-  assert.equal(frames.mode, 'first-last-frame');
+  const frames = buildAIVideoPayload({ ...form, mode: 'first-last-frame', prompt: '' }, references);
+  assert.equal(getHappyWanInputError(frames), '');
   assert.equal(frames.last_frame_url, form.lastFrameUrl);
   assert.equal('reference_image_urls' in frames, false);
 
   const reference = buildAIVideoPayload({ ...form, model: 'happywan-video', mode: 'reference-to-video' }, references);
-  assert.equal(reference.mode, 'reference-to-video');
-  assert.deepEqual(reference.reference_video_durations, [3]);
+  assert.equal(reference.reference_task_type, 'reference');
+  assert.deepEqual(reference.reference_video_durations, [2.01]);
   assert.deepEqual(reference.reference_audio_urls, ['https://example.com/input.mp3']);
   assert.equal('last_frame_url' in reference, false);
+});
+
+test('uses HappyWan edit constraints and preserves extended output options', () => {
+  const form = { ...baseForm, model: 'happywan', mode: 'edit', outputFormat: 'mov', returnLastFrame: true };
+  const videos = [{ url: 'https://example.com/input.mp4', duration: 2.01 }];
+  const edit = buildAIVideoPayload(form, { videos });
+  assert.equal(edit.duration, -1);
+  assert.equal(edit.aspect_ratio, 'adaptive');
+  assert.equal(edit.reference_task_type, 'edit');
+  assert.equal(edit.return_last_frame, true);
+  assert.equal(edit.output_format, 'mov');
+  assert.equal(getHappyWanInputError(edit), '');
+  assert.match(getHappyWanInputError(buildAIVideoPayload(form, { videos: [] })), /一个参考视频/);
+
+  const extend = buildAIVideoPayload({ ...form, mode: 'extend' }, { videos });
+  assert.equal(extend.duration, 5);
+  assert.equal(extend.aspect_ratio, 'adaptive');
+  assert.equal(extend.reference_task_type, 'extend');
+
+  const tooLong = buildAIVideoPayload({ ...form, mode: 'reference-to-video' }, { videos: [videos[0], { url: 'https://example.com/b.mp4', duration: 44 }] });
+  assert.match(getHappyWanInputError(tooLong), /总时长/);
 });
 
 test('restores HappyWan audio and adaptive ratio from provider input', () => {
@@ -257,4 +282,22 @@ test('restores HappyWan audio and adaptive ratio from provider input', () => {
   assert.equal(draft.form.generateAudio, false);
   assert.equal(draft.form.aspectRatio, 'adaptive');
   assert.equal(draft.form.resolution, '1080p');
+});
+
+test('restores a HappyWan edit with no prompt without copying display text', () => {
+  const draft = getAIVideoRemakeDraft({
+    model: 'happywan',
+    prompt: 'AI 视频任务',
+    raw: {
+      input_json: {
+        duration: -1, audio: false, output_format: 'mov', return_last_frame: true,
+        reference_task_type: 'edit', reference_video_urls: ['https://example.com/input.mp4'],
+      },
+      pricing_snapshot: { input_video_seconds: '2.01' },
+    },
+  });
+  assert.equal(draft.form.mode, 'edit');
+  assert.equal(draft.form.prompt, '');
+  assert.equal(draft.references.videos[0].duration, 2.01);
+  assert.equal(buildAIVideoPayload(draft.form, draft.references).output_format, 'mov');
 });

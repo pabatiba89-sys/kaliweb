@@ -18094,6 +18094,14 @@ html[dir="rtl"] .training-submit-progress__fill {
   box-shadow: 0 4px 13px rgba(35, 81, 69, 0.1);
 }
 
+.ai-video-mode-switch--wrap > div {
+  flex-wrap: wrap;
+}
+
+.ai-video-mode-switch--wrap button {
+  flex: 1 0 auto;
+}
+
 .ai-video-prompt {
   width: 100%;
   min-height: 190px;

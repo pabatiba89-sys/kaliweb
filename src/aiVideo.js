@@ -19,7 +19,22 @@ const booleanOf = (value, fallback = true) => {
 };
 
 export const AI_VIDEO_DEFAULT_MODEL_KEY = 'seedance-2-mini';
-export const isHappyWanVideoModel = (key) => key === 'happywan-video' || key === 'happywan/video';
+export const isHappyWanVideoModel = (key) => ['happywan', 'happywan/video', 'happywan-video'].includes(key);
+export const isHappyWanVideoOperation = (mode) => mode === 'edit' || mode === 'extend';
+
+export function getHappyWanInputError(payload) {
+  const videos = payload.reference_video_urls || [];
+  const durations = payload.reference_video_durations || [];
+  const images = payload.reference_image_urls || [];
+  const audios = payload.reference_audio_urls || [];
+  if (payload.prompt?.length > 20000) return '提示词最多 20000 字符。';
+  if (isHappyWanVideoOperation(payload.reference_task_type) && videos.length !== 1) return '编辑或续写需要添加一个参考视频。';
+  if (!(payload.prompt || payload.first_frame_url || payload.last_frame_url || images.length || videos.length || audios.length)) return '请输入提示词或添加参考素材。';
+  if (images.length > 50 || videos.length > 10 || audios.length > 10) return '最多添加 50 张图片、10 个视频和 10 个音频。';
+  if (videos.length !== durations.length || durations.some((seconds) => !Number.isFinite(seconds) || seconds < 2 || seconds > 45)) return '每个参考视频都需要填写 2–45 秒的时长。';
+  if (durations.reduce((total, seconds) => total + seconds, 0) > 45 + Number.EPSILON * 45) return '参考视频总时长不能超过 45 秒。';
+  return '';
+}
 
 export function normalizeAIVideoTopics(value) {
   return normalizePublishTopics(value);
@@ -82,7 +97,8 @@ export function getAIVideoRemakeDraft(record = {}) {
   const input = objectOf(firstValue(source.input, source.input_json, record.input));
   const pricing = objectOf(firstValue(source.pricing_snapshot, source.pricingSnapshot, record.pricingSnapshot));
   const model = String(firstValue(record.model, source.model, source.model_key, source.modelKey) || AI_VIDEO_DEFAULT_MODEL_KEY);
-  const prompt = String(firstValue(record.prompt, source.prompt, input.prompt) || '');
+  const isHappyWan = isHappyWanVideoModel(model);
+  const prompt = String(firstValue(isHappyWan && record.raw ? '' : record.prompt, source.prompt, input.prompt) || '');
   const firstFrameUrl = String(firstValue(input.first_frame_url, input.firstFrameUrl) || '');
   const lastFrameUrl = String(firstValue(input.last_frame_url, input.lastFrameUrl) || '');
   const imageUrls = listOf(firstValue(input.reference_image_urls, input.referenceImageUrls, input.image_urls, input.imageUrls)).map(urlOf).filter(Boolean);
@@ -90,7 +106,8 @@ export function getAIVideoRemakeDraft(record = {}) {
   const audioUrls = listOf(firstValue(input.reference_audio_urls, input.referenceAudioUrls)).map(urlOf).filter(Boolean);
   const explicitDurations = listOf(firstValue(input.reference_video_durations, input.referenceVideoDurations)).map(Number);
   const totalInputSeconds = Number(firstValue(pricing.input_video_seconds, pricing.inputVideoSeconds, input.reference_video_duration, input.referenceVideoDuration)) || 0;
-  const sharedVideoDuration = videoUrls.length && totalInputSeconds > 0 ? totalInputSeconds / videoUrls.length : 0;
+  const sharedVideoDuration = videoUrls.length === 1 || (!isHappyWan && videoUrls.length)
+    ? totalInputSeconds / videoUrls.length : 0;
   const isKling = model === 'kling-2.6';
   const isOmni = model === 'gemini-omni-1.1-flash';
   let mode = String(firstValue(record.mode, source.mode) || '');
@@ -101,6 +118,8 @@ export function getAIVideoRemakeDraft(record = {}) {
       : imageUrls.length || videoUrls.length || listOf(input.character_ids || input.characterIds).length || listOf(input.audio_ids || input.audioIds).length
         ? 'multimodal'
         : 'text-to-video';
+  } else if (isHappyWan && isHappyWanVideoOperation(input.reference_task_type)) {
+    mode = input.reference_task_type;
   } else if (!mode) {
     mode = firstFrameUrl || lastFrameUrl
       ? (isKling ? 'image-to-video' : 'first-last-frame')
@@ -129,13 +148,18 @@ export function getAIVideoRemakeDraft(record = {}) {
       prompt,
       duration: Number(firstValue(record.duration, source.duration, input.duration)) || 5,
       resolution: String(firstValue(record.resolution, source.resolution, input.resolution) || '').toLowerCase(),
-      aspectRatio: String(firstValue(record.aspectRatio, source.aspect_ratio, source.aspectRatio, input.aspect_ratio, input.aspectRatio) || '9:16'),
-      generateAudio: booleanOf(firstValue(source.generate_audio, source.generateAudio, input.generate_audio, input.generateAudio, input.sound, input.audio), true),
+      aspectRatio: String(firstValue(record.aspectRatio, source.aspect_ratio, source.aspectRatio, input.aspect_ratio, input.aspectRatio) || (isHappyWan ? 'adaptive' : '9:16')),
+      generateAudio: booleanOf(firstValue(source.generate_audio, source.generateAudio, source.audio, input.generate_audio, input.generateAudio, input.sound, input.audio), true),
       firstFrameUrl: klingFrameUrl,
       lastFrameUrl,
       seed: String(firstValue(input.seed) || ''),
       characterIds: listOf(firstValue(input.character_ids, input.characterIds)).join(', '),
       audioIds: listOf(firstValue(input.audio_ids, input.audioIds)).join(', '),
+      ...(isHappyWan ? {
+        outputFormat: input.output_format || 'mp4',
+        returnLastFrame: booleanOf(input.return_last_frame, false),
+        nsfwChecker: input.nsfw_checker,
+      } : {}),
     },
     references,
   };
@@ -161,7 +185,7 @@ export function getAIVideoSequelDraft(record = {}, modelKey = AI_VIDEO_DEFAULT_M
     form: {
       ...draft.form,
       model: String(modelKey || draft.form.model || AI_VIDEO_DEFAULT_MODEL_KEY),
-      mode: 'reference-to-video',
+      mode: isHappyWanVideoModel(modelKey) ? 'extend' : 'reference-to-video',
       prompt: [prompt, continuationCue].filter(Boolean).join('\n\n'),
       firstFrameUrl: '',
       lastFrameUrl: '',
@@ -193,8 +217,10 @@ export function buildAIVideoPayload(form = {}, references = {}) {
   const isKling = form.model === 'kling-2.6';
   const isOmni = form.model === 'gemini-omni-1.1-flash';
   const isH3 = form.model === 'minimax-h3';
+  const isHappyWan = isHappyWanVideoModel(form.model);
+  const isVideoOperation = isHappyWan && isHappyWanVideoOperation(form.mode);
   const usesFrames = form.mode === 'first-last-frame' || form.mode === 'image-to-video';
-  const usesReferences = form.mode === 'reference-to-video' || form.mode === 'multimodal';
+  const usesReferences = form.mode === 'reference-to-video' || form.mode === 'multimodal' || isVideoOperation;
   const omniHasVideo = isOmni && videoUrls.length > 0;
   const common = {
     model: form.model,
@@ -228,14 +254,32 @@ export function buildAIVideoPayload(form = {}, references = {}) {
     });
   }
 
-  return withoutEmptyValues({
-    ...common,
-    ...(isH3 || isHappyWanVideoModel(form.model) ? { mode: form.mode } : {}),
-    first_frame_url: usesFrames ? form.firstFrameUrl : undefined,
-    last_frame_url: usesFrames ? form.lastFrameUrl : undefined,
+  const media = {
+    first_frame_url: usesFrames ? form.firstFrameUrl?.trim() : undefined,
+    last_frame_url: usesFrames ? form.lastFrameUrl?.trim() : undefined,
     reference_image_urls: usesReferences && imageUrls.length ? imageUrls : undefined,
     reference_video_urls: usesReferences && videoUrls.length ? videoUrls : undefined,
     reference_video_durations: usesReferences && videoDurations.length ? videoDurations : undefined,
     reference_audio_urls: usesReferences && audioUrls.length ? audioUrls : undefined,
+  };
+  if (isHappyWan) {
+    return withoutEmptyValues({
+      ...media,
+      model: 'happywan',
+      prompt: common.prompt,
+      duration: form.mode === 'edit' ? -1 : Number(form.duration ?? 5),
+      resolution: form.resolution || '1080p',
+      aspect_ratio: isVideoOperation ? 'adaptive' : form.aspectRatio || 'adaptive',
+      audio: form.generateAudio ?? true,
+      reference_task_type: isVideoOperation ? form.mode : usesReferences ? 'reference' : 'auto',
+      output_format: form.outputFormat || 'mp4',
+      return_last_frame: Boolean(form.returnLastFrame),
+      nsfw_checker: form.nsfwChecker,
+    });
+  }
+  return withoutEmptyValues({
+    ...common,
+    ...media,
+    ...(isH3 ? { mode: form.mode } : {}),
   });
 }
