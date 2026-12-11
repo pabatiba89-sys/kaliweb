@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FileVideo, RefreshCw, Video, Bot, Link } from 'lucide-react';
 import { apiFetch, getAccessToken, uploadFile, advanceVideoRemixTask } from './api.js';
 import { extractVideoAudio, VIDEO_AUDIO_MAX_BYTES } from './videoAudio.js';
-import { parseVideoShare, remixTranscript, remixVideoDraft, remixPlatforms, remixStage, mergeRemixHistory, remixUnavailableReasons } from './videoRemix.js';
+import { parseVideoShare, remixTranscript, remixVideoDraft, remixPlatforms, remixStage, mergeRemixHistory, remixDraftFields, remixUnavailableReasons } from './videoRemix.js';
 import { translateStatic, useLocaleCatalog } from './i18n';
 import { remixEnglish } from './videoRemixCopy.js';
 import './videoRemix.css';
@@ -24,7 +24,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
   const [saveState, setSaveState] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [draft, setDraft] = useState({ text: '', title: '', original: '', id: '' });
+  const [draft, setDraft] = useState({ text: '', title: '', topic: '', original: '', id: '' });
   const [speechLanguage, setSpeechLanguage] = useState(['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'es-MX'].includes(language) ? language : 'en-US');
   const alive = useRef(0);
   const lock = useRef(false);
@@ -40,7 +40,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
   const pendingSaves = useRef(new Map());
   useEffect(() => {
     const generation = ++alive.current;
-    setScope(''); setRecords([]); currentRecords.current = []; setDraft({ text: '', title: '', original: '', id: '' }); setError(''); setBusy(''); setFile(null); setShare('');
+    setScope(''); setRecords([]); currentRecords.current = []; setDraft({ text: '', title: '', topic: '', original: '', id: '' }); setError(''); setBusy(''); setFile(null); setShare('');
     lock.current = false; requestKeys.current.clear(); uncertain.current.clear();
     setHistoryError(false); setHistoryLoading(false); setSaveState('');
     if (token) crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)).then(async (hash) => {
@@ -54,7 +54,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
       if (alive.current !== generation) return;
       saved = currentRecords.current;
       const latest = saved.find((r) => r.status !== 'processing' && r.text);
-      if (latest) setDraft((value) => value.id || value.text || value.title ? value : { ...latest });
+      if (latest) setDraft((value) => value.id || value.text || value.title ? value : remixDraftFields(latest));
     });
     refreshService(generation);
     return () => {
@@ -91,7 +91,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
   }
   async function persistDraft(record, generation = alive.current) {
     clearTimeout(editTimers.current.get(record.id)); editTimers.current.delete(record.id);
-    const body = cloudEdits.current.get(record.id) || { edited_text: record.text, edited_title: record.title.slice(0, 80) };
+    const body = cloudEdits.current.get(record.id) || { edited_text: record.text, edited_title: record.title.slice(0, 80), edited_topic: record.topic || '' };
     cloudEdits.current.delete(record.id);
     setSaveState('正在保存校对稿…');
     const previous = pendingSaves.current.get(record.id) || Promise.resolve();
@@ -103,9 +103,9 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
     if (generation !== alive.current || !result) return;
     if (result.ok) {
       const current = currentRecords.current.find((r) => r.id === record.id);
-      if (current?.text === body.edited_text && current?.title === body.edited_title) {
+      if (current?.text === body.edited_text && current?.title === body.edited_title && (current?.topic || '') === body.edited_topic) {
         save({ ...current, dirty: false });
-        setDraft((value) => value.id === record.id && value.text === body.edited_text && value.title === body.edited_title ? { ...value, dirty: false } : value);
+        setDraft((value) => value.id === record.id && value.text === body.edited_text && value.title === body.edited_title && (value.topic || '') === body.edited_topic ? { ...value, dirty: false } : value);
         setSaveState('校对稿已保存');
       }
     } else setSaveState('校对稿已保存在本机，云端保存失败，请稍后重试。');
@@ -115,14 +115,14 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
     const next = { ...draft, ...patch, id: editable && draft.id || 'local-' + crypto.randomUUID(), kind: editable ? draft.kind : 'manual', status: 'succeeded', dirty: true };
     setDraft(next); if (scope) save(next);
     if (next.kind === 'link' && scope) {
-      cloudEdits.current.set(next.id, { edited_text: next.text, edited_title: next.title.slice(0, 80) });
+      cloudEdits.current.set(next.id, { edited_text: next.text, edited_title: next.title.slice(0, 80), edited_topic: next.topic || '' });
       clearTimeout(editTimers.current.get(next.id));
       const generation = alive.current;
       editTimers.current.set(next.id, setTimeout(() => persistDraft(next, generation), 700));
     } else setSaveState(scope ? '校对稿已保存在本机' : '');
   }
   function openRecord(record) {
-    setDraft({ ...record }); setError(record.errorMsg || ''); setSaveState('');
+    setDraft(remixDraftFields(record)); setError(record.errorMsg || ''); setSaveState('');
     if (record.sourceUrl) { setShare(record.sourceUrl); setMode('link'); }
   }
   function retryRecord(record) {
@@ -160,7 +160,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
       if (r.data?.status === 'succeeded') {
         const text = remixTranscript(r.data);
         if (!text) { save({ ...record, status: 'failed' }); throw new Error('未识别出人声文案，请检查视频或手动粘贴文案。'); }
-        const next = { ...record, text: r.data.edited_text ?? text, original: text, title: String(r.data.edited_title ?? r.data.title ?? record.title).slice(0, 80), status: 'succeeded' };
+        const next = remixDraftFields({ ...record, text: r.data.edited_text ?? text, original: text, title: r.data.edited_title ?? r.data.title ?? record.title, topic: r.data.edited_topic ?? record.topic, status: 'succeeded' });
         save(next); setDraft({ ...next }); return;
       }
       await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -219,7 +219,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
   function handoff(rewrite) {
     if (!token) { onLogin(); return; }
     try {
-      const video = remixVideoDraft(draft.text, draft.title);
+      const video = remixVideoDraft(draft.text, draft.title, draft.topic);
       if (rewrite) onRewrite(video); else onMakeVideo(video);
     } catch (e) { setError(/<(?:html|body|script|!doctype)/i.test(e.message) ? '文案提取失败，请重试。' : e.message); }
   }
@@ -239,10 +239,11 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
         <label>{t("视频语种")}<select value={speechLanguage} disabled={Boolean(busy)} onChange={(e) => setSpeechLanguage(e.target.value)}><option value="zh-CN">{t("中文")}</option><option value="en-US">{t("English")}</option><option value="ja-JP">{t("日本語")}</option><option value="ko-KR">한국어</option><option value="es-MX">{t("Español")}</option></select></label>
         <p>{t("请使用自己的或已获授权的视频。识别按现有积分规则计费；改写与视频制作分别计费。")}</p>
         <button className="primary-button" disabled={Boolean(busy) || Boolean(token && !scope) || (mode === 'link' && serviceLoading) || (mode === 'link' ? !share.trim() || !caps?.platforms.length : !file)} onClick={() => run()}>{busy ? <><RefreshCw className="is-spinning" size={16} />{t(busy)}</> : t('提取文案')}</button>
-        <button className="outline-button" disabled={Boolean(busy)} onClick={() => { setDraft({ text: '', title: '', original: '', id: '' }); }}>{t("手动粘贴文案")}</button>
+        <button className="outline-button" disabled={Boolean(busy)} onClick={() => { setDraft({ text: '', title: '', topic: '', original: '', id: '' }); }}>{t("手动粘贴文案")}</button>
         {error && <p className="remix-error" role="alert">{t(error)}</p>}
       </section>
       <section className="tts-compose-card remix-editor"><h2>{t("02 · 校对与制作")}</h2><label>{t("视频标题")}<input value={draft.title} maxLength={80} disabled={Boolean(busy)} onChange={(e) => editDraft({ title: e.target.value })} /></label>
+        <label>{t('话题（选填）')}<input value={draft.topic || ''} maxLength={80} disabled={Boolean(busy)} onChange={(e) => editDraft({ topic: e.target.value })} placeholder={t('例如：#AI #智能体 #商业认知')} /></label>
         {draft.original && <details><summary>{t("查看提取原文")}</summary><p translate="no">{draft.original}</p></details>}
         <label>{t("口播文案")}<textarea value={draft.text} maxLength={3600} disabled={Boolean(busy)} onChange={(e) => { editDraft({ text: e.target.value }); }} placeholder={t("在这里校对识别结果，或粘贴已有文案。")} /></label><small>{draft.text.length} / 3600</small>
         {saveState && <p role="status">{t(saveState)}</p>}

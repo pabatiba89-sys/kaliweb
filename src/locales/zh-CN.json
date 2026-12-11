@@ -1566,5 +1566,7 @@
   "后台缺少视频下载组件 yt-dlp。": "后台缺少视频下载组件 yt-dlp。",
   "后台音频存储尚未配置完成。": "后台音频存储尚未配置完成。",
   "后台仍使用独立任务进程模式，请切换为 Web 模式。": "后台仍使用独立任务进程模式，请切换为 Web 模式。",
-  "请在后台 config/config.py 中配置 VIDEO_REMIX_PLATFORMS。": "请在后台 config/config.py 中配置 VIDEO_REMIX_PLATFORMS。"
+  "请在后台 config/config.py 中配置 VIDEO_REMIX_PLATFORMS。": "请在后台 config/config.py 中配置 VIDEO_REMIX_PLATFORMS。",
+  "话题（选填）": "话题（选填）",
+  "例如：#AI #智能体 #商业认知": "例如：#AI #智能体 #商业认知"
 }

@@ -1,4 +1,6 @@
 export const remixEnglish = {
+  '话题（选填）': 'Hashtags (optional)',
+  '例如：#AI #智能体 #商业认知': 'Example: #AI #AIAgents #Business',
   '请在后台 config/config.py 中配置 VIDEO_REMIX_PLATFORMS。': 'Configure VIDEO_REMIX_PLATFORMS in the server file config/config.py.',
   '后台缺少视频处理组件 FFmpeg。': 'The server is missing FFmpeg for video processing.',
   '后台缺少视频信息组件 FFprobe。': 'The server is missing FFprobe for reading video information.',

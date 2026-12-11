@@ -2600,5 +2600,7 @@
   "后台缺少视频下载组件 yt-dlp。": "The server is missing yt-dlp for video downloads.",
   "后台音频存储尚未配置完成。": "Audio storage is not configured on the server.",
   "后台仍使用独立任务进程模式，请切换为 Web 模式。": "The server is using a separate worker. Switch it to Web mode.",
-  "请在后台 config/config.py 中配置 VIDEO_REMIX_PLATFORMS。": "Configure VIDEO_REMIX_PLATFORMS in the server file config/config.py."
+  "请在后台 config/config.py 中配置 VIDEO_REMIX_PLATFORMS。": "Configure VIDEO_REMIX_PLATFORMS in the server file config/config.py.",
+  "话题（选填）": "Hashtags (optional)",
+  "例如：#AI #智能体 #商业认知": "Example: #AI #AIAgents #Business"
 }

@@ -14,10 +14,21 @@ export function remixTranscript(data) {
   if (!Array.isArray(data?.subtitle)) return '';
   return data.subtitle.map((entry) => typeof entry?.text === 'string' ? entry.text : '').join('').trim();
 }
-export function remixVideoDraft(text, title) {
+export function normalizeRemixTopics(value) {
+  const tags = String(value || '').split(/[\s#＃,，、;；]+/u).filter(Boolean);
+  return [...new Set(tags)].map((tag) => '#' + tag).join(' ');
+}
+export function remixDraftFields(record) {
+  const raw = String(record.title || '');
+  const tags = raw.match(/#[\p{L}\p{N}_]+/gu) || [];
+  return { ...record, title: raw.replace(/#[\p{L}\p{N}_]+/gu, '').replace(/\s+/g, ' ').trim().slice(0, 80),
+    topic: record.topic ?? normalizeRemixTopics(tags.join(' ')) };
+}
+export function remixVideoDraft(text, title, topic) {
   const script = String(text).trim();
   if (!script || script.length > 3600) throw new Error('文案需为 1–3600 字，请先校对。');
-  return { source: 'video-remix', productionType: 'oral', title: String(title || script.split(/[\n。！？.!?]/u)[0]).slice(0, 80), script, content: script, topic: '', createdAt: Date.now() };
+  const fields = remixDraftFields({ title, topic });
+  return { source: 'video-remix', productionType: 'oral', title: String(fields.title || script.split(/[\n。！？.!?]/u)[0]).slice(0, 80), script, content: script, topic: normalizeRemixTopics(fields.topic), createdAt: Date.now() };
 }
 
 export const remixPlatforms = { douyin: '抖音', kuaishou: '快手', tiktok: 'TikTok', youtube: 'YouTube' };
@@ -29,11 +40,12 @@ export function remixStage(record) {
 export function mergeRemixHistory(items, saved) {
   const cloud = items.filter((r) => r && typeof r.task_id === 'string').map((r) => {
     const local = saved.find((item) => item.id === r.task_id);
-    return { ...local, id: r.task_id, kind: 'link', status: r.status, stage: r.stage,
+    return remixDraftFields({ ...local, id: r.task_id, kind: 'link', status: r.status, stage: r.stage,
       sourceUrl: r.source_url, errorMsg: r.error_msg || '',
-      title: String(local?.dirty ? local.title : r.edited_title ?? r.title ?? r.platform ?? '').slice(0, 80),
+      title: String(local?.dirty ? local.title : r.edited_title ?? r.title ?? r.platform ?? ''),
+      topic: local?.dirty ? local.topic : r.edited_topic ?? local?.topic,
       text: local?.dirty ? local.text : r.edited_text ?? r.transcript ?? '', original: r.transcript || '',
-      sourceKey: local?.sourceKey || '', createdAt: r.created_at };
+      sourceKey: local?.sourceKey || '', createdAt: r.created_at });
   });
   return [...cloud, ...saved.filter((r) => !cloud.some((remote) => remote.id === r.id) && (r.kind !== 'link' || r.status === 'processing' || r.dirty))].slice(0, 20);
 }

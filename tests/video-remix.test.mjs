@@ -66,3 +66,16 @@ test('web step reader accepts an already completed task and rejects HTTP errors'
  assert.equal((await readRemixStep(Response.json({code:200,data:{task_id:'done',status:'succeeded'}}))).task_id,'done');
  await assert.rejects(()=>readRemixStep(Response.json({msg:'Not your task'},{status:404})),/Not your task/);
 });
+
+test('hashtags are split from the title and carried into the avatar draft without altering speech', async () => {
+ const {remixDraftFields, normalizeRemixTopics}=await import('../src/videoRemix.js');
+ const fields=remixDraftFields({title:'下一个风口，是实体店+AI！ #AI #智能体 #AI #商业认知',text:'口播原文'});
+ assert.equal(fields.title,'下一个风口，是实体店+AI！');
+ assert.equal(fields.topic,'#AI #智能体 #商业认知');
+ const draft=remixVideoDraft(fields.text,fields.title,fields.topic);
+ assert.equal(draft.topic,fields.topic);assert.equal(draft.script,'口播原文');
+ assert.equal(normalizeRemixTopics('AI，智能体 #AI'),'#AI #智能体');
+ assert.equal(remixDraftFields({title:'标题 #AI',topic:''}).topic,'');
+ const [record]=mergeRemixHistory([{task_id:'topic',title:'标题 #AI',status:'succeeded',transcript:'原文'}],[{id:'topic',kind:'link',topic:'#我的话题',text:'原文'}]);
+ assert.equal(record.topic,'#我的话题');
+});
