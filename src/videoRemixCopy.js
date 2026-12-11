@@ -1,4 +1,7 @@
 export const remixEnglish = {
+  '可安装「社媒助手」浏览器插件，将视频下载到本地后再上传。': 'You can install the Social Media Assistant browser extension to download a video, then upload the local file here.',
+  '下载浏览器插件': 'Get the browser extension',
+
   '话题（选填）': 'Hashtags (optional)',
   '例如：#AI #智能体 #商业认知': 'Example: #AI #AIAgents #Business',
   '请在后台 config/config.py 中配置 VIDEO_REMIX_PLATFORMS。': 'Configure VIDEO_REMIX_PLATFORMS in the server file config/config.py.',

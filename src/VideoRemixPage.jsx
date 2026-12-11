@@ -15,7 +15,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
   const [records, setRecords] = useState([]);
   const [share, setShare] = useState('');
   const [file, setFile] = useState(null);
-  const [mode, setMode] = useState('link');
+  const [mode, setMode] = useState('upload');
   const [caps, setCaps] = useState(null);
   const [serviceLoading, setServiceLoading] = useState(false);
   const [serviceError, setServiceError] = useState(false);
@@ -228,14 +228,14 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
     <div className="remix-columns">
       <section className="tts-compose-card remix-source" aria-busy={Boolean(busy)}>
         <h2>{t("01 · 导入视频")}</h2>
-        <div className="remix-tabs"><button className={mode === 'link' ? 'is-active' : ''} disabled={Boolean(busy)} onClick={() => setMode('link')}><Link size={16} />{t("粘贴链接")}</button><button className={mode === 'upload' ? 'is-active' : ''} disabled={Boolean(busy)} onClick={() => setMode('upload')}><FileVideo size={16} />{t("上传视频")}</button></div>
+        <div className="remix-tabs"><button className={mode === 'upload' ? 'is-active' : ''} disabled={Boolean(busy)} onClick={() => setMode('upload')}><FileVideo size={16} />{t("上传视频")}</button><button className={mode === 'link' ? 'is-active' : ''} disabled={Boolean(busy)} onClick={() => setMode('link')}><Link size={16} />{t("粘贴链接")}</button></div>
         {mode === 'link' ? <><label>{t("视频分享链接")}<textarea value={share} disabled={Boolean(busy)} onChange={(e) => setShare(e.target.value)} placeholder={t("Douyin / Kuaishou / TikTok / YouTube")} /></label><div className="remix-service" aria-busy={serviceLoading}>
           <div className="remix-service-heading"><strong>{t('链接提取服务')}</strong><button className="outline-button" disabled={serviceLoading || Boolean(busy)} onClick={() => refreshService()}><RefreshCw size={14} className={serviceLoading ? 'is-spinning' : ''} />{t('刷新服务状态')}</button></div>
           <div className="remix-platforms">{Object.entries(remixPlatforms).map(([key, label]) => <span key={key} className={caps?.platforms.includes(key) ? 'is-available' : ''}>{t(label)} · {t(caps?.platforms.includes(key) ? '可提取' : '暂未开放')}</span>)}</div>
           <p role="status">{serviceLoading ? t('正在检查支持的平台…') : serviceError ? t('暂时无法连接提取服务，请刷新重试。') : !caps?.platforms.length ? t('服务端尚未开放链接提取，可刷新状态、上传视频或粘贴文案。') : t('粘贴分享链接或整段分享文字，提取后可校对并制作。')}</p>
           {!caps?.platforms.length && Array.isArray(caps?.unavailable_reasons) && <ul className="remix-unavailable">{caps.unavailable_reasons.filter((code) => Object.hasOwn(remixUnavailableReasons, code)).map((code) => <li key={code}>{t(remixUnavailableReasons[code])}</li>)}</ul>}
           {Number.isFinite(caps?.recognition_credits) && <p>{t('语音识别积分：')}{caps.recognition_credits}{t(' / 次；改写与视频制作分别计费。')}</p>}
-        </div></> : <><input type="file" ref={input} hidden accept=".mp4,.mov,video/mp4,video/quicktime" onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} /><button className="outline-button" disabled={Boolean(busy)} onClick={() => input.current?.click()}>{t("选择视频")}</button><p translate="no">{file?.name}</p><p>{t("支持 MP4、MOV，最多 5 分钟、100 MB。")}</p></>}
+        </div></> : <><input type="file" ref={input} hidden accept=".mp4,.mov,video/mp4,video/quicktime" onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} /><button className="outline-button" disabled={Boolean(busy)} onClick={() => input.current?.click()}>{t("选择视频")}</button><p translate="no">{file?.name}</p><p>{t("支持 MP4、MOV，最多 5 分钟、100 MB。")}</p><div className="remix-service"><p>{t('可安装「社媒助手」浏览器插件，将视频下载到本地后再上传。')}</p><a href="https://socialext.com/download" target="_blank" rel="noopener noreferrer">{t('下载浏览器插件')} ↗</a></div></>}
         <label>{t("视频语种")}<select value={speechLanguage} disabled={Boolean(busy)} onChange={(e) => setSpeechLanguage(e.target.value)}><option value="zh-CN">{t("中文")}</option><option value="en-US">{t("English")}</option><option value="ja-JP">{t("日本語")}</option><option value="ko-KR">한국어</option><option value="es-MX">{t("Español")}</option></select></label>
         <p>{t("请使用自己的或已获授权的视频。识别按现有积分规则计费；改写与视频制作分别计费。")}</p>
         <button className="primary-button" disabled={Boolean(busy) || Boolean(token && !scope) || (mode === 'link' && serviceLoading) || (mode === 'link' ? !share.trim() || !caps?.platforms.length : !file)} onClick={() => run()}>{busy ? <><RefreshCw className="is-spinning" size={16} />{t(busy)}</> : t('提取文案')}</button>
