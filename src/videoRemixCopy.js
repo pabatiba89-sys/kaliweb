@@ -1,4 +1,8 @@
 export const remixEnglish = {
+  'AI 创作工作台': 'AI CREATIVE WORKSPACE',
+  '暂停动效': 'Pause animations', '开启动效': 'Enable animations',
+  '点击选择或拖入视频': 'Click to select or drag a video here',
+  '更换视频': 'Replace video',
   '可安装「社媒助手」浏览器插件，将视频下载到本地后再上传。': 'You can install the Social Media Assistant browser extension to download a video, then upload the local file here.',
   '下载浏览器插件': 'Get the browser extension',
 

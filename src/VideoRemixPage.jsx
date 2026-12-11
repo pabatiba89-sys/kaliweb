@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileVideo, RefreshCw, Video, Bot, Link } from 'lucide-react';
+import { FileVideo, RefreshCw, Video, Bot, Link, UploadCloud, ScanText, Sparkles, ArrowRight, Pause, Play } from 'lucide-react';
 import { apiFetch, getAccessToken, uploadFile, advanceVideoRemixTask } from './api.js';
 import { extractVideoAudio, VIDEO_AUDIO_MAX_BYTES } from './videoAudio.js';
 import { parseVideoShare, remixTranscript, remixVideoDraft, remixPlatforms, remixStage, mergeRemixHistory, remixDraftFields, remixUnavailableReasons } from './videoRemix.js';
@@ -9,12 +9,24 @@ import './videoRemix.css';
 
 export default function VideoRemixPage({ authVersion, language, onLogin, onMakeVideo, onRewrite, getUploadedUrl }) {
   const catalog = useLocaleCatalog(language);
+  const surface = useRef(null);
+  const [motionPaused, setMotionPaused] = useState(false);
+  const [motionActive, setMotionActive] = useState(true);
+  useEffect(() => {
+    let intersects = true;
+    const update = () => setMotionActive(intersects && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => { intersects = entry.isIntersecting; update(); });
+    if (surface.current) observer.observe(surface.current);
+    document.addEventListener('visibilitychange', update); update();
+    return () => { observer.disconnect(); document.removeEventListener('visibilitychange', update); };
+  }, []);
   const t = (text) => translateStatic(text, language, catalog) !== text ? translateStatic(text, language, catalog) : language === 'zh-CN' ? text : remixEnglish[text] || text;
   const token = getAccessToken();
   const [scope, setScope] = useState('');
   const [records, setRecords] = useState([]);
   const [share, setShare] = useState('');
   const [file, setFile] = useState(null);
+  const [dragging, setDragging] = useState(false);
   const [mode, setMode] = useState('upload');
   const [caps, setCaps] = useState(null);
   const [serviceLoading, setServiceLoading] = useState(false);
@@ -66,6 +78,13 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
     };
   }, [authVersion, token]);
 
+  function selectFile(candidate) {
+    if (!candidate) return;
+    if (!/\.(mp4|mov)$/i.test(candidate.name) || candidate.size > VIDEO_AUDIO_MAX_BYTES) {
+      setError('请选择不超过 100 MB 的 MP4 或 MOV 视频。'); return;
+    }
+    setFile(candidate); setError('');
+  }
   async function refreshService(generation = alive.current) {
     const requestId = ++serviceRequest.current;
     setServiceLoading(true);
@@ -223,11 +242,11 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
       if (rewrite) onRewrite(video); else onMakeVideo(video);
     } catch (e) { setError(/<(?:html|body|script|!doctype)/i.test(e.message) ? '文案提取失败，请重试。' : e.message); }
   }
-  return <div className="tts-page remix-page">
-    <section className="tts-hero"><div><h1>{t("Viral Remix")}</h1><p>{t("提取口播文案，融入自己的观点，再用自己的数字人制作视频。")}</p></div><Video size={32} /></section>
+  return <div ref={surface} className={'tts-page remix-page' + (motionPaused || !motionActive ? ' is-motion-paused' : '')}>
+    <section className="tts-hero remix-hero"><button type="button" className="remix-motion-toggle" onClick={() => setMotionPaused((value) => !value)} aria-label={t(motionPaused ? '开启动效' : '暂停动效')} title={t(motionPaused ? '开启动效' : '暂停动效')} aria-pressed={motionPaused}>{motionPaused ? <Play size={14} /> : <Pause size={14} />}</button><div className="remix-hero-copy"><span className="remix-eyebrow"><Sparkles size={14} aria-hidden="true" />{t("AI 创作工作台")}</span><h1>{t("Viral Remix")}</h1><p>{t("提取口播文案，融入自己的观点，再用自己的数字人制作视频。")}</p><div className="remix-pipeline"><span className={file || share ? 'is-ready' : ''}><FileVideo size={15} />{t('上传视频')}</span><ArrowRight size={14} aria-hidden="true" /><span className={busy ? 'is-working' : draft.text ? 'is-ready' : ''}><ScanText size={15} />{t('提取文案')}</span><ArrowRight size={14} aria-hidden="true" /><span><Video size={15} />{t('制作数字人口播')}</span></div></div><div className="remix-orbit" aria-hidden="true"><div className="remix-orbit-ring" /><span className="remix-orbit-satellite"><FileVideo size={20} /></span><span className="remix-orbit-core"><Sparkles size={36} /></span><span className="remix-orbit-satellite"><ScanText size={20} /></span></div></section>
     <div className="remix-columns">
       <section className="tts-compose-card remix-source" aria-busy={Boolean(busy)}>
-        <h2>{t("01 · 导入视频")}</h2>
+        <h2><UploadCloud size={20} aria-hidden="true" />{t("01 · 导入视频")}</h2>
         <div className="remix-tabs"><button className={mode === 'upload' ? 'is-active' : ''} disabled={Boolean(busy)} onClick={() => setMode('upload')}><FileVideo size={16} />{t("上传视频")}</button><button className={mode === 'link' ? 'is-active' : ''} disabled={Boolean(busy)} onClick={() => setMode('link')}><Link size={16} />{t("粘贴链接")}</button></div>
         {mode === 'link' ? <><label>{t("视频分享链接")}<textarea value={share} disabled={Boolean(busy)} onChange={(e) => setShare(e.target.value)} placeholder={t("Douyin / Kuaishou / TikTok / YouTube")} /></label><div className="remix-service" aria-busy={serviceLoading}>
           <div className="remix-service-heading"><strong>{t('链接提取服务')}</strong><button className="outline-button" disabled={serviceLoading || Boolean(busy)} onClick={() => refreshService()}><RefreshCw size={14} className={serviceLoading ? 'is-spinning' : ''} />{t('刷新服务状态')}</button></div>
@@ -235,14 +254,14 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
           <p role="status">{serviceLoading ? t('正在检查支持的平台…') : serviceError ? t('暂时无法连接提取服务，请刷新重试。') : !caps?.platforms.length ? t('服务端尚未开放链接提取，可刷新状态、上传视频或粘贴文案。') : t('粘贴分享链接或整段分享文字，提取后可校对并制作。')}</p>
           {!caps?.platforms.length && Array.isArray(caps?.unavailable_reasons) && <ul className="remix-unavailable">{caps.unavailable_reasons.filter((code) => Object.hasOwn(remixUnavailableReasons, code)).map((code) => <li key={code}>{t(remixUnavailableReasons[code])}</li>)}</ul>}
           {Number.isFinite(caps?.recognition_credits) && <p>{t('语音识别积分：')}{caps.recognition_credits}{t(' / 次；改写与视频制作分别计费。')}</p>}
-        </div></> : <><input type="file" ref={input} hidden accept=".mp4,.mov,video/mp4,video/quicktime" onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} /><button className="outline-button" disabled={Boolean(busy)} onClick={() => input.current?.click()}>{t("选择视频")}</button><p translate="no">{file?.name}</p><p>{t("支持 MP4、MOV，最多 5 分钟、100 MB。")}</p><div className="remix-service"><p>{t('可安装「社媒助手」浏览器插件，将视频下载到本地后再上传。')}</p><a href="https://socialext.com/download" target="_blank" rel="noopener noreferrer">{t('下载浏览器插件')} ↗</a></div></>}
+        </div></> : <><input type="file" ref={input} hidden accept=".mp4,.mov,video/mp4,video/quicktime" onChange={(e) => { selectFile(e.target.files?.[0]); e.target.value = ''; }} /><button type="button" className={'remix-dropzone' + (dragging ? ' is-dragging' : '') + (file ? ' has-file' : '')} disabled={Boolean(busy)} onClick={() => input.current?.click()} onDragOver={(e) => { e.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(e) => { e.preventDefault(); setDragging(false); if (!busy) selectFile(e.dataTransfer.files?.[0]); }}><span className="remix-drop-icon"><UploadCloud size={32} /></span><strong>{t(file ? '更换视频' : '选择视频')}</strong><span className="remix-file-name" translate="no">{file?.name}</span><span>{t('点击选择或拖入视频')}</span><span className="remix-file-spec">MP4 / MOV <i /> 5 MIN <i /> 100 MB</span><span className="remix-signal" aria-hidden="true">{[12,22,16,34,25,42,30,19,38,26,44,24,15,31,21,36,17,28,13].map((height, index) => <i key={index} style={{ '--bar-height': height + 'px', '--bar-delay': index * -0.12 + 's' }} />)}</span></button><p className="remix-limit">{t("支持 MP4、MOV，最多 5 分钟、100 MB。")}</p><div className="remix-service remix-extension"><p>{t('可安装「社媒助手」浏览器插件，将视频下载到本地后再上传。')}</p><a href="https://socialext.com/download" target="_blank" rel="noopener noreferrer">{t('下载浏览器插件')} ↗</a></div></>}
         <label>{t("视频语种")}<select value={speechLanguage} disabled={Boolean(busy)} onChange={(e) => setSpeechLanguage(e.target.value)}><option value="zh-CN">{t("中文")}</option><option value="en-US">{t("English")}</option><option value="ja-JP">{t("日本語")}</option><option value="ko-KR">한국어</option><option value="es-MX">{t("Español")}</option></select></label>
         <p>{t("请使用自己的或已获授权的视频。识别按现有积分规则计费；改写与视频制作分别计费。")}</p>
         <button className="primary-button" disabled={Boolean(busy) || Boolean(token && !scope) || (mode === 'link' && serviceLoading) || (mode === 'link' ? !share.trim() || !caps?.platforms.length : !file)} onClick={() => run()}>{busy ? <><RefreshCw className="is-spinning" size={16} />{t(busy)}</> : t('提取文案')}</button>
         <button className="outline-button" disabled={Boolean(busy)} onClick={() => { setDraft({ text: '', title: '', topic: '', original: '', id: '' }); }}>{t("手动粘贴文案")}</button>
         {error && <p className="remix-error" role="alert">{t(error)}</p>}
       </section>
-      <section className="tts-compose-card remix-editor"><h2>{t("02 · 校对与制作")}</h2><label>{t("视频标题")}<input value={draft.title} maxLength={80} disabled={Boolean(busy)} onChange={(e) => editDraft({ title: e.target.value })} /></label>
+      <section className="tts-compose-card remix-editor"><h2><ScanText size={20} aria-hidden="true" />{t("02 · 校对与制作")}</h2><label>{t("视频标题")}<input value={draft.title} maxLength={80} disabled={Boolean(busy)} onChange={(e) => editDraft({ title: e.target.value })} /></label>
         <label>{t('话题（选填）')}<input value={draft.topic || ''} maxLength={80} disabled={Boolean(busy)} onChange={(e) => editDraft({ topic: e.target.value })} placeholder={t('例如：#AI #智能体 #商业认知')} /></label>
         {draft.original && <details><summary>{t("查看提取原文")}</summary><p translate="no">{draft.original}</p></details>}
         <label>{t("口播文案")}<textarea value={draft.text} maxLength={3600} disabled={Boolean(busy)} onChange={(e) => { editDraft({ text: e.target.value }); }} placeholder={t("在这里校对识别结果，或粘贴已有文案。")} /></label><small>{draft.text.length} / 3600</small>
