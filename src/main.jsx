@@ -4237,7 +4237,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
   useEffect(() => {
     const nextPrompt = textOf(promptDraft?.text);
     if (!promptDraft?.revision || !nextPrompt) return;
-    setForm((current) => ({ ...current, prompt: nextPrompt }));
+    setForm((current) => ({ ...current, prompt: nextPrompt, ...(promptDraft.source === 'image-story' && promptDraft.imageUrl ? {mode:'first-last-frame',firstFrameUrl:promptDraft.imageUrl,lastFrameUrl:''} : {}) }));
     setQuote(null);
     setQuoteError('');
     setTab('create');
@@ -14975,7 +14975,7 @@ export default function App() {
             ) : active === 'image-story' ? (
               <ImageStoryPage language={language} authVersion={authVersion} onLogin={() => setLoginOpen(true)}
                 onAvatar={(draft) => { window.localStorage.setItem(VIDEO_PREFILL_KEY, JSON.stringify(draft)); openVideoCreator({ prefill: true, returnTo: 'image-story' }); }}
-                onAIVideo={() => selectNav('ai-video')} />
+                getUploadedUrl={getUploadedUrl} onAIVideo={(draft) => { selectNav('ai-video'); setAIVideoPromptDraft(draft); }} />
             ) : active === 'video-remix' ? (
               <VideoRemixPage authVersion={authVersion} language={language} getUploadedUrl={getUploadedUrl}
                 onLogin={() => setLoginOpen(true)}

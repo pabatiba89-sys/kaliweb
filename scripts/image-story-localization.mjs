@@ -1,5 +1,11 @@
 import fs from 'node:fs/promises';
 const copy={
+'图片理解已接入，生成时会上传图片并依据图片及补充信息创作。':'Image understanding is configured. Generation uploads the image and uses it together with your additional facts.',
+'草稿保存在当前浏览器。生成或进入视频制作时，图片会上传到现有存储服务。':'Drafts are saved in this browser. Images are uploaded to existing storage when generating a script or continuing to video production.',
+'携带参考图片与镜头提示词进入AI视频工坊，确认参数后制作。':'Take the reference image and camera prompt into the video studio, then review settings before creating.',
+'图片理解':'Image understanding','观察到的内容':'Observed content','尚不能确认':'Uncertain details','需要补充的信息':'Questions for you','检查上次任务':'Check previous task','积分 / 次':'credits per task','看图生成文案':'Generate a script from the image','请重新选择参考图片后生成。':'Select the reference image again to continue.',
+'图片服务未返回有效结果。':'The image service returned no valid result.','暂时无法确认任务，请稍后再查。':'Could not confirm the task. Check again later.','图片创作失败，请检查积分记录。':'Image creation failed. Check your credit history.','任务仍在处理，请稍后继续查询。':'The task is still processing. Check again later.','请先检查上次图片创作任务，避免重复扣费。':'Check your previous image task first to avoid duplicate charges.',
+
 '图片创作台':'Image Story Studio','让一张图片，成为一个故事。':'Turn one image into a story.','独立创作空间':'Your creative workspace','创作对话':'Creative chat','先放入一张图片，告诉我你想表达什么。文案、话题和制作方案会保留在右侧画布。':'Add a reference image and tell us what you want to express. Keep your script, hashtags and production choices on the canvas.',
 '自动图片理解尚未接入。请填写图片说明，当前文案仅依据你提供的信息生成。':'Automatic image understanding is not connected yet. Describe the image below; scripts use only the information you provide.',
 '我的要求':'My request','创作助手':'Creative assistant','正在创作文案…':'Writing your script…','例如：开头更有吸引力，控制在30秒左右。':'For example: strengthen the opening and keep it around 30 seconds.','生成文案按现有积分规则计费':'Script generation uses credits under current pricing.','生成文案':'Generate script','创作画布':'Creative canvas','图片与灵感':'Image & inspiration','参考图片':'Reference image','放入一张图片':'Add a reference image','图片说明':'Image description','描述图片主体、图中文字、产品特点，以及不能编造的信息。':'Describe the subject, visible text, product facts and details that must remain accurate.',
