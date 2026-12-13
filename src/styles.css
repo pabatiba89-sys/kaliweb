@@ -20254,8 +20254,24 @@ html[dir="rtl"] .training-submit-progress__fill {
   gap: 8px;
 }
 .copy-attachments { grid-column: 1 / -1; }
-.copy-attachments label { position: relative; cursor: pointer; }
-.copy-attachments label:focus-within { outline: 2px solid currentColor; }
-.copy-attachments input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .copy-attachment-preview { min-width: 0; overflow-wrap: anywhere; }
 .copy-attachment-preview img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; }
+
+.copy-submit.copy-submit--with-attachments {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.copy-attachment-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.copy-attachment-trigger:focus-within { outline: 2px solid currentColor; }
+.copy-attachment-trigger input { position: absolute; width: 1px; height: 1px; opacity: 0; }

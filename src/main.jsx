@@ -55,7 +55,6 @@ import {
   Mic2,
   Music2,
   PanelLeftClose,
-  Paperclip,
   Phone,
   Play,
   Plus,
@@ -13704,7 +13703,23 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
           );
         })}
       </section>
-      <form className="copy-submit" onSubmit={(event) => { event.preventDefault(); generate(); }}>
+      <form className={`copy-submit ${isVideoPromptAssistant ? '' : 'copy-submit--with-attachments'}`} onSubmit={(event) => { event.preventDefault(); generate(); }}>
+        {!isVideoPromptAssistant && (
+          <label className="secondary-button copy-attachment-trigger" title="上传附件"><Plus size={19} aria-hidden="true"/>
+            <input type="file" aria-label="上传附件" accept="image/jpeg,image/png,image/webp" disabled={loading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+                  setAttachmentError('请选择 10 MB 以内的 JPG、PNG 或 WebP 图片。');
+                  return;
+                }
+                setAttachmentError('');
+                setAttachment(file);
+              }}/>
+          </label>
+        )}
         <textarea
           ref={inputRef}
           value={input}
@@ -13721,21 +13736,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
           <Sparkles size={17} />
           {loading ? '生成中' : '发送'}
         </button>
-        {!isVideoPromptAssistant && <div className="copy-attachments">
-          <label className="secondary-button"><Paperclip size={16}/>上传附件
-            <input type="file" accept="image/jpeg,image/png,image/webp" disabled={loading}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (!file) return;
-                if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-                  setAttachmentError('请选择 10 MB 以内的 JPG、PNG 或 WebP 图片。');
-                  return;
-                }
-                setAttachmentError('');
-                setAttachment(file);
-              }}/>
-          </label>
+        {!isVideoPromptAssistant && (attachment || attachmentError) && <div className="copy-attachments">
           {attachment && <span className="copy-attachment-preview">
             <img src={attachmentPreview || undefined} alt=""/>
             {attachment.name}
