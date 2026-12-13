@@ -2630,5 +2630,7 @@
   "暂时无法确认任务，请稍后再查。": "Could not confirm the task. Check again later.",
   "图片创作失败，请检查积分记录。": "Image creation failed. Check your credit history.",
   "任务仍在处理，请稍后继续查询。": "The task is still processing. Check again later.",
-  "请先检查上次图片创作任务，避免重复扣费。": "Check your previous image task first to avoid duplicate charges."
+  "请先检查上次图片创作任务，避免重复扣费。": "Check your previous image task first to avoid duplicate charges.",
+  "上传附件": "Upload attachment",
+  "移除附件": "Remove attachment"
 }
