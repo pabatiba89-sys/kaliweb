@@ -7,6 +7,7 @@ import RealmanSubtitleEditor from './RealmanSubtitleEditor.jsx';
 import { useRealmanSubtitles } from './useRealmanSubtitles.js';
 import VideoAudioPage from './VideoAudioPage.jsx';
 import VideoRemixPage from './VideoRemixPage.jsx';
+import ImageStoryPage from './ImageStoryPage.jsx';
 import { docsCopy, docsPath } from './site/docs-copy.js';
 import { initialWorkspacePage, syncWorkspaceLocation, workspaceLocale, workspacePagesForLocale, workspacePath } from './workspaceRoutes.js';
 import { refreshWorkspaceDocument } from './workspaceSeo.js';
@@ -249,6 +250,7 @@ const primaryNavItems = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'trends', label: 'Hot Trends', icon: TrendingUp },
   { id: 'assistant', label: 'AI Agents', icon: Bot, ai: true },
+  { id: 'image-story', label: '图片创作台', icon: Image, ai: true },
   { id: 'video-remix', label: 'Viral Remix', icon: Video, ai: true },
   { id: 'video', label: 'Avatar Talking Videos', icon: Video, ai: true },
   { id: 'ai-video', label: 'Seedance', icon: FileVideo, ai: true },
@@ -401,6 +403,7 @@ const agreementCards = [
 const supportCards = [
   { id: 'trends', title: 'Hot Trends', icon: TrendingUp, color: '#bd6d22' },
   { id: 'assistant', title: 'AI Agents', icon: Bot, color: '#4f6fae', ai: true },
+  { id: 'image-story', title: '图片创作台', icon: Image, color: '#008e74', ai: true },
   { id: 'video-remix', title: 'Viral Remix', icon: Video, color: '#0b6e69', ai: true },
   { id: 'video', title: 'Avatar Talking Videos', icon: Video, color: '#0b6e69', ai: true },
   { id: 'ai-video', title: 'Seedance', icon: FileVideo, color: '#008e74', ai: true },
@@ -14889,7 +14892,7 @@ export default function App() {
               authVersion={authVersion}
               usePrefill={videoCreatorPrefill}
               productionType={videoCreatorType}
-              backLabel={videoCreatorReturn.generator ? '返回文案生成' : videoCreatorReturn.active === 'video-remix' ? '返回爆款复刻' : videoCreatorReturn.active === 'assets' ? '返回资产管理' : '返回视频管理'}
+              backLabel={videoCreatorReturn.generator ? '返回文案生成' : videoCreatorReturn.active === 'image-story' ? '返回图片创作台' : videoCreatorReturn.active === 'video-remix' ? '返回爆款复刻' : videoCreatorReturn.active === 'assets' ? '返回资产管理' : '返回视频管理'}
               onBack={closeVideoCreator}
               onLogin={() => setLoginOpen(true)}
               onChangeProductionType={setVideoCreatorType}
@@ -14969,6 +14972,10 @@ export default function App() {
                 }}
                 onOpenBilling={() => selectNav('billing')}
               />
+            ) : active === 'image-story' ? (
+              <ImageStoryPage language={language} authVersion={authVersion} onLogin={() => setLoginOpen(true)}
+                onAvatar={(draft) => { window.localStorage.setItem(VIDEO_PREFILL_KEY, JSON.stringify(draft)); openVideoCreator({ prefill: true, returnTo: 'image-story' }); }}
+                onAIVideo={() => selectNav('ai-video')} />
             ) : active === 'video-remix' ? (
               <VideoRemixPage authVersion={authVersion} language={language} getUploadedUrl={getUploadedUrl}
                 onLogin={() => setLoginOpen(true)}
