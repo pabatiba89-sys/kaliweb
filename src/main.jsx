@@ -251,7 +251,6 @@ const primaryNavItems = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'trends', label: 'Hot Trends', icon: TrendingUp },
   { id: 'assistant', label: 'AI Agents', icon: Bot, ai: true },
-  { id: 'image-story', label: '图片创作台', icon: Image, ai: true },
   { id: 'video-remix', label: 'Viral Remix', icon: Video, ai: true },
   { id: 'video', label: 'Avatar Talking Videos', icon: Video, ai: true },
   { id: 'ai-video', label: 'Seedance', icon: FileVideo, ai: true },
@@ -404,7 +403,6 @@ const agreementCards = [
 const supportCards = [
   { id: 'trends', title: 'Hot Trends', icon: TrendingUp, color: '#bd6d22' },
   { id: 'assistant', title: 'AI Agents', icon: Bot, color: '#4f6fae', ai: true },
-  { id: 'image-story', title: '图片创作台', icon: Image, color: '#008e74', ai: true },
   { id: 'video-remix', title: 'Viral Remix', icon: Video, color: '#0b6e69', ai: true },
   { id: 'video', title: 'Avatar Talking Videos', icon: Video, color: '#0b6e69', ai: true },
   { id: 'ai-video', title: 'Seedance', icon: FileVideo, color: '#008e74', ai: true },

@@ -3,7 +3,6 @@ export const workspacePages = [
   { id: 'home', label: 'Home', kind: 'hero' },
   { id: 'trends', label: 'Hot Trends', kind: 'trend', chineseOnly: true },
   { id: 'assistant', label: 'AI Agents', kind: 'script' },
-  { id: 'image-story', label: '图片创作台', kind: 'image-story' },
   { id: 'video-remix', label: 'Viral Remix', kind: 'remix' },
   { id: 'video', label: 'Avatar Talking Videos', kind: 'avatar' },
   { id: 'ai-video', label: 'Seedance', kind: 'video' },
