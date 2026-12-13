@@ -1,3 +1,4 @@
+import { readRemixStep } from './videoRemix.js';
 import OpcPayment from './OpcPayment.jsx';
 import { selectRandomVideoMaterials } from './randomVideoMaterials.js';
 import MusicStyleControls from './MusicStyleControls.jsx';
@@ -54,6 +55,7 @@ import {
   Mic2,
   Music2,
   PanelLeftClose,
+  Paperclip,
   Phone,
   Play,
   Plus,
@@ -13196,6 +13198,15 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
   const isVideoPromptAssistant = agent?.purpose === 'ai-video-prompt' || agent?.purpose === 'ai-video-instruction-set';
   const promptAssistantFromWorkshop = isVideoPromptAssistant && agent?.promptAssistantOrigin !== 'assistant';
   const initialPrompt = isVideoPromptAssistant ? textOf(agent?.initialPrompt) : flow?.prompt || flow?.topic || '';
+  const [attachment, setAttachment] = useState(null);
+  const [attachmentError, setAttachmentError] = useState('');
+  const [attachmentPreview, setAttachmentPreview] = useState('');
+  useEffect(() => {
+    if (!attachment) { setAttachmentPreview(''); return; }
+    const url = URL.createObjectURL(attachment);
+    setAttachmentPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [attachment]);
   const [input, setInput] = useState(initialPrompt);
   const [messages, setMessages] = useState(() => [
     {
@@ -13319,7 +13330,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
   };
 
   const generate = async (promptText = input) => {
-    const prompt = textOf(promptText);
+    const prompt = textOf(promptText) || (attachment ? '根据附件图片和当前指令创作文案。' : '');
     if (!authed) {
       onLogin();
       return;
@@ -13350,7 +13361,31 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
     resetInactivityTimeout();
     controller.signal.addEventListener('abort', () => window.clearTimeout(inactivityTimeout), { once: true });
     try {
-      const reply = await requestGeneratedCopy({
+      const reply = attachment ? await (async () => {
+        const capability = await apiFetch('/api/image-story/capabilities', { auth: false, timeoutMs: 10000 });
+        if (!capability.ok || !capability.data?.vision || !capability.data?.chat_attachments) {
+          throw new Error('图片附件识别暂不可用。');
+        }
+        const form = new FormData();
+        form.set('image', attachment);
+        form.set('brief', prompt);
+        form.set('language', document.documentElement.lang || 'zh-CN');
+        form.set('idempotency_key', crypto.randomUUID());
+        const selectedId = conversationInstructionSetId || agent?.id;
+        if (selectedId) form.set('instruction_set_id', selectedId);
+        const response = await fetch('/api/image-story/generate', {
+          method: 'POST', body: form, signal: controller.signal,
+          headers: { Authorization: 'Bearer ' + getAccessToken() },
+        });
+        const task = await readRemixStep(response, resetInactivityTimeout);
+        const result = task.result;
+        if (task.status !== 'succeeded' || !result) throw new Error(task.error_msg || '图片文案生成失败。');
+        setAttachment(null);
+        return {
+          text: [result.title, result.topic, result.text, ...result.questions].filter(Boolean).join('\n\n'),
+          script: result.text ? { title: result.title, topic: result.topic, content: result.text, scenes: [] } : null,
+        };
+      })() : await requestGeneratedCopy({
         prompt,
         topic: conversationTopic,
         agent,
@@ -13678,14 +13713,36 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
             if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
             if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
             event.preventDefault();
-            if (!event.repeat && !loading && textOf(input)) event.currentTarget.form?.requestSubmit();
+            if (!event.repeat && !loading && (textOf(input) || attachment)) event.currentTarget.form?.requestSubmit();
           }}
           placeholder={isVideoPromptAssistant ? '描述你想要的画面' : '输入你想生成的文案需求'}
         />
-        <button type="submit" className="primary-button" disabled={loading || !textOf(input)}>
+        <button type="submit" className="primary-button" disabled={loading || (!textOf(input) && !attachment)}>
           <Sparkles size={17} />
           {loading ? '生成中' : '发送'}
         </button>
+        {!isVideoPromptAssistant && <div className="copy-attachments">
+          <label className="secondary-button"><Paperclip size={16}/>上传附件
+            <input type="file" accept="image/jpeg,image/png,image/webp" disabled={loading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+                  setAttachmentError('请选择 10 MB 以内的 JPG、PNG 或 WebP 图片。');
+                  return;
+                }
+                setAttachmentError('');
+                setAttachment(file);
+              }}/>
+          </label>
+          {attachment && <span className="copy-attachment-preview">
+            <img src={attachmentPreview || undefined} alt=""/>
+            {attachment.name}
+            <button type="button" disabled={loading} aria-label="移除附件" onClick={() => setAttachment(null)}><X size={16}/></button>
+          </span>}
+          {attachmentError && <span role="alert">{attachmentError}</span>}
+        </div>}
       </form>
     </div>
   );

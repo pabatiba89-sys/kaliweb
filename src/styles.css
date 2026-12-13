@@ -20246,3 +20246,16 @@ html[dir="rtl"] .training-submit-progress__fill {
   .song-detail-actions { grid-column: 1 / -1; gap: 6px; }
   .song-detail-actions > button, .song-detail-actions > a { font-size: 12px; padding: 0 8px; }
 }
+
+.copy-attachments, .copy-attachment-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.copy-attachments { grid-column: 1 / -1; }
+.copy-attachments label { position: relative; cursor: pointer; }
+.copy-attachments label:focus-within { outline: 2px solid currentColor; }
+.copy-attachments input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.copy-attachment-preview { min-width: 0; overflow-wrap: anywhere; }
+.copy-attachment-preview img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; }
