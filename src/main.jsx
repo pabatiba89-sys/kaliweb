@@ -12094,6 +12094,7 @@ const mapAgent = (item = {}, index = 0) => {
     instructions: getInstructionText(item),
     image,
     creatorId: textOf(item.user_id ?? item.userId),
+    canEdit: item.can_edit === true,
     savedTags: tags,
   };
 };
@@ -12254,7 +12255,7 @@ function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, o
   const [profile, setProfile] = useState(null);
   const profileId = (user) => textOf(user?.id ?? user?.user_id ?? user?.userId);
   const viewerId = authed ? profileId(profile || readStoredUser()) : '';
-  const canEdit = (agent) => Boolean(viewerId && agent.creatorId === viewerId);
+  const canEdit = (agent) => authed && (agent.canEdit || Boolean(viewerId && agent.creatorId === viewerId));
 
   useEffect(() => {
     setProfile(null);
@@ -12372,7 +12373,7 @@ function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, o
     });
     if (token !== getAccessToken()) return;
     const detail = result.data;
-    if (!result.ok || !detail || textOf(detail.user_id ?? detail.userId) !== viewerId) {
+    if (!result.ok || !detail || !canEdit(mapAgent(detail))) {
       setLoadError('无法打开编辑，请刷新列表后重试。');
       return;
     }

@@ -1,0 +1,50 @@
+--- a/routes/instruction_set.py
++++ b/routes/instruction_set.py
+@@ -170,6 +170,16 @@
+     return page, min(size, 100)
+ 
+ 
++def can_edit_instruction_set(instruction_set, user):
++    user_id = getattr(g, 'user_id', None)
++    if not user_id:
++        return False
++    team_phone = get_user_team_phone(user)
++    return instruction_set.user_id == user_id or bool(
++        team_phone and instruction_set.phone == team_phone
++    )
++
++
+ @instruction_set_bp.route('/instruction_sets', methods=['GET'])
+ @optional_auth
+ def get_instruction_sets():
+@@ -209,7 +219,7 @@
+     instruction_sets = query.options(defer(InstructionSet.content)).order_by(desc(InstructionSet.updated_at), desc(InstructionSet.id)).offset((page-1)*page_size).limit(page_size).all()
+ 
+     return success(data={
+-        'list': [item.to_list_dict() for item in instruction_sets],
++        'list': [{**item.to_list_dict(), 'can_edit': can_edit_instruction_set(item, getattr(g, 'user', None))} for item in instruction_sets],
+         'total': total,
+         'page': page,
+         'page_size': page_size
+@@ -272,7 +282,7 @@
+     if not can_access:
+         return error(msg='无权访问此指令集')
+ 
+-    return success(data=instruction_set.to_dict())
++    return success(data={**instruction_set.to_dict(), 'can_edit': can_edit_instruction_set(instruction_set, getattr(g, 'user', None))})
+ 
+ @instruction_set_bp.route('/instruction_sets/create', methods=['POST'])
+ @login_required
+@@ -320,9 +330,9 @@
+         return error(msg=str(exc))
+ 
+     db: Session = next(get_db())
+-    instruction_set = db.query(InstructionSet).filter_by(id=set_id, user_id=g.user_id).first()
+-
+-    if not instruction_set:
++    instruction_set = db.query(InstructionSet).filter_by(id=set_id).first()
++
++    if not instruction_set or not can_edit_instruction_set(instruction_set, getattr(g, 'user', None)):
+         return error(msg='指令集不存在')
+ 
+     for field, value in payload.items():
