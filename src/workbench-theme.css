@@ -1,0 +1,79 @@
+.workbench-theme-switch {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.workbench-theme-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.workbench-theme-switch button[aria-pressed="true"] {
+  background: var(--mint);
+  color: var(--green-dark);
+}
+.workbench-theme-switch button:focus-visible { outline: 2px solid var(--green-dark); outline-offset: 2px; }
+@media (max-width: 1050px) {
+  .workbench-theme-switch span { display: none; }
+}
+
+.app-shell[data-theme="light"] .sidebar {
+  background: var(--paper);
+  border-color: var(--line);
+}
+.app-shell[data-theme="light"] .sidebar :is(.nav-item, .sidebar__brand, .sidebar__toggle) { color: var(--ink); }
+.app-shell[data-theme="light"] .sidebar :is(.sidebar__version, .brand-copy small) { color: var(--muted); }
+.app-shell[data-theme="light"] .sidebar :is(.nav-item, .sidebar__toggle):hover,
+.app-shell[data-theme="light"] .sidebar .nav-item.is-active { background: var(--mint); color: var(--green-dark); }
+
+.app-shell[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101917;
+  --paper: #1b2824;
+  --paper-soft: #22332d;
+  --ink: #e4efe9;
+  --muted: #a6bdb1;
+  --line: #3b5148;
+  --green: #087b65;
+  --green-dark: #76dfbf;
+  --mint: #25463b;
+  --shadow: 0 12px 30px #0004;
+  background: var(--bg);
+  color: var(--ink);
+}
+.app-shell[data-theme="dark"] :is(.topbar,.workspace) { background: var(--bg); }
+.app-shell[data-theme="dark"] :is(
+  .agent-page,.copy-page,.ai-video-page,.asset-library-panel,
+  [class$="-hero"],[class$="-panel"],[class$="-card"],[class$="-modal"],
+  .copy-chat,.copy-context,.copy-submit,.copy-message p,.agent-card,
+  .language-select,.outline-top-button,.account-menu-trigger,.mobile-menu
+) {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: var(--shadow);
+}
+.app-shell[data-theme="dark"] :is(h1,h2,h3,.agent-title strong,.copy-header h1) { color: var(--ink); }
+.app-shell[data-theme="dark"] :is(input:not([type="checkbox"],[type="radio"],[type="range"]), textarea, select) {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.app-shell[data-theme="dark"] :is(.outline-button,.secondary-button,.copy-message-actions button) {
+  background: var(--paper-soft);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.app-shell[data-theme="dark"] :is(.agent-card--create,.copy-message--user p) { background: var(--paper-soft); }
+.app-shell[data-theme="dark"] .copy-message.is-error p { background: #442823; color: #ffd1c9; }

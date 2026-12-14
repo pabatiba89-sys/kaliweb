@@ -68,6 +68,8 @@ import {
   Server,
   Shuffle,
   Sparkles,
+  Sun,
+  Moon,
   TrendingUp,
   Trash2,
   Upload,
@@ -168,6 +170,7 @@ import { pageConfigs } from './pageConfig';
 import packageJson from '../package.json';
 import './styles.css';
 import './director.css';
+import './workbench-theme.css';
 import './components/workspace-home.css';
 import ProductionDashboard from './components/ProductionDashboard.jsx';
 import WorkspaceWorkflow from './components/WorkspaceWorkflow.jsx';
@@ -747,7 +750,7 @@ function NotificationCenter({
   );
 }
 
-function Topbar({ language, setLanguage, onNewVideo, onMenu, onLogin, onLogout, onSelect, authed, notifications }) {
+function Topbar({ language, setLanguage, onNewVideo, onMenu, onLogin, onLogout, onSelect, authed, notifications, theme, onThemeChange }) {
   const t = getCopy(language);
   return (
     <header className="topbar">
@@ -755,6 +758,14 @@ function Topbar({ language, setLanguage, onNewVideo, onMenu, onLogin, onLogout, 
         <Menu size={21} />
       </button>
       <div className="topbar__actions">
+        <div className="workbench-theme-switch" role="group" aria-label="显示模式">
+          {[['light', '浅色模式', Sun], ['dark', '深色模式', Moon]].map(([value, label, Icon]) => (
+            <button key={value} type="button" aria-pressed={theme === value}
+              aria-label={label} title={label} onClick={() => onThemeChange(value)}>
+              <Icon size={16} aria-hidden="true" /><span>{label}</span>
+            </button>
+          ))}
+        </div>
         <label className="language-select" translate="no">
           <Globe2 size={17} />
           <select value={language} onChange={(event) => setLanguage(event.target.value)}>
@@ -14682,6 +14693,16 @@ function useTaskNotifications({ authed, authVersion }) {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState('light');
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('kali-workbench-theme') === 'dark') setTheme('dark');
+    } catch {}
+  }, []);
+  const changeTheme = (value) => {
+    setTheme(value);
+    try { window.localStorage.setItem('kali-workbench-theme', value); } catch {}
+  };
   const initialVideoCreatorOpen = isInitialVideoCreatorRequest();
   const [language, setLanguage] = useState(getInitialLocale);
   const [active, setActive] = useState(() => (initialVideoCreatorOpen ? 'video' : getInitialWorkspacePage()));
@@ -14910,7 +14931,7 @@ export default function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={theme}>
       {AFFILIATE_UI_ENABLED && inviteAttributionNotice.text && (
         <div className={`invite-attribution-toast${inviteAttributionNotice.error ? ' is-error' : ''}`} role="status">
           {inviteAttributionNotice.error ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
@@ -14926,6 +14947,8 @@ export default function App() {
       </div>
       <main className={`main-shell ${collapsed ? 'is-expanded' : ''}`}>
         <Topbar
+          theme={theme}
+          onThemeChange={changeTheme}
           language={language}
           setLanguage={setLanguage}
           onNewVideo={() => openVideoCreator()}
