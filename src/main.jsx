@@ -167,6 +167,7 @@ import { buildCreatorOptionalMedia, resolveCreatorOptionalMedia } from './videoC
 import { pageConfigs } from './pageConfig';
 import packageJson from '../package.json';
 import './styles.css';
+import './director.css';
 import './components/workspace-home.css';
 import ProductionDashboard from './components/ProductionDashboard.jsx';
 import WorkspaceWorkflow from './components/WorkspaceWorkflow.jsx';
@@ -13445,6 +13446,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
         }
       }
       if (!restoredReusedConversation) setMessages(localMessages);
+      setMobileCanvas(true);
     } catch (error) {
       if (timedOut || error.name !== 'AbortError') {
         setMessages(nextMessages.concat({
@@ -13563,8 +13565,17 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
   const agentName = textOf(agent?.name) || '创作助手';
   const agentInitials = Array.from(agentName).slice(0, 2).join('');
 
+  const useCanvas = !isVideoPromptAssistant && creativeType === 'copywriting' && !isProAgent;
+  const [canvasEdit, setCanvasEdit] = useState(null);
+  const [mobileCanvas, setMobileCanvas] = useState(false);
+  const latestDraft = messages.findLast((message) => message.generated && !message.error);
+  const baseDraft = latestDraft ? latestDraft.script || parseGeneratedResult(latestDraft.text) : null;
+  const draft = canvasEdit?.source === latestDraft ? canvasEdit?.draft || baseDraft : baseDraft;
+  const updateDraft = (field, value) => setCanvasEdit({ source: latestDraft, draft: { ...draft, [field]: value } });
+  const sendHighlighted = !draft?.content?.trim() || Boolean(textOf(input) || attachment || loading);
+
   return (
-    <div className={`copy-page${isVideoPromptAssistant ? ' copy-page--video-prompt' : ''}`}>
+    <div className={`copy-page${isVideoPromptAssistant ? ' copy-page--video-prompt' : ''}${useCanvas ? ' director-copy' : ''}${useCanvas && mobileCanvas ? ' director-copy--canvas' : ''}`}>
       <header className="copy-header">
         <button className="outline-top-button" onClick={onBack}><ArrowLeft size={16} />{promptAssistantFromWorkshop ? '返回 Seedance' : '返回创作助手'}</button>
         <div>
@@ -13624,6 +13635,10 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
         <span>{isVideoPromptAssistant ? '视频提示词由人工智能辅助生成，请核验后再用于视频制作' : '本页文案由人工智能辅助生成，请结合实际业务核验后使用'}</span>
         {(flow?.topic || currentConversationTitle) && <em>话题：{flow?.topic || currentConversationTitle}</em>}
       </section>
+      {useCanvas && <nav className="director-tabs" aria-label="创作工作区">
+        <button type="button" aria-pressed={!mobileCanvas} onClick={() => setMobileCanvas(false)}>创作对话</button>
+        <button type="button" aria-pressed={mobileCanvas} onClick={() => setMobileCanvas(true)}>文案画布</button>
+      </nav>}
       <section className="copy-chat" ref={chatRef} aria-live="polite">
         {messages.map((message, index) => {
           const messageKey = `${message.role}-${index}`;
@@ -13748,7 +13763,7 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
           }}
           placeholder={isVideoPromptAssistant ? '描述你想要的画面' : '输入你想生成的文案需求'}
         />
-        <button type="submit" className="primary-button" disabled={loading || (!textOf(input) && !attachment)}>
+        <button type="submit" className={useCanvas && !sendHighlighted ? "outline-button" : "primary-button"} disabled={loading || (!textOf(input) && !attachment)}>
           <Sparkles size={17} />
           {loading ? '生成中' : '发送'}
         </button>
@@ -13761,6 +13776,19 @@ function CopyGeneratorPage({ agent, useHotTopicFlow, onBack, onLogin, onMakeVide
           {attachmentError && <span role="alert">{attachmentError}</span>}
         </div>}
       </form>
+      {useCanvas && <section className="director-draft" aria-label="文案画布">
+        <header><h2>文案画布</h2><span role="status">{loading ? '正在生成' : draft ? '可编辑' : '等待出稿'}</span></header>
+        {draft ? <>
+          <label>标题<input value={draft.title || ''} onChange={(event) => updateDraft('title', event.target.value)} /></label>
+          <label>口播正文<textarea value={draft.content || ''} onChange={(event) => updateDraft('content', event.target.value)} /></label>
+          <label>话题<input value={draft.topic || ''} onChange={(event) => updateDraft('topic', event.target.value)} /></label>
+          <footer>
+            <button className="outline-button" onClick={() => copyMessage([draft.title, draft.content, draft.topic].filter(Boolean).join('\n\n'), 'director-draft')}>{copiedMessageKey === 'director-draft' ? '已复制' : '复制文案'}</button>
+            <button className={sendHighlighted ? 'outline-button' : 'primary-button'} disabled={loading || !draft.content?.trim()} onClick={() => makeVideo({ ...latestDraft, script: draft })}>制作数字人视频 <ChevronRight size={16}/></button>
+          </footer>
+        </> : <p>在对话中发送需求，生成的标题、口播正文和话题会出现在这里。</p>}
+      </section>}
+
     </div>
   );
 }

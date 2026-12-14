@@ -1,0 +1,42 @@
+/* Workbench shell and the copywriting canvas can be reverted together. */
+.app-shell .sidebar {
+  background: #142824;
+  border-color: #29443c;
+  border-radius: 16px;
+  box-shadow: 0 12px 24px #14282418;
+}
+.app-shell .sidebar :is(.nav-item,.sidebar__brand,.sidebar__toggle) { color: #d9eee5; }
+.app-shell .sidebar :is(.sidebar__version,.brand-copy small) { color: #9ab9ad; }
+.app-shell .sidebar :is(.nav-item,.sidebar__toggle):hover { background: #29463e; }
+.app-shell .sidebar .nav-item.is-active { background: #305c4e; color: #fff; box-shadow: none; }
+.app-shell .topbar { background: #f2f5f0; }
+.copy-page.director-copy {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  grid-template-rows: auto auto minmax(280px, 1fr) auto;
+  background: #edf2ed;
+  border-radius: 16px;
+  gap: 12px;
+}
+.director-copy .copy-header { grid-column: 1 / -1; background: #192e28; color: #ebf8f1; padding: 14px; border-radius: 10px; }
+.director-copy .copy-header h1 { color: inherit; font-size: clamp(19px, 2vw, 25px); }
+.director-copy .copy-context { grid-column: 1 / -1; padding: 8px 12px; border-radius: 8px; }
+.director-copy .copy-chat { grid-column: 1; grid-row: 3; max-height: 55vh; border-radius: 10px; }
+.director-copy .copy-submit { grid-column: 1; grid-row: 4; border-radius: 10px; box-shadow: none; }
+.director-copy .copy-message p { border-radius: 8px; box-shadow: none; }
+.director-copy .copy-message-actions button { background: transparent; color: #27564a; box-shadow: none; border: 1px solid #cbded6; }
+.director-draft { grid-column: 2; grid-row: 3 / 5; background: #fcfcf8; border: 1px solid #d6e1d8; border-radius: 10px; padding: clamp(14px, 2vw, 28px); min-width: 0; }
+.director-draft header,.director-draft footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.director-draft h2 { margin:0; font-size:18px; }
+.director-draft header span,.director-draft p,.director-draft label { color:#4e6b61; font-size:13px; }
+.director-draft label { display:block; margin:16px 0; }
+.director-draft :is(input,textarea) { width:100%; display:block; background:transparent; border:0; border-bottom:1px solid #d4e1d8; color:#193b30; padding:8px 0; }
+.director-draft textarea { min-height:220px; resize:vertical; line-height:1.8; }
+.director-tabs { display:none; }
+@media(max-width: 920px) {
+  .copy-page.director-copy { display:flex; flex-direction:column; }
+  .director-tabs { display:flex; gap:12px; }
+  .director-tabs button { background:transparent; color:#254b40; padding:7px 9px; border-bottom:2px solid transparent; }
+  .director-tabs button[aria-pressed=true] { border-bottom-color:#254b40; }
+  .director-copy:not(.director-copy--canvas) .director-draft,
+  .director-copy--canvas :is(.copy-chat,.copy-submit) { display:none; }
+}

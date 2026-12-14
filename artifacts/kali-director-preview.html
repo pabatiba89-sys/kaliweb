@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>喀理 · 创作导演台预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#102724;color:#18332e;font:15px/1.6 system-ui,sans-serif}button,textarea,input{font:inherit}button{cursor:pointer}button:focus-visible{outline:2px solid #008d74;outline-offset:3px}.shell{max-width:1440px;margin:auto;padding:0 24px 24px}header{height:76px;display:flex;align-items:center;gap:16px;color:#e6f8f1}header strong{font-size:19px}header small{margin-left:auto;color:#a8c9bd}.mark{background:#8be6c4;color:#0c3329;border-radius:9px;padding:2px 11px;font-weight:800}.stage{border-radius:22px;overflow:hidden;background:#f9faf6}.hero{padding:32px 36px;background:radial-gradient(ellipse at 80% 0%,#316353 0%,transparent 55%),repeating-linear-gradient(90deg,transparent 0 39px,#ffffff0a 40px),#183934;color:#edf9f4}.hero p{margin:0;color:#a9d6c4}.hero h1{font-size:clamp(26px,4vw,46px);letter-spacing:-.045em;line-height:1.15;margin:10px 0 0}.tabs{display:none}.panes{display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.5fr);min-height:560px}.pane{padding:26px;min-width:0}.conversation{display:flex;flex-direction:column;background:#eef3ed;border-right:1px solid #dde5dc}.heading{display:flex;justify-content:space-between;align-items:center;gap:8px}h2{font-size:17px;margin:0 0 16px}.chat{flex:1}.message{background:#fcfdf9;border:1px solid #dce7dd;padding:12px 15px;border-radius:3px 14px 14px;margin:0 0 12px;overflow-wrap:anywhere}.mine{background:#d8efe3;margin-left:18px}.composer,.sheet{background:#fff;border:1px solid #d9e4d9;border-radius:14px;padding:14px}.composer textarea{border:0;width:100%;resize:vertical;min-height:66px}.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.controls button,.tabs button{border:1px solid #cfdfd5;border-radius:9px;background:#fff;color:#163c32;padding:7px 12px}.controls .primary{background:#08654f;color:white;border-color:#08654f;margin-left:auto}.plus{font-size:20px}.sheet{padding:22px}.sheet label{display:block;font-size:12px;color:#516960;margin-bottom:14px}.sheet input,.sheet textarea{display:block;width:100%;border:0;background:transparent;color:#17372e;border-bottom:1px solid #dbe6da;padding:5px 0 10px}.sheet textarea{min-height:188px;resize:vertical;line-height:1.85}.title{font-size:24px;font-weight:750}.muted{color:#536e62;font-size:12px}.thumb{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px}.notice{margin-top:12px}dialog{max-width:95vw;border-radius:16px;border:1px solid #bbd3c7;padding:24px}dialog::backdrop{background:#102724aa}
+@media(max-width:720px){.shell{padding:0 8px 8px}header{height:58px;padding:0 8px}.hero{padding:22px}.panes{display:block;min-height:0}.pane{padding:17px}.tabs{display:flex;padding:10px 17px;gap:8px;background:#e3eee6}.tabs button[aria-selected=true]{background:#143e34;color:white}.stage[data-view=chat] .canvas,.stage[data-view=canvas] .conversation{display:none}.chat{min-height:230px}}
+
+/* Contrast marks the next action, while navigation uses a quiet underline. */
+body{background:#101b19;color:#162b25}
+.shell{max-width:1496px;padding-inline:40px}
+header{height:64px}
+.stage{background:#f6f6f1;border:1px solid #36504a;border-radius:14px}
+.hero{padding:24px 30px;background:#192b27;border-bottom:1px solid #36504a;display:flex;align-items:baseline;justify-content:space-between;gap:14px}
+.hero p{font-size:12px;color:#a5c0b6}
+.hero h1{font-size:24px;letter-spacing:-.025em;margin:0}
+.panes{min-height:590px;grid-template-columns:minmax(0, .78fr) minmax(0,1.55fr)}
+.pane{padding:28px}
+.conversation{background:#edf0eb;border-color:#d8e1d9}
+.sheet{border-radius:9px;padding:26px;box-shadow:0 8px 24px #15342808}
+.composer{border-radius:9px}
+.message{border-radius:8px}
+.controls button{border-radius:6px}
+.controls button[data-step]{margin-left:auto}
+.controls button.is-current{background:#08654f;border-color:#08654f;color:#fff}
+.tabs button[aria-selected=true]{background:transparent;color:#17493b;border-color:transparent;border-bottom:2px solid #17493b;border-radius:0}
+@media(max-width:720px){
+.shell{padding-inline:8px}
+.hero{display:block;padding:16px}
+.hero h1{font-size:20px;margin-top:4px}
+.panes{display:block;min-height:0}
+.pane{padding:16px}
+.sheet{padding:16px}
+}
+</style>
+<div class="shell"><header><span class="mark">K</span><strong>喀理</strong><small>交互预览 · 示例数据</small></header>
+<main class="stage" data-view="chat"><div class="hero"><p>创作导演台 / 通用文案</p><h1>文案创作</h1></div>
+<nav class="tabs" aria-label="工作区"><button data-tab="chat" aria-selected="true">创作对话</button><button data-tab="canvas" aria-selected="false">文案画布</button></nav>
+<div class="panes"><section class="pane conversation"><h2>创作对话</h2><div class="chat" id="chat"><p class="message">加一张参考图，或者直接说说你准备拍什么。</p></div>
+<form class="composer" id="composer"><img id="preview" class="thumb" alt="参考图" hidden style="display:none"><textarea id="brief" aria-label="创作需求" placeholder="例如：写一段 30 秒口播，开头先给一个具体场景。"></textarea><div class="controls"><input type="file" id="attachment" accept="image/*" hidden><button type="button" class="plus" title="上传附件" aria-label="上传附件">＋</button><button type="button" id="remove" hidden>移除图片</button><button class="is-current" data-step="generate">预览生成 ↑</button></div></form></section>
+<section class="pane canvas"><div class="heading"><h2>文案画布</h2><span id="state" class="muted" role="status">示例草稿</span></div><div class="sheet">
+<label>标题<input class="title" id="title" value="第一杯好茶，从闻香开始"></label>
+<label>口播正文<textarea id="script">如果你喝茶只盯着颜色，试着把杯子放下来，先闻一下杯口。刚倒出来时闻一次，等茶汤稍微放凉再闻一次。同一杯茶，温度不同，闻到的细节也会变。下一次泡茶，给自己留这两分钟。</textarea></label>
+<label>话题<input id="tags" value="#喝茶日常 #新手泡茶"></label>
+<div class="controls"><button id="copy">复制文案</button><button id="video" data-step="video">制作数字人视频 →</button></div>
+<p class="notice muted">示例文案可编辑。正式发布前请核验内容。</p></div></section></div></main></div>
+<dialog id="handoff"><h2>视频制作 · 交接预览</h2><p id="summary"></p><p class="muted">正式页面将在这一步进入数字人和声音选择。</p><form method="dialog"><button>返回画布</button></form></dialog>
+<script>
+const el=id=>document.getElementById(id);
+function highlight(step){
+  document.querySelectorAll('[data-step]').forEach(button=>{
+    button.classList.toggle('is-current',button.dataset.step===step);
+  });
+}
+el('brief').addEventListener('input',()=>highlight('generate'));
+el('title').addEventListener('input',()=>highlight('video'));
+el('script').addEventListener('input',()=>highlight('video'));
+el('tags').addEventListener('input',()=>highlight('video'));
+function show(view){document.querySelector('.stage').dataset.view=view;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===view)))}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{show(b.dataset.tab);highlight(b.dataset.tab==='chat'?'generate':'video')});
+document.querySelector('.plus').onclick=()=>el('attachment').click();
+let imageUrl='';
+el('attachment').onchange=()=>{const file=el('attachment').files[0];if(!file)return;if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl=URL.createObjectURL(file);el('preview').src=imageUrl;el('preview').style.display='block';el('preview').hidden=false;el('remove').hidden=false;highlight('generate')};
+el('remove').onclick=()=>{if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl='';el('attachment').value='';el('preview').removeAttribute('src');el('preview').style.display='none';el('remove').hidden=true};
+el('composer').onsubmit=e=>{e.preventDefault();const brief=el('brief').value.trim();if(!brief&&!imageUrl){el('brief').focus();return}const m=document.createElement('div');m.className='message mine';if(imageUrl){const img=new Image();img.src=imageUrl;img.alt='参考图片';img.className='thumb';m.append(img);imageUrl='';el('remove').click()}m.append(brief||'使用参考图片');el('chat').append(m);el('brief').value='';el('state').textContent='演示完成 · 示例草稿可编辑';highlight('video');show('canvas')};
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText([el('title').value,el('script').value,el('tags').value].join('\n\n'));el('state').textContent='已复制'}catch{el('state').textContent='请选中文案后手动复制'}};
+el('video').onclick=()=>{el('summary').textContent=el('title').value+' · '+el('script').value.length+' 字 · '+el('tags').value;el('handoff').showModal()};
+</script></html>
