@@ -256,20 +256,20 @@ const sourceCopyLocales = {
 const getCopy = (locale) => copy[sourceCopyLocales[locale] || 'en'];
 
 const primaryNavItems = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'trends', label: 'Hot Trends', icon: TrendingUp },
-  { id: 'assistant', label: 'AI Agents', icon: Bot, ai: true },
-  { id: 'video-remix', label: 'Viral Remix', icon: CopyPlus, ai: true },
-  { id: 'video', label: 'Avatar Talking Videos', icon: ScanFace, ai: true },
-  { id: 'ai-video', label: '文生视频', icon: FileVideo, ai: true },
-  { id: 'ai-video-image', label: '图生视频', icon: ImagePlay, ai: true },
-  { id: 'music', label: 'AI Music', icon: Music2, ai: true },
-  { id: 'image', label: 'AI Images', icon: Image, ai: true },
-  { id: 'video-audio', label: 'Video to Audio', icon: FileAudio },
-  { id: 'speech', label: 'Text to Speech', icon: Speech, ai: true },
-  { id: 'assets', label: 'Digital Human Assets', icon: Layers3, ai: true },
-  { id: 'materials', label: 'B-roll Library', icon: Library },
-  { id: 'publish', label: 'Publishing Center', icon: Send },
+  { id: 'home', label: 'Home', zh: '首页', en: 'Home', icon: Home },
+  { id: 'trends', label: 'Hot Trends', zh: '热点', en: 'Hot Trends', icon: TrendingUp },
+  { id: 'assistant', label: 'AI Agents', zh: 'AI 智能体', en: 'AI Agents', icon: Bot, ai: true },
+  { id: 'video-remix', label: 'Viral Remix', zh: '爆款复刻', en: 'Viral Remix', icon: CopyPlus, ai: true },
+  { id: 'video', label: 'Avatar Talking Videos', zh: '数字人口播', en: 'Avatar Talking Videos', icon: ScanFace, ai: true },
+  { id: 'ai-video', label: '文生视频', zh: '文生视频', en: 'Text to Video', icon: FileVideo, ai: true },
+  { id: 'ai-video-image', label: '图生视频', zh: '图生视频', en: 'Image to Video', icon: ImagePlay, ai: true },
+  { id: 'music', label: 'AI Music', zh: 'AI 音乐', en: 'AI Music', icon: Music2, ai: true },
+  { id: 'image', label: 'AI Images', zh: 'AI 图片', en: 'AI Images', icon: Image, ai: true },
+  { id: 'video-audio', label: 'Video to Audio', zh: '视频提取音频', en: 'Video to Audio', icon: FileAudio },
+  { id: 'speech', label: 'Text to Speech', zh: '文字转语音', en: 'Text to Speech', icon: Speech, ai: true },
+  { id: 'assets', label: 'Digital Human Assets', zh: '数字人资产', en: 'Digital Human Assets', icon: Layers3, ai: true },
+  { id: 'materials', label: 'B-roll Library', zh: '空镜素材', en: 'B-roll Library', icon: Library },
+  { id: 'publish', label: 'Publishing Center', zh: '发布中心', en: 'Publishing Center', icon: Send },
 ];
 
 const accountMenuItems = [
@@ -521,7 +521,8 @@ function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, locale }) 
       <button className="sidebar__brand" onClick={() => onSelect('home')} aria-label="Go home">
         <span className="brand-mark">K</span>
         <span className="brand-copy">
-          <strong>Kali</strong>
+          <strong translate="no">{locale.startsWith('zh') ? '喀理' : 'Kali'}</strong>
+          <small>持续创作，让品牌被看见。</small>
         </span>
       </button>
       <nav className="sidebar__nav" aria-label="Primary navigation">
@@ -534,13 +535,13 @@ function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, locale }) 
               onClick={() => onSelect(item.id)}
             >
               <Icon size={19} />
-              <span>{item.label}</span>
+              <span className="sidebar__labels" translate="no"><span lang="zh-CN">{item.zh}</span><small lang="en">{item.en}</small></span>
               {item.ai && <span className="ai-nav-dot" aria-hidden="true" />}
             </button>
           );
         })}
       </nav>
-      <a className="nav-item" href={docsPath(locale)} title={docsCopy(locale).title}><BookOpen size={19} /><span>{docsCopy(locale).title}</span></a>
+      <a className="nav-item" href={docsPath(locale)} title="文档中心 · Docs"><BookOpen size={19} /><span className="sidebar__labels" translate="no"><span lang="zh-CN">文档中心</span><small lang="en">Docs</small></span></a>
       <div className="sidebar__version" aria-label={`Version ${APP_VERSION}`}>
         <span>{APP_VERSION}</span>
       </div>

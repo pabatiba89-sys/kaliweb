@@ -10,3 +10,16 @@
 .app-shell .sidebar :is(.nav-item,.sidebar__toggle):hover { background: #29463e; }
 .app-shell .sidebar .nav-item.is-active { background: #305c4e; color: #fff; box-shadow: none; }
 .app-shell .topbar { background: #f2f5f0; }
+
+.sidebar__brand .brand-copy { min-width: 0; text-align: start; }
+.sidebar__brand .brand-copy small { font-size: 10px; line-height: 1.35; }
+.sidebar .sidebar__labels {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.15;
+  text-align: start;
+  white-space: normal;
+}
+.sidebar__labels small { font-size: 10px; font-weight: 500; opacity: .82; }
+.sidebar.is-collapsed .sidebar__labels { display: none; }
