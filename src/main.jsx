@@ -11964,10 +11964,6 @@ const normalizeAgentImage = (url) => {
   if (/\.(png|jpe?g|webp|gif|svg)(\?|#|$)/i.test(imageUrl)) return imageUrl;
   return '';
 };
-const isOwnAgent = (agent = {}) => {
-  const flag = agent.isUserCreated ?? agent.is_user_created ?? agent.isMine ?? agent.is_mine ?? agent.editable ?? agent.canEdit ?? agent.can_edit;
-  return flag === true || flag === 1 || flag === '1' || `${flag}`.toLowerCase() === 'true';
-};
 const getInstructionText = (agent = {}) =>
   pick(agent.instructions, agent.instruction, agent.prompt, agent.promptText, agent.prompt_text, agent.systemPrompt, agent.system_prompt, agent.content);
 const getAgentList = (result) => {
@@ -12098,7 +12094,8 @@ const mapAgent = (item = {}, index = 0) => {
     desc: pick(item.description, item.desc, item.intro, item.remark, item.welcome) || `${name} 已就绪，可以开始创作。`,
     instructions: getInstructionText(item),
     image,
-    isOwn: isOwnAgent(item),
+    creatorId: textOf(item.user_id ?? item.userId),
+    savedTags: tags,
   };
 };
 const VIDEO_PROMPT_PRESETS = [
@@ -12255,6 +12252,21 @@ function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, o
   const loadMoreRef = useRef(null);
   const authed = Boolean(getAccessToken());
 
+  const [profile, setProfile] = useState(null);
+  const profileId = (user) => textOf(user?.id ?? user?.user_id ?? user?.userId);
+  const viewerId = authed ? profileId(profile || readStoredUser()) : '';
+  const canEdit = (agent) => Boolean(viewerId && agent.creatorId === viewerId);
+
+  useEffect(() => {
+    setProfile(null);
+    if (!authed) return undefined;
+    let active = true;
+    apiFetch('/api/user/info', { timeoutMs: 10000 }).then((result) => {
+      if (active && result.ok) setProfile(result.data?.user || result.data);
+    });
+    return () => { active = false; };
+  }, [authVersion, authed]);
+
   const loadAgents = useCallback(async ({ nextPage = 1, append = false } = {}) => {
     if (loadingRef.current) return;
     loadingRef.current = true;
@@ -12353,14 +12365,20 @@ function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, o
     if (!authed) onLogin();
     else onCreateAgent();
   };
-  const editAgent = (event, agent) => {
-    event.stopPropagation();
-    if (!authed) {
-      onLogin();
+  const editAgent = async (agent) => {
+    if (!canEdit(agent)) return;
+    const token = getAccessToken();
+    const result = await apiFetch('/api/instruction_sets/detail', {
+      method: 'POST', body: { set_id: agent.id }, timeoutMs: 10000,
+    });
+    if (token !== getAccessToken()) return;
+    const detail = result.data;
+    if (!result.ok || !detail || textOf(detail.user_id ?? detail.userId) !== viewerId) {
+      setLoadError('无法打开编辑，请刷新列表后重试。');
       return;
     }
-    if (!agent.isOwn) return;
-    onCreateAgent(agent);
+    const saved = mapAgent(detail);
+    onCreateAgent({ ...saved, tags: saved.savedTags });
   };
   return (
     <div className="agent-page">
@@ -12398,7 +12416,8 @@ function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, o
           const TypeIcon = agent.type.icon;
           const active = selected === agent.id;
           return (
-            <button className={`agent-card ${active ? 'is-active' : ''}`} key={agent.id} onClick={() => selectAgent(agent)}>
+            <div className="agent-card-shell" key={agent.id}>
+            <button className={`agent-card ${active ? 'is-active' : ''}`} onClick={() => selectAgent(agent)}>
               {active && <span className="agent-card__check"><Check size={18} /></span>}
               <span className={`agent-avatar ${agent.image ? 'has-image' : ''}`}>
                 {agent.image ? <img src={agent.image} alt="" /> : <Cuboid size={34} color={agent.type.color} />}
@@ -12413,17 +12432,18 @@ function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, o
               <span className="agent-tags">
                 {agent.tags.map((tag) => <small key={tag}>{tag}</small>)}
               </span>
-              {agent.isOwn && (
-                <span className="agent-edit" onClick={(event) => editAgent(event, agent)}>
-                  <Edit3 size={14} />
-                </span>
-              )}
             </button>
+            {canEdit(agent) && (
+              <button type="button" className="agent-edit" onClick={() => editAgent(agent)}>
+                <Edit3 size={14} aria-hidden="true" />编辑
+              </button>
+            )}
+            </div>
           );
         })}
         {!agents.length && !loading && !loadError && <div className="agent-empty">暂无创作助手</div>}
         {loading && <div className="agent-empty">加载中…</div>}
-        {loadError && !agents.length && <div className="agent-empty agent-empty--error"><span>{loadError}</span><button onClick={() => loadAgents({ nextPage: 1, append: false })}>重试</button></div>}
+        {loadError && <div className="agent-empty agent-empty--error"><span>{loadError}</span><button onClick={() => loadAgents({ nextPage: 1, append: false })}>重试</button></div>}
         {!!agents.length && (hasMore || loadingMore || loadError || page > 1) && (
           <div className="agent-pagination" ref={loadMoreRef}>
             {loadError ? (
@@ -12517,10 +12537,10 @@ function InstructionSetEditorPage({ seed, onBack, onSaved, onLogin }) {
           <span>指令集名称</span>
           <input value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="例如：我的短视频文案助手" />
         </label>
-        <label>
+        {!isEdit && <label>
           <span>简介</span>
           <input value={form.description} onChange={(event) => update('description', event.target.value)} placeholder="这个助手擅长什么" />
-        </label>
+        </label>}
         <div className="agent-type-options">
           {instructionSetTypes.map((item) => {
             const Icon = item.icon;
