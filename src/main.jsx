@@ -257,19 +257,19 @@ const getCopy = (locale) => copy[sourceCopyLocales[locale] || 'en'];
 
 const primaryNavItems = [
   { id: 'home', label: 'Home', zh: '首页', en: 'Home', icon: Home },
-  { id: 'trends', label: 'Hot Trends', zh: '热点', en: 'Hot Trends', icon: TrendingUp },
+  { id: 'trends', label: 'Hot Trends', zh: '热点', en: 'Trending', icon: TrendingUp },
   { id: 'assistant', label: 'AI Agents', zh: 'AI 智能体', en: 'AI Agents', icon: Bot, ai: true },
   { id: 'video-remix', label: 'Viral Remix', zh: '爆款复刻', en: 'Viral Remix', icon: CopyPlus, ai: true },
-  { id: 'video', label: 'Avatar Talking Videos', zh: '数字人口播', en: 'Avatar Talking Videos', icon: ScanFace, ai: true },
+  { id: 'video', label: 'Avatar Talking Videos', zh: '数字人口播', en: 'Avatar', icon: ScanFace, ai: true },
   { id: 'ai-video', label: '文生视频', zh: '文生视频', en: 'Text to Video', icon: FileVideo, ai: true },
   { id: 'ai-video-image', label: '图生视频', zh: '图生视频', en: 'Image to Video', icon: ImagePlay, ai: true },
   { id: 'music', label: 'AI Music', zh: 'AI 音乐', en: 'AI Music', icon: Music2, ai: true },
   { id: 'image', label: 'AI Images', zh: 'AI 图片', en: 'AI Images', icon: Image, ai: true },
-  { id: 'video-audio', label: 'Video to Audio', zh: '视频提取音频', en: 'Video to Audio', icon: FileAudio },
+  { id: 'video-audio', label: 'Video to Audio', zh: '视频提取音频', en: 'Extract Audio', icon: FileAudio },
   { id: 'speech', label: 'Text to Speech', zh: '文字转语音', en: 'Text to Speech', icon: Speech, ai: true },
-  { id: 'assets', label: 'Digital Human Assets', zh: '数字人资产', en: 'Digital Human Assets', icon: Layers3, ai: true },
+  { id: 'assets', label: 'Digital Human Assets', zh: '数字人资产', en: 'Avatar Assets', icon: Layers3, ai: true },
   { id: 'materials', label: 'B-roll Library', zh: '空镜素材', en: 'B-roll Library', icon: Library },
-  { id: 'publish', label: 'Publishing Center', zh: '发布中心', en: 'Publishing Center', icon: Send },
+  { id: 'publish', label: 'Publishing Center', zh: '发布中心', en: 'Publish', icon: Send },
 ];
 
 const accountMenuItems = [
