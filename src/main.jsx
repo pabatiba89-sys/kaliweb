@@ -2985,9 +2985,7 @@ const getCommonAssetSid = (result = {}) => pick(
 
 const ASSET_LIBRARY_TABS = {
   'mine-human': { label: '我的形象', path: '/api/aihuman/list', pageSize: PAGE_SIZE },
-  'public-human': { label: '公共形象', path: '/api/aihuman/common-list', pageSize: 50, cursor: true, timeoutMs: 30000 },
   'mine-voice': { label: '我的声音', path: '/api/ai-voice/list', pageSize: 50 },
-  'public-voice': { label: '公共声音', path: '/api/ai-voice/common-list', pageSize: 50, local: true, timeoutMs: 30000 },
 };
 
 async function fetchAssetLibraryPage(tab, previous) {
@@ -3221,7 +3219,7 @@ function AssetLibraryPanel({
       </div>
       {activePage?.error && <div className="asset-library-message" role="status">{label}{activePage.error}</div>}
       {!authed ? (
-        <div className="asset-library-empty"><Library size={34} /><strong>登录后查看资产库</strong><p>公共形象、公共声音和你的个人资产会集中展示在这里。</p><button className="primary-button" onClick={onLogin}>去登录</button></div>
+        <div className="asset-library-empty"><Library size={34} /><strong>登录后查看资产库</strong><p>登录后可查看自己的数字人形象和声音。</p><button className="primary-button" onClick={onLogin}>去登录</button></div>
       ) : loading && !assets.length ? (
         <div className="asset-library-empty"><RefreshCw className="is-spinning" size={30} /><strong>正在同步素材库</strong></div>
       ) : visibleAssets.length ? (
@@ -3394,7 +3392,7 @@ function AuthVideoSelect({ videos, selectedKey, onChange, title, emptyLabel }) {
 function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsset, initialImageId = '', initialMode = '' }) {
   const [view, setView] = useState(initialImageId ? 'create' : 'library');
   const [mode, setMode] = useState(initialMode || (initialImageId ? 'image' : 'video'));
-  const [libraryTab, setLibraryTab] = useState(initialMode === 'voice' ? 'public-voice' : 'public-human');
+  const [libraryTab, setLibraryTab] = useState(initialMode === 'voice' ? 'mine-voice' : 'mine-human');
   const [libraryQuery, setLibraryQuery] = useState('');
   const [assetPages, setAssetPages] = useState({});
   const [loadingMoreAssets, setLoadingMoreAssets] = useState({});
@@ -3866,7 +3864,7 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
       <section className={`asset-hero ${(view === 'library' ? libraryTab.endsWith('-voice') : mode === 'voice') ? 'is-voice' : ''}`}>
         <div>
           <h1>{view === 'library' ? 'Asset Library' : mode === 'voice' ? 'Voice Cloning' : 'Digital Human Asset Management'}</h1>
-          <p>{view === 'library' ? '统一浏览我的资产与公共素材，预览形象、试听声音并直接带入视频创作。' : mode === 'voice' ? '录制或上传本人授权的清晰声音，训练可复用的多语种克隆声音。' : '把真人形象视频、AI 形象图和授权视频整理成可追踪的数字人训练流程。'}</p>
+          <p>{view === 'library' ? '预览我的形象、试听我的声音，并直接用于视频创作。' : mode === 'voice' ? '录制或上传本人授权的清晰声音，训练可复用的多语种克隆声音。' : '把真人形象视频、AI 形象图和授权视频整理成可追踪的数字人训练流程。'}</p>
         </div>
         <div className="asset-hero-actions"><button className="outline-button" onClick={authed ? loadAssets : onLogin} disabled={loading}><RefreshCw className={loading ? 'is-spinning' : ''} size={17} /><span>{loading ? '同步中' : '同步资产'}</span></button><button className="primary-button" onClick={() => setView(view === 'library' ? 'create' : 'library')}>{view === 'library' ? <Plus size={17} /> : <Library size={17} />}<span>{view === 'library' ? '创建资产' : '返回资产库'}</span></button></div>
       </section>
