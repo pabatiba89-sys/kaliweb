@@ -53,27 +53,7 @@
   color: var(--ink);
 }
 .app-shell[data-theme="dark"] :is(.topbar,.workspace) { background: var(--bg); }
-.app-shell[data-theme="dark"] :is(
-  .agent-page,.copy-page,.ai-video-page,.asset-library-panel,
-  [class$="-hero"],[class$="-panel"],[class$="-card"],[class$="-modal"],
-  .copy-chat,.copy-context,.copy-submit,.copy-message p,.agent-card,
-  .language-select,.outline-top-button,.account-menu-trigger,.mobile-menu
-) {
-  background: var(--paper);
-  color: var(--ink);
-  border-color: var(--line);
-  box-shadow: var(--shadow);
-}
-.app-shell[data-theme="dark"] :is(h1,h2,h3,.agent-title strong,.copy-header h1) { color: var(--ink); }
-.app-shell[data-theme="dark"] :is(input:not([type="checkbox"],[type="radio"],[type="range"]), textarea, select) {
-  background: var(--bg);
-  border-color: var(--line);
-  color: var(--ink);
-}
-.app-shell[data-theme="dark"] :is(.outline-button,.secondary-button,.copy-message-actions button) {
-  background: var(--paper-soft);
-  color: var(--ink);
-  border-color: var(--line);
-}
-.app-shell[data-theme="dark"] :is(.agent-card--create,.copy-message--user p) { background: var(--paper-soft); }
+/* Native fields must follow the selected theme, including date and select controls. */
+.app-shell[data-theme="dark"] :is(input, textarea, select) { color-scheme: dark; }
+.app-shell[data-theme="dark"] :is(input, textarea)::placeholder { color: var(--muted); }
 .app-shell[data-theme="dark"] .copy-message.is-error p { background: #442823; color: #ffd1c9; }
