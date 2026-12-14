@@ -12411,6 +12411,16 @@ function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, o
           <strong>创建指令集</strong>
           <small>定制专属助手</small>
         </button>
+        <button type="button" className="agent-card" onClick={() => selectAgent({
+          name: '空白文案',
+          type: normalizeInstructionType('文案创作'),
+          tags: [],
+          points: [],
+        })}>
+          <span className="agent-avatar"><Edit3 size={30} aria-hidden="true" /></span>
+          <strong>空白文案</strong>
+          <small>开始文案生成</small>
+        </button>
         {agents.map((agent) => {
           const TypeIcon = agent.type.icon;
           const active = selected === agent.id;
