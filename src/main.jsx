@@ -532,6 +532,7 @@ function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, locale }) 
             <button
               key={item.id}
               className={`nav-item ${active === item.id ? 'is-active' : ''}`}
+              title={`${item.zh} · ${item.en}`}
               onClick={() => onSelect(item.id)}
             >
               <Icon size={19} />
