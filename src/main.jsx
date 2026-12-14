@@ -254,7 +254,8 @@ const primaryNavItems = [
   { id: 'assistant', label: 'AI Agents', icon: Bot, ai: true },
   { id: 'video-remix', label: 'Viral Remix', icon: Video, ai: true },
   { id: 'video', label: 'Avatar Talking Videos', icon: Video, ai: true },
-  { id: 'ai-video', label: 'Seedance', icon: FileVideo, ai: true },
+  { id: 'ai-video', label: '文生视频', icon: FileVideo, ai: true },
+  { id: 'ai-video-image', label: '图生视频', icon: Image, ai: true },
   { id: 'music', label: 'AI Music', icon: Music2, ai: true },
   { id: 'image', label: 'AI Images', icon: Image, ai: true },
   { id: 'video-audio', label: 'Video to Audio', icon: AudioLines },
@@ -406,7 +407,8 @@ const supportCards = [
   { id: 'assistant', title: 'AI Agents', icon: Bot, color: '#4f6fae', ai: true },
   { id: 'video-remix', title: 'Viral Remix', icon: Video, color: '#0b6e69', ai: true },
   { id: 'video', title: 'Avatar Talking Videos', icon: Video, color: '#0b6e69', ai: true },
-  { id: 'ai-video', title: 'Seedance', icon: FileVideo, color: '#008e74', ai: true },
+  { id: 'ai-video', title: '文生视频', icon: FileVideo, color: '#008e74', ai: true },
+  { id: 'ai-video-image', title: '图生视频', icon: Image, color: '#008e74', ai: true },
   { id: 'music', title: 'AI Music', icon: Music2, color: '#a05b12', ai: true },
   { id: 'image', title: 'AI Images', icon: Image, color: '#bf4652', ai: true },
   { id: 'video-audio', title: 'Video to Audio', icon: AudioLines, color: '#16857f' },
@@ -4132,13 +4134,18 @@ const normalizeAIVideoRecord = (item = {}, index = 0) => {
   };
 };
 
-function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenPromptAssistant, onOpenPackaging, promptDraft }) {
+function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenPromptAssistant, onOpenPackaging, promptDraft, imageEntry }) {
+  const preferredMode = (model) => {
+    const supported = getAIVideoModes(model);
+    const preferred = imageEntry ? ['first-last-frame', 'image-to-video', 'reference-to-video'] : ['text-to-video'];
+    return preferred.find((mode) => supported.includes(mode)) || supported[0];
+  };
   const [tab, setTab] = useState('create');
   const [models, setModels] = useState(AI_VIDEO_FALLBACK_MODELS);
   const [pricingVersion, setPricingVersion] = useState('');
   const [form, setForm] = useState({
     model: AI_VIDEO_DEFAULT_MODEL_KEY,
-    mode: 'text-to-video',
+    mode: imageEntry ? 'first-last-frame' : 'text-to-video',
     prompt: '',
     duration: 5,
     resolution: '480p',
@@ -4255,11 +4262,13 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
       setPricingVersion(videoText(payload.pricing_version, payload.pricingVersion));
       setForm((current) => {
         const activeModel = nextModels.find((model) => model.key === current.model) || nextModels[0];
-        if (activeModel.key === current.model) return current;
+        if (activeModel.key === current.model) {
+          return getAIVideoModes(activeModel).includes(current.mode) ? current : { ...current, mode: preferredMode(activeModel) };
+        }
         return {
           ...current,
           model: activeModel.key,
-          mode: getAIVideoModes(activeModel)[0],
+          mode: preferredMode(activeModel),
           duration: getAIVideoDefaultDuration(activeModel),
           resolution: getAIVideoDefaultResolution(activeModel),
           aspectRatio: isHappyWanVideoModel(activeModel.key) ? 'adaptive' : current.aspectRatio,
@@ -4372,7 +4381,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
     setForm((current) => ({
       ...current,
       model: model.key,
-      mode: getAIVideoModes(model)[0],
+      mode: preferredMode(model),
       duration: getAIVideoDefaultDuration(model),
       resolution: getAIVideoDefaultResolution(model),
       aspectRatio: isHappyWanVideoModel(model.key) ? 'adaptive' : current.aspectRatio === 'adaptive' ? '9:16' : current.aspectRatio,
@@ -4914,7 +4923,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
   return (
     <div className="ai-video-page">
       <section className="ai-video-hero">
-        <div><h1>AI Video Lab</h1><p>从描述、图片或参考素材生成视频。</p></div>
+        <div><h1>{imageEntry ? '图生视频' : '文生视频'}</h1><p>{imageEntry ? '上传图片，描述主体动作和镜头变化。' : '描述场景、动作和镜头，从文字生成视频。'}</p></div>
         <div className="ai-video-hero__stats"><div><strong>{models.length}</strong><span>可用模型</span></div><div><strong>{tasks.filter((item) => item.status.key === 'processing').length}</strong><span>{tr('Seedance 生成中')}</span></div><div><strong>{videoMeta.total || videos.length}</strong><span>{tr('Seedance 已完成')}</span></div></div>
       </section>
 
@@ -4935,7 +4944,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
 
             <div className="ai-video-section-head ai-video-prompt-head">
               <span>02</span>
-              <div><strong>描述你想要的画面</strong></div>
+              <div><strong>{usesFrames ? '描述图片中的动作和镜头' : '描述你想要的画面'}</strong></div>
               <div className="ai-video-prompt-head__actions">
                 <em>{form.prompt.length}</em>
                 <button
@@ -15082,17 +15091,19 @@ export default function App() {
                   setActive('assets');
                 }}
               />
-            ) : active === 'ai-video' ? (
+            ) : ['ai-video', 'ai-video-image'].includes(active) ? (
               <>
                 <div className={aiVideoPromptAssistant || aiVideoPackagingSource ? 'preserved-page is-hidden' : 'preserved-page'}>
                   <AIVideoLabPage
+                    key={active}
+                    imageEntry={active === 'ai-video-image'}
                     authVersion={authVersion}
                     language={language}
                     onLogin={() => setLoginOpen(true)}
                     onOpenBilling={() => selectNav('billing')}
                     promptDraft={aiVideoPromptDraft}
                     onOpenPackaging={(video) => {
-                      setAIVideoPackagingSource({ ...video, returnTo: 'ai-video' });
+                      setAIVideoPackagingSource({ ...video, returnTo: active });
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     onOpenPromptAssistant={(agent, context) => {
