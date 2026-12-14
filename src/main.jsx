@@ -12095,7 +12095,6 @@ const mapAgent = (item = {}, index = 0) => {
     image,
     creatorId: textOf(item.user_id ?? item.userId),
     canEdit: item.can_edit === true,
-    savedTags: tags,
   };
 };
 const VIDEO_PROMPT_PRESETS = [
@@ -12372,13 +12371,14 @@ function AssistantPage({ authVersion, useHotTopicFlow, onLogin, onCreateAgent, o
       method: 'POST', body: { set_id: agent.id }, timeoutMs: 10000,
     });
     if (token !== getAccessToken()) return;
-    const detail = result.data;
-    if (!result.ok || !detail || !canEdit(mapAgent(detail))) {
+    const detail = result.data?.instruction_set || result.data;
+    const saved = detail ? mapAgent(detail) : null;
+    if (!result.ok || !saved || saved.id !== agent.id ||
+      (typeof detail.can_edit === 'boolean' ? !detail.can_edit : !canEdit(agent))) {
       setLoadError('无法打开编辑，请刷新列表后重试。');
       return;
     }
-    const saved = mapAgent(detail);
-    onCreateAgent({ ...saved, tags: saved.savedTags });
+    onCreateAgent({ ...saved, tags: normalizeTagList({ tags: detail.tags }) });
   };
   return (
     <div className="agent-page">
@@ -12505,20 +12505,14 @@ function InstructionSetEditorPage({ seed, onBack, onSaved, onLogin }) {
     }
 
     setStatus({ loading: true, message: '' });
-    const body = { name, description: textOf(form.description), instructions, tags, type };
-    let result = await apiFetch(isEdit ? '/api/instruction_sets/edit' : '/api/instruction_sets/create', {
+    const body = isEdit
+      ? { instruction_set_id: seed.id, name, content: instructions, tags, type }
+      : { name, description: textOf(form.description), instructions, tags, type };
+    const result = await apiFetch(isEdit ? '/api/instruction_sets/edit' : '/api/instruction_sets/create', {
       method: 'POST',
-      body: isEdit ? { ...body, instruction_set_id: seed.id } : body,
+      body,
       timeoutMs: 12000,
     });
-
-    if (isEdit && !result.ok && (result.status === 404 || result.status === 405)) {
-      result = await apiFetch('/api/instruction_sets/update', {
-        method: 'POST',
-        body: { ...body, instruction_set_id: seed.id },
-        timeoutMs: 12000,
-      });
-    }
 
     if (!result.ok) {
       setStatus({ loading: false, message: getResultMessage(result, isEdit ? '修改失败，请重试' : '创建失败，请重试') });
