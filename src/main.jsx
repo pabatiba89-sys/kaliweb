@@ -265,7 +265,6 @@ const primaryNavItems = [
   { id: 'ai-video-image', label: '图生视频', zh: '图生视频', en: 'Image to Video', icon: ImagePlay, ai: true },
   { id: 'music', label: 'AI Music', zh: 'AI 音乐', en: 'AI Music', icon: Music2, ai: true },
   { id: 'image', label: 'AI Images', zh: 'AI 图片', en: 'AI Images', icon: Image, ai: true },
-  { id: 'video-audio', label: 'Video to Audio', zh: '视频提取音频', en: 'Extract Audio', icon: FileAudio },
   { id: 'speech', label: 'Text to Speech', zh: '文字转语音', en: 'Text to Speech', icon: Speech, ai: true },
   { id: 'assets', label: 'Digital Human Assets', zh: '数字人资产', en: 'Avatar Assets', icon: Layers3, ai: true },
   { id: 'materials', label: 'B-roll Library', zh: '空镜素材', en: 'B-roll Library', icon: Library },
@@ -273,6 +272,7 @@ const primaryNavItems = [
 ];
 
 const accountMenuItems = [
+  { id: 'video-audio', label: 'Video to Audio', icon: FileAudio },
   { id: 'billing', label: 'Credits & orders', icon: CircleDollarSign },
   { id: 'team', label: 'Team Center', icon: Building2 },
   ...(AFFILIATE_UI_ENABLED ? [{ id: 'affiliate', label: 'Affiliate Center', icon: UsersRound }] : []),
