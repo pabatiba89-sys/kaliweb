@@ -762,20 +762,18 @@ function Topbar({ language, setLanguage, onNewVideo, onMenu, onLogin, onLogout, 
         <Menu size={21} />
       </button>
       <div className="topbar__actions">
-        <div className="workbench-theme-switch" role="group" aria-label="显示模式">
-          {[['light', '浅色模式', Sun], ['dark', '深色模式', Moon]].map(([value, label, Icon]) => (
-            <button key={value} type="button" aria-pressed={theme === value}
-              aria-label={label} title={label} onClick={() => onThemeChange(value)}>
-              <Icon size={16} aria-hidden="true" /><span>{label}</span>
-            </button>
-          ))}
-        </div>
+        <button className="workbench-theme-switch" type="button"
+          aria-label={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+          title={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+          onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}>
+          {theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+        </button>
         <label className="language-select" translate="no">
           <Globe2 size={17} />
-          <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+          <select aria-label="界面语言" value={language} onChange={(event) => setLanguage(event.target.value)}>
             {languages.map((item) => (
               <option key={item.code} value={item.code}>
-                {item.label}
+                {item.label.split(' · ')[0]}
               </option>
             ))}
           </select>

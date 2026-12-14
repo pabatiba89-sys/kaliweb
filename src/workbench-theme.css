@@ -1,32 +1,28 @@
-.workbench-theme-switch {
-  display: inline-flex;
-  flex-shrink: 0;
-  gap: 2px;
-  padding: 3px;
+.topbar .workbench-theme-switch {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 9px;
   background: var(--paper);
-}
-.workbench-theme-switch button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.workbench-theme-switch button[aria-pressed="true"] {
-  background: var(--mint);
   color: var(--green-dark);
 }
-.workbench-theme-switch button:focus-visible { outline: 2px solid var(--green-dark); outline-offset: 2px; }
-@media (max-width: 1050px) {
-  .workbench-theme-switch span { display: none; }
+.topbar .workbench-theme-switch:hover { background: var(--mint); }
+.topbar :is(.workbench-theme-switch, .language-select):focus-within {
+  outline: 2px solid var(--green-dark);
+  outline-offset: 2px;
 }
+.topbar .language-select {
+  height: 36px;
+  padding-inline: 8px;
+  gap: 5px;
+  border-radius: 9px;
+  min-width: 0;
+}
+.topbar .language-select > svg { flex-shrink: 0; }
+.topbar .language-select select { min-width: 0; max-width: 112px; font-size: 13px; }
 
 .app-shell[data-theme="light"] .sidebar {
   background: var(--paper);
