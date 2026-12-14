@@ -515,7 +515,16 @@ const IMAGE_CAMERA_LANGUAGES = [
   { id: 'symmetrical_composition', name: '中心对称', desc: '秩序构图 · 稳定高级', prompt: '使用中心对称构图，人物位于画面中轴，背景建筑或陈设保持左右视觉平衡，水平垂直线端正，画面秩序清晰、稳定高级' },
 ];
 
-function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, locale }) {
+function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, language }) {
+  const locale = workspaceLocale(language);
+  const catalog = useLocaleCatalog(language);
+  const english = language.startsWith('en');
+  const localize = (item) => {
+    if (english) return item.en;
+    const source = language.startsWith('zh') ? item.zh : item.label;
+    return translateStatic(source, language, catalog);
+  };
+  const docsLabel = docsCopy(locale).title;
   return (
     <aside className={`sidebar ${collapsed ? 'is-collapsed' : ''}`}>
       <button className="sidebar__brand" onClick={() => onSelect('home')} aria-label="Go home">
@@ -528,21 +537,22 @@ function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, locale }) 
       <nav className="sidebar__nav" aria-label="Primary navigation">
         {primaryNavItems.filter((item) => showTrends || item.id !== 'trends').map((item) => {
           const Icon = item.icon;
+          const label = localize(item);
           return (
             <button
               key={item.id}
               className={`nav-item ${active === item.id ? 'is-active' : ''}`}
-              title={`${item.zh} · ${item.en}`}
+              title={english ? label : `${label} · ${item.en}`}
               onClick={() => onSelect(item.id)}
             >
               <Icon size={19} />
-              <span className="sidebar__labels" translate="no"><span lang="zh-CN">{item.zh}</span><small lang="en">{item.en}</small></span>
+              <span className="sidebar__labels" translate="no"><span lang={language}>{label}</span>{!english && label !== item.en && <small lang="en">{item.en}</small>}</span>
               {item.ai && <span className="ai-nav-dot" aria-hidden="true" />}
             </button>
           );
         })}
       </nav>
-      <a className="nav-item" href={docsPath(locale)} title="文档中心 · Docs"><BookOpen size={19} /><span className="sidebar__labels" translate="no"><span lang="zh-CN">文档中心</span><small lang="en">Docs</small></span></a>
+      <a className="nav-item" href={docsPath(locale)} title={english ? docsLabel : `${docsLabel} · Docs`}><BookOpen size={19} /><span className="sidebar__labels" translate="no"><span lang={language}>{docsLabel}</span>{!english && <small lang="en">Docs</small>}</span></a>
       <div className="sidebar__version" aria-label={`Version ${APP_VERSION}`}>
         <span>{APP_VERSION}</span>
       </div>
@@ -14947,7 +14957,7 @@ export default function App() {
       )}
       <div className={`mobile-scrim ${mobileNav ? 'is-visible' : ''}`} onClick={() => setMobileNav(false)} />
       <div className={`sidebar-wrap ${mobileNav ? 'is-open' : ''}`}>
-        <Sidebar active={active} collapsed={collapsed} onSelect={selectNav} onToggle={() => setCollapsed(!collapsed)} showTrends={showTrends} locale={workspaceLocale(language)} />
+        <Sidebar active={active} collapsed={collapsed} onSelect={selectNav} onToggle={() => setCollapsed(!collapsed)} showTrends={showTrends} language={language} />
       </div>
       <main className={`main-shell ${collapsed ? 'is-expanded' : ''}`}>
         <Topbar

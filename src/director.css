@@ -44,3 +44,11 @@
 }
 .sidebar .nav-item.is-active .sidebar__labels small { color: light-dark(#35685a, #d0e8dc); }
 .sidebar.is-collapsed .sidebar__labels { display: none; }
+
+.sidebar .sidebar__labels > span {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar .sidebar__labels > span:lang(zh) { flex-shrink: 0; }
