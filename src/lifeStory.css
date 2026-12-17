@@ -44,3 +44,27 @@
 .life-song textarea {font:inherit;line-height:1.7;min-height:240px}
 .life-story [role=alert] {background:var(--paper);color:light-dark(#b42b30,#ffadad);padding:14px;border-radius:12px}
 @media(max-width:560px){.life-modes button{flex:1;padding:10px 4px;font-size:13px}}
+.life-advanced:not([hidden]) {display:grid;gap:20px;min-width:0}
+.life-quick {width:min(100%,810px);margin:clamp(16px,6vh,80px) auto;display:grid;gap:16px;min-width:0}
+.life-intro {text-align:center;padding-bottom:12px}
+.life-intro small {font-weight:700;color:var(--green-dark);letter-spacing:.18em}
+.life-intro h1 {font-size:clamp(24px,3vw,38px);margin:12px 0;color:var(--ink)}
+.life-card {background:var(--paper);padding:clamp(14px,3vw,26px);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);display:grid;gap:20px;min-width:0}
+.life-inputs {display:grid;grid-template-columns:minmax(145px,32%) minmax(0,1fr);gap:22px}
+.life-photo {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:218px;background:var(--paper-soft);border:1px dashed var(--green);border-radius:16px;overflow:hidden;color:var(--green-dark);font-weight:600;cursor:pointer}
+.life-photo b {font-size:40px;font-weight:400}
+.life-photo img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.life-photo img+span {position:absolute;bottom:10px;background:#102a26cd;color:#fff;padding:5px 12px;border-radius:10px}
+.life-photo input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.life-photo:focus-within {outline:2px solid var(--green)}
+.life-inputs textarea {font:inherit;line-height:1.85;min-width:0;width:100%;padding:10px 8px;color:var(--ink);background:transparent;border:0;resize:vertical;min-height:170px}
+.life-inputs textarea::placeholder {color:var(--muted)}
+.life-actions {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.life-card .life-actions {padding-top:16px;border-top:1px solid var(--line)}
+.life-actions select {width:auto;max-width:100%}
+.life-actions .primary-button {min-width:155px}
+.life-more {background:transparent;color:var(--muted);border:none;cursor:pointer;justify-self:start;padding:8px;font:inherit}
+.life-result {display:grid;justify-items:center;gap:12px;min-width:0;overflow-wrap:anywhere}
+.life-result audio {max-width:100%}
+.life-actions details[open] {width:100%}
+@media(max-width:600px){.life-inputs{grid-template-columns:1fr;gap:10px}.life-photo{min-height:155px}.life-inputs textarea{min-height:135px}.life-actions .primary-button{flex:1;min-width:110px}.life-actions select{font-size:13px;padding:10px}}

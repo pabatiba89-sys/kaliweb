@@ -61,3 +61,27 @@ test('song version and MV job stay paired',async()=>{
 test('MV spans full track and holds last frame at end',()=>{
   assert.deepEqual([0,9.99,10,20,30].map(t=>mvShotIndex(t,30,3)),[0,0,1,2,2]);
 });
+
+import {quickPayload,quickResult} from '../src/lifeQuick.js';
+test('one photo and one paragraph drive both quick routes',()=>{
+  const input={photo:'https://example.org/a.png',text:'在海边'};
+  const video=quickPayload({...input,mode:'story'});
+  assert.equal(video.first_frame_url,input.photo);
+  assert.equal(video.generate_audio,true);
+  assert.equal(video.duration,10);
+  for(const mode of ['music','mv']){
+    const body=quickPayload({...input,mode});
+    assert.deepEqual(body.image_urls,[input.photo]);
+    assert.equal(body.customMode,false);
+    assert.match(body.prompt,/在海边/);
+  }
+  assert.throws(()=>quickPayload({...input,text:' '}));
+});
+test('quick MV selects first usable version and polling never submits a job',async()=>{
+  const song=async()=>({taskId:'1',status:{key:'success'},tracks:[{audioUrl:'preview'}, {audioId:'two',audioUrl:'b'}]});
+  const next=await quickResult({stage:'music',mode:'mv',id:'1'},{song});
+  assert.equal(next.stage,'next');
+  assert.equal(next.track.audioId,'two');
+  const failed=await quickResult({stage:'mv',mode:'mv',id:'2'},{lookup:async()=>({status:{key:'failed'}})});
+  assert.equal(failed.stage,'failed');
+});

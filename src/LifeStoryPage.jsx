@@ -1,3 +1,4 @@
+import QuickLife from './QuickLife';
 import LifeMusic from './LifeMusic';
 import './lifeStory.css';
 import { Interview, Cast, Filmstrip } from './StoryStudio';
@@ -23,6 +24,7 @@ export default function LifeStoryPage({ service, onLogin, askQuestion, generateS
   const [project, setProject] = useState(() => {
     try { return scope && JSON.parse(localStorage.getItem(key)) || fresh(); } catch { return fresh(); }
   });
+  const [advanced, setAdvanced] = useState(false);
   const mode = project.mode || 'story';
   const mv = mode === 'mv';
   const song = project.music?.track;
@@ -200,6 +202,19 @@ export default function LifeStoryPage({ service, onLogin, askQuestion, generateS
     }
   }
   return <section className="agent-edit-page life-story">
+    {!advanced && <>
+      <QuickLife scope={scope} service={service} normalizeVideo={normalizeVideo} upload={upload}
+        busy={Boolean(busy)} onLogin={onLogin} initial={project} openEditor={draft=>{
+          if (!project.scenes.length && !project.music && !project.experience && !project.photo) {
+            update(old=>({...old,experience:draft.text, photo:draft.photo,mode:draft.mode}));
+          }
+          setAdvanced(true);
+        }}/>
+      {busy && <p role="status">{busy}…</p>}
+      {error && <p role="alert">{error}</p>}
+    </>}
+    <div className="life-advanced" hidden={!advanced}>
+    <button className="life-more" disabled={Boolean(busy)} onClick={()=>setAdvanced(false)}>← 返回快捷制作</button>
     <header className="story-hero">
       <small>人生创作　/　第 {project.episodes.length + 1} 集　·　测试版</small>
       <h1>{mode === 'music' ? project.music?.title || '把回忆写成一首歌' : mv ? song?.title || '为你的歌配上画面' : project.title || (project.episodes.length ? '后来，又发生了什么？' : '哪一刻，你一直记到今天？')}</h1>
@@ -291,6 +306,7 @@ export default function LifeStoryPage({ service, onLogin, askQuestion, generateS
         {episode.music?.video?.url && <video className="story-preview" controls src={episode.music.video.url}/>}
         {episode.scenes.map(scene => <p key={scene.id}>{scene.narration}</p>)}
       </details>)}
+    </div>
     </div>
   </section>;
 }
