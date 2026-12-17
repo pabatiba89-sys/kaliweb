@@ -35,3 +35,7 @@ export function shotState(jobs) {
   if (jobs.every(j => j.state === 'ready')) return '已就绪';
   return jobs.some(j => j.scene[j.slot]?.url) ? '待补齐' : '待制作';
 }
+
+export function mvShotIndex(time, duration, count) {
+  return Math.max(0, Math.min(count-1, Math.floor(time / duration * count)));
+}

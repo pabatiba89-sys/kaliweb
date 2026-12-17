@@ -30,3 +30,34 @@ test('only changed appearance needs a new visual, pending jobs stay visible',()=
   assert.equal(shotState(planEpisode({...project,cast:[{...cast[0],look:'白衬衣'}],scenes:[shot]})),'待补齐');
   assert.equal(shotState(planEpisode({...project,scenes:[{...shot,voice:{status:'uncertain'}}]})),'待核对');
 });
+
+import {lifeService, lifeNotes, songBody, tracksOf} from '../src/lifeMusicService.js';
+import {mvShotIndex} from '../src/lifeStoryPlan.js';
+test('music includes the current interview answer, never sends the voice-over speaker or model',()=>{
+  assert.equal(lifeNotes({experience:'童年',questions:['在哪里？'],answer:'海边'}),'童年\n\n在哪里？\n\n海边');
+  const draft = {title:'夏天',style:'民谣',lyrics:'旧车站',speaker:'tts',model:'x'};
+  const body = songBody(draft);
+  assert.equal(body.prompt,draft.lyrics);
+  assert.equal(body.model,undefined);
+  assert.equal(body.voiceId,undefined);
+  assert.equal(songBody({...draft,voiceId:'sing'}).voiceId,'sing');
+  assert.throws(()=>songBody({...draft,lyrics:'长'.repeat(5001)}));
+});
+test('song version and MV job stay paired',async()=>{
+  const calls=[];
+  const service=lifeService({apiFetch:async(path,options)=>{
+    calls.push([path,options]);
+    return {ok:true,data:{task_id:'mv/1',status:'succeeded'}};
+  },normalizeMusicVideo:value=>value});
+  const versions=tracksOf({taskId:'abc',raw:{request:{prompt:'旧歌词'}},tracks:[1,2].map(i=>({id:i,audioId:'music-'+i,audioUrl:'audio'+i}))});
+  assert.equal(versions[1].lyrics,'旧歌词');
+  const id=await service.video(versions[1],'歌名','作者');
+  assert.deepEqual(calls[0][1].body,{taskId:'abc',audioId:'music-2',title:'歌名',author:'作者'});
+  await service.lookup(versions[1],id);
+  assert.equal(calls[1][0],'/api/music/video/tasks/mv%2F1');
+  await service.lookup(versions[1]);
+  assert.equal(calls[2][0],'/api/music/video/by-music/music-2');
+});
+test('MV spans full track and holds last frame at end',()=>{
+  assert.deepEqual([0,9.99,10,20,30].map(t=>mvShotIndex(t,30,3)),[0,0,1,2,2]);
+});

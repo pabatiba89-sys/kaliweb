@@ -1,3 +1,4 @@
+import LifeMusic from './LifeMusic';
 import './lifeStory.css';
 import { Interview, Cast, Filmstrip } from './StoryStudio';
 import { planEpisode, castNotes, shotInputs } from './lifeStoryPlan';
@@ -17,11 +18,17 @@ const dataOf = (response) => {
   return response.data || {};
 };
 
-export default function LifeStoryPage({ onLogin, askQuestion, generateScript, getUploadedUrl, getVoices, normalizeVideo, normalizeVoice, scope }) {
+export default function LifeStoryPage({ service, onLogin, askQuestion, generateScript, getUploadedUrl, getVoices, normalizeVideo, normalizeVoice, scope }) {
   const key = 'kali-life-story:' + scope;
   const [project, setProject] = useState(() => {
     try { return scope && JSON.parse(localStorage.getItem(key)) || fresh(); } catch { return fresh(); }
   });
+  const mode = project.mode || 'story';
+  const mv = mode === 'mv';
+  const song = project.music?.track;
+  const musicPending = [project.music?.job,project.music?.video].some(t => ['check','waiting'].includes(t?.state));
+  const go = value => set('mode',value);
+  const [storageError, setStorageError] = useState(false);
   const [selected, select] = useState(0);
   const cast = project.cast || [];
   const [voices, setVoices] = useState([]);
@@ -44,15 +51,15 @@ export default function LifeStoryPage({ onLogin, askQuestion, generateScript, ge
     return () => { active = false; };
   }, [scope, getVoices]);
 
+  useEffect(() => {
+    if(!scope) return;
+    try { localStorage.setItem(key, JSON.stringify(project)); setStorageError(false); }
+    catch { setStorageError(true); }
+  },[project,key,scope]);
+
   function update(fn) {
     setPreview(null);
-    setProject(old => {
-      const next = fn(old);
-      if (scope) {
-        try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Keep the active project usable if storage is full. */ }
-      }
-      return next;
-    });
+    setProject(fn);
   }
   const set = (field, value) => update(old => ({ ...old, [field]: value }));
   const sceneUpdate = (id, patch) => update(old => ({
@@ -82,9 +89,9 @@ export default function LifeStoryPage({ onLogin, askQuestion, generateScript, ge
     });
   }
 
-  async function storyboard(notes) {
+  async function storyboard(notes, songTitle) {
     const continuity = project.episodes.at(-1);
-    const result = await generateScript(notes, continuity, castNotes(cast));
+    const result = await generateScript(notes, continuity, castNotes(cast), songTitle);
     let parsed;
     try { parsed = JSON.parse(result.replace(/^\s*```(?:json)?\s*|\s*```\s*$/gi, '')); }
     catch { throw new Error('剧本格式有误，请检查积分记录后再试。'); }
@@ -144,16 +151,17 @@ export default function LifeStoryPage({ onLogin, askQuestion, generateScript, ge
     const controller = new AbortController();
     abort.current = controller;
     try {
-      const blob = await exportLifeStory(project.scenes, setProgress, controller.signal);
+      const blob = await exportLifeStory(project.scenes, setProgress, controller.signal, mv ? song : undefined);
       const url = URL.createObjectURL(blob);
       setPreview({ url, extension: blob.type.includes('mp4') ? '.mp4' : '.webm' });
     } finally { abort.current = null; setProgress(0); }
   }
 
-  const plan = planEpisode(project);
+  const allJobs = planEpisode(project);
+  const plan = mv ? allJobs.filter(j => j.slot === 'visual') : allJobs;
   const missing = plan.filter(job => job.state === 'missing');
-  const waiting = plan.filter(job => job.state === 'waiting');
-  const pending = waiting.length > 0 || plan.some(job => job.state === 'check');
+  const waiting = allJobs.filter(job => job.state === 'waiting');
+  const pending = waiting.length > 0 || allJobs.some(job => job.state === 'check');
   const done = plan.filter(job => job.state === 'ready').length;
   const ready = plan.length > 0 && done === plan.length;
   useEffect(() => {
@@ -176,8 +184,8 @@ export default function LifeStoryPage({ onLogin, askQuestion, generateScript, ge
   }, [waiting.map(j => j.scene[j.slot].id).join(','), busy]);
 
   async function produce() {
-    if (project.scenes.some(scene => !shotInputs(project,scene).speaker)) throw new Error('请先选择自己的声音。没有可用声音时，请先在数字人资产中克隆声音。');
-    if (project.scenes.some(s => !s.prompt.trim() || !s.narration.trim())) throw new Error('请补全每幕的画面和旁白。');
+    if (!mv && project.scenes.some(scene => !shotInputs(project,scene).speaker)) throw new Error('请先选择自己的声音。没有可用声音时，请先在数字人资产中克隆声音。');
+    if (project.scenes.some(s => !s.prompt.trim() || (!mv && !s.narration.trim()))) throw new Error('请补全每幕的画面和旁白。');
     if (missing.some(j => j.kind === 'image' && !shotInputs(project,j.scene).photo)) throw new Error('AI 图片需要人物参考照，请先上传。');
     const counts = Object.entries({video:'段短片',image:'张图片',voice:'段配音'}).flatMap(([kind,label]) => {
       const count = missing.filter(j => j.kind === kind).length;
@@ -193,12 +201,26 @@ export default function LifeStoryPage({ onLogin, askQuestion, generateScript, ge
   }
   return <section className="agent-edit-page life-story">
     <header className="story-hero">
-      <small>人生故事　/　第 {project.episodes.length + 1} 集</small>
-      <h1>{project.title || (project.episodes.length ? '后来，又发生了什么？' : '哪一刻，你一直记到今天？')}</h1>
-      {project.episodes.length > 0 && !plan.length && <p>接着《{project.episodes.at(-1).title}》讲下去，沿用上一集的人物照和声音。</p>}
-      {!plan.length ? '从一个瞬间讲起。写下当时在哪里、谁在场、发生了什么。' : ready ? '画面与声音已就绪，可以预览整集。' : '先读一遍旁白，改掉不像你会说的话，再开始制作。'}
+      <small>人生创作　/　第 {project.episodes.length + 1} 集　·　测试版</small>
+      <h1>{mode === 'music' ? project.music?.title || '把回忆写成一首歌' : mv ? song?.title || '为你的歌配上画面' : project.title || (project.episodes.length ? '后来，又发生了什么？' : '哪一刻，你一直记到今天？')}</h1>
+      <p>{mode === 'music' ? '沿用这段经历写歌词，或直接填入自己的作品。' : mv ? '选好歌曲，可以直接制作 MV，也可以复用本集分镜。' : !plan.length ? '写下当时在哪里、谁在场、发生了什么。' : ready ? '画面与声音已就绪，可以预览整集。' : '检查每幕画面与旁白，再开始制作。'}</p>
+      <nav aria-label="作品形式" className="life-modes">
+        {[['story','人生故事'],['music','人生音乐'],['mv','人生 MV']].map(([id,label])=>
+          <button key={id} aria-pressed={mode===id} disabled={Boolean(busy)} onClick={()=>go(id)}>{label}</button>)}
+      </nav>
     </header>
-    <div className="agent-editor-panel">
+    {storageError && <p role="alert">本机存储空间不足，未能保存进度。请勿刷新或重复提交。</p>}
+    {!getAccessToken() && <div className="story-bar">请先登录再填写经历，登录时会重新加载工作台。<button className="outline-button" onClick={onLogin}>登录</button></div>}
+    {scope && !storageError && <small>草稿仅保存在当前浏览器，请及时下载作品。</small>}
+    {!scope && getAccessToken() && <p role="alert">未获取到账号编号，当前草稿无法保存，请重新登录。</p>}
+    {busy && <p role="status">{busy}{progress ? ` · 第 ${progress} 幕，请保持页面打开` : '…'}</p>}
+    {error && <p role="alert">{error}</p>}
+    {mode!=='story' && !plan.length && <div className="agent-editor-panel">
+      <label>共同的故事素材<textarea disabled={Boolean(busy)} value={project.experience} onChange={e=>set('experience',e.target.value)} placeholder="写下经历，或到人生故事中接受 AI 采访。"/></label>
+      {project.answer && <small>会同时使用采访中的最新回答。</small>}
+    </div>}
+    <LifeMusic project={project} service={service} update={update} busy={Boolean(busy)} run={run} mode={mode} go={go} storyboard={storyboard} loggedIn={Boolean(getAccessToken())}/>
+    {mode!=='music' && <div className="agent-editor-panel">
       <Cast cast={cast} scenes={project.scenes} voices={voices} busy={Boolean(busy)} upload={upload} update={update}/>
       <details>
         <summary>默认人物参考照{project.photo ? ' · 已上传' : '（选填）'}</summary>
@@ -206,26 +228,24 @@ export default function LifeStoryPage({ onLogin, askQuestion, generateScript, ge
         <input type="file" aria-label="默认人物参考照" accept="image/jpeg,image/png,image/webp" disabled={Boolean(busy)} onChange={e => upload(e, url => set('photo',url))}/>
         {project.photo && <div className="story-row"><img src={project.photo} alt="人物参考照片" width="80" /><button className="outline-button" disabled={Boolean(busy)} onClick={() => set('photo','')}>移除</button></div>}
       </details>
-      {!plan.length ? <Interview project={project} update={update} run={run} busy={Boolean(busy)} askQuestion={askQuestion} storyboard={storyboard}/>
-        : <details><summary>回看本集口述记录</summary><p style={{whiteSpace:'pre-wrap'}}>{project.experience}</p></details>}
-      {busy && <p role="status">{busy}{progress ? ` · 第 ${progress} 幕，请保持页面打开` : '…'}</p>}
-      {error && <p role="alert">{error}</p>}
-    </div>
-    {project.scenes.length > 0 && <div className="agent-editor-panel">
+      {mode==='story' && (!plan.length ? <Interview project={project} update={update} run={run} busy={Boolean(busy)} askQuestion={askQuestion} storyboard={storyboard}/>
+        : <details><summary>回看本集口述记录</summary><p style={{whiteSpace:'pre-wrap'}}>{project.experience}</p></details>)}
+    </div>}
+    {project.scenes.length > 0 && (mode==='story' || (mv && song)) && <div className="agent-editor-panel">
       <label><span>本集标题</span><input value={project.title} onChange={e => set('title', e.target.value)} disabled={Boolean(busy)} /></label>
-      <label><span>本集默认声音</span>
+      {!mv && <label><span>本集默认声音</span>
         <select value={project.speaker} disabled={Boolean(busy)} onChange={e => set('speaker', e.target.value)}>
           <option value="">请选择已完成的克隆声音</option>
           {voices.map(voice => <option key={voice.speakerId} value={voice.speakerId}>{voice.title}</option>)}
         </select>
-      </label>
+      </label>}
       <div className="story-bar">
         <progress value={done} max={plan.length} /> 已就绪 {done} / {plan.length}
         {waiting.length > 0 && <span role="status">正在自动查询 {waiting.length} 项任务</span>}
         {busy.startsWith('提交第') && <button className="outline-button" onClick={() => { stopped.current = true; }}>停止后续提交</button>}
-        {!pending && !ready && <button className="primary-button" disabled={Boolean(busy)} onClick={() => run('准备制作', produce)}>{done ? '补齐本集素材' : '制作整集'}</button>}
+        {!pending && !ready && <button className="primary-button" disabled={Boolean(busy)} onClick={() => run('准备制作', produce)}>{mv ? '生成缺少的画面' : done ? '补齐本集素材' : '制作整集'}</button>}
         {ready && !preview && <button className="primary-button" disabled={Boolean(busy)} onClick={() => run('合成视频', download)}>合成并预览</button>}
-        {preview && <a className="primary-button" href={preview.url} download={project.title + preview.extension}>下载本集</a>}
+        {preview && <a className="primary-button" href={preview.url} download={project.title + preview.extension}>{mv ? '下载分镜 MV' : '下载本集'}</a>}
       </div>
       {preview && <video className="story-preview" controls playsInline src={preview.url} />}
       <Filmstrip scenes={project.scenes} plan={plan} selected={selected} select={select}/>
@@ -236,34 +256,39 @@ export default function LifeStoryPage({ onLogin, askQuestion, generateScript, ge
             <option value="">默认参考照或文字描述</option>
             {cast.map((p,j) => <option value={p.id} key={p.id}>{p.name || '人物 ' + (j+1)}</option>)}
           </select></label>
-          <label>谁来讲<select value={scene.narrator || ''} onChange={e => sceneUpdate(scene.id,{narrator:e.target.value})}>
+          {!mv && <label>谁来讲<select value={scene.narrator || ''} onChange={e => sceneUpdate(scene.id,{narrator:e.target.value})}>
             <option value="">本集默认声音</option>
             {cast.map((p,j) => <option value={p.id} key={p.id} disabled={!p.speaker}>{p.name || '人物 ' + (j+1)}{!p.speaker && '（未绑定声音）'}</option>)}
-          </select></label>
+          </select></label>}
         </div>
         <label><span>画面描述</span><textarea value={scene.prompt} onChange={e => sceneUpdate(scene.id, { prompt: e.target.value })} /></label>
-        <label><span>旁白</span><textarea value={scene.narration} onChange={e => sceneUpdate(scene.id, { narration: e.target.value })} /></label>
+        {!mv && <label><span>旁白</span><textarea value={scene.narration} onChange={e => sceneUpdate(scene.id, { narration: e.target.value })} /></label>}
         <select aria-label="画面类型" value={scene.kind} disabled={pending || Boolean(busy)}
           onChange={e => sceneUpdate(scene.id, { kind: e.target.value })}>
           <option value="video">AI 短片</option><option value="image">AI 图片</option>
         </select>
         {plan.some(j => j.index === i && j.state === 'missing' && scene[j.slot]?.url) && <small>下方含旧版素材，补齐后才能导出。</small>}
-        {taskAction(scene, 'visual', '画面')} {taskAction(scene, 'voice', '配音')}
+        {taskAction(scene, 'visual', '画面')} {!mv && taskAction(scene, 'voice', '配音')}
         {scene.visual?.url && (scene.visual.kind === 'video' ? <video controls src={scene.visual.url} width="200" /> : <img alt="生成画面" src={scene.visual.url} width="200" />)}
-        {scene.voice?.url && <audio controls src={scene.voice.url} />}
+        {!mv && scene.voice?.url && <audio controls src={scene.voice.url} />}
       </fieldset>)}
-      {!ready && <p>每幕都需要画面和与当前旁白、声音一致的配音，才能导出。</p>}
+      {!mv && !ready && <p>每幕都需要画面和与当前旁白、声音一致的配音，才能导出。</p>}
 
-      {progress > 0 && <button onClick={() => abort.current?.abort()}>取消导出</button>}
-      <button className="outline-button" disabled={pending || Boolean(busy)} onClick={() => {
-        if (!window.confirm('保存当前分镜到本机，并开始下一集？')) return;
+      {busy === '合成视频' && <button onClick={() => abort.current?.abort()}>取消导出</button>}
+    </div>}
+    {(plan.length > 0 || song) && <div className="story-row">
+      {musicPending && <small>音乐或 MV 任务尚未结束，请先在对应页面核对。</small>}
+      <button className="outline-button" disabled={storageError || !scope || musicPending || pending || Boolean(busy)} onClick={() => {
+        if (!window.confirm('保存本集故事、音乐和分镜到本机，并开始下一集？')) return;
         select(0);
         update(old => ({ ...fresh(), cast, photo: old.photo, speaker: old.speaker,
-          episodes: [...old.episodes, { title: old.title, experience: old.experience, scenes: old.scenes }] }));
+          episodes: [...old.episodes, { title: old.title || old.music?.track?.title, experience: old.experience, scenes: old.scenes, music:old.music }] }));
       }}>开始下一集</button>
     </div>}
     <div className="story-history">
       {project.episodes.map((episode, i) => <details key={i}><summary>第 {i + 1} 集 · {episode.title}</summary>
+        {episode.music?.track && <audio controls src={episode.music.track.url}/>}
+        {episode.music?.video?.url && <video className="story-preview" controls src={episode.music.video.url}/>}
         {episode.scenes.map(scene => <p key={scene.id}>{scene.narration}</p>)}
       </details>)}
     </div>

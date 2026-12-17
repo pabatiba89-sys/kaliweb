@@ -32,3 +32,15 @@
 .story-frame :is(img,video) {width:100%;height:100%;object-fit:cover}
 .story-history {overflow-wrap:anywhere}
 @media(max-width:600px){.life-story .agent-editor-panel {padding:14px}.life-story .story-shot {padding:12px}.story-row button {flex:1 1 auto}}
+.life-modes {display:flex;gap:6px;flex-wrap:wrap;margin-top:22px}
+.life-modes button {border:1px solid #ffffff38;background:#102a2640;color:#e6fff5;padding:11px 18px;font-weight:650;border-radius:12px;cursor:pointer}
+.life-modes button[aria-pressed=true] {background:#b5f7de;color:#11342b}
+.life-player {padding:16px;border-radius:16px;background:var(--paper-soft);overflow-wrap:anywhere}
+.life-player img {object-fit:cover;border-radius:10px}
+.life-player audio {max-width:100%;flex:1 1 240px}
+.life-song a {color:var(--green-dark)}
+.life-song details[open] {display:grid;gap:16px}
+.life-song .story-row {margin-block:10px}
+.life-song textarea {font:inherit;line-height:1.7;min-height:240px}
+.life-story [role=alert] {background:var(--paper);color:light-dark(#b42b30,#ffadad);padding:14px;border-radius:12px}
+@media(max-width:560px){.life-modes button{flex:1;padding:10px 4px;font-size:13px}}
