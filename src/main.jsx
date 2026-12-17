@@ -1,3 +1,4 @@
+import LifeStoryPage from './LifeStoryPage.jsx';
 import { readRemixStep } from './videoRemix.js';
 import OpcPayment from './OpcPayment.jsx';
 import { selectRandomVideoMaterials } from './randomVideoMaterials.js';
@@ -256,6 +257,7 @@ const sourceCopyLocales = {
 const getCopy = (locale) => copy[sourceCopyLocales[locale] || 'en'];
 
 const primaryNavItems = [
+  ...(import.meta.env.DEV ? [{ id: 'life-story', label: '人生故事', zh: '人生故事', en: 'Life Story', icon: BookOpen }] : []),
   { id: 'home', label: 'Home', zh: '首页', en: 'Home', icon: Home },
   { id: 'trends', label: 'Hot Trends', zh: '热点', en: 'Trending', icon: TrendingUp },
   { id: 'assistant', label: 'AI Agents', zh: 'AI 智能体', en: 'AI Agents', icon: Bot, ai: true },
@@ -4158,6 +4160,12 @@ const normalizeAIVideoRecord = (item = {}, index = 0) => {
     raw: item,
   };
 };
+
+async function loadLifeStoryVoices() {
+  const response = await apiFetch('/api/ai-voice/list', { params: { page: 1, page_size: 100 }, timeoutMs: 12000 });
+  if (!response.ok) throw new Error(response.message || '克隆声音列表加载失败');
+  return getVoiceItems(response).map(normalizeVoiceAsset).filter(voice => voice.speakerId && voice.status.key === 'success');
+}
 
 function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenPromptAssistant, onOpenPackaging, promptDraft, imageEntry }) {
   const preferredMode = (model) => {
@@ -15061,6 +15069,26 @@ export default function App() {
                 onCreateAgent={(agent) => setEditorSeed(agent || {})}
                 onOpenGenerator={(agent) => setGeneratorAgent(agent)}
               />
+            ) : active === 'life-story' && import.meta.env.DEV ? (
+              <LifeStoryPage key={authVersion} scope={textOf(getStoredUserInfo().id)}
+                onLogin={() => setLoginOpen(true)} getUploadedUrl={getUploadedUrl}
+                normalizeVideo={normalizeAIVideoRecord} normalizeVoice={normalizeTtsTask}
+                getVoices={loadLifeStoryVoices}
+                askQuestion={async (notes) => (await requestGeneratedCopy({
+                  agent: { purpose: 'ai-video-instruction-set' }, messages: [],
+                  signal: AbortSignal.timeout(60000),
+                  prompt: '你是口述史采访者。根据以下回忆和已问问题，只追问一个未讲过的具体细节，优先动作、声音、原话。不要假设事实，不索要隐私，不复述，不给建议。只输出一句中文问句，限50字。材料如下\n' + JSON.stringify(notes),
+                })).text}
+                generateScript={async (experience, continuity, cast) => {
+                  const result = await requestGeneratedCopy({
+                    agent: { purpose: 'ai-video-instruction-set' },
+                    prompt: '根据用户提供的真实经历生成3至6幕分镜。保留事实，未提供的细节不要写成事实。每幕从cast选择一位主要出镜者，person填对应id，无匹配填空字符串。只输出 JSON：{"title":"标题","scenes":[{"person":"id","prompt":"人物、场景和镜头","narration":"对应旁白"}]}。每幕只讲一个动作，旁白约15至22字，适合5秒镜头。沿用前集已确认的人物与场景特征，尊重年龄和年代变化，不重复前集结尾。\n'
+                      + JSON.stringify({ experience, cast, previousEpisode: continuity ? { title: continuity.title, experience: continuity.experience, ending: continuity.scenes.slice(-2).map(({ prompt, narration }) => ({ prompt, narration })) } : null }),
+                    messages: [],
+                    signal: AbortSignal.timeout(300000),
+                  });
+                  return result.text;
+                }} />
             ) : active === 'materials' ? (
               <MaterialsPage
                 authVersion={authVersion}

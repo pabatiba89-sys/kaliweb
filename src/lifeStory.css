@@ -1,0 +1,34 @@
+.life-story .story-hero {padding:clamp(20px,4vw,48px);background:radial-gradient(ellipse at top right,#306558,transparent 72%),#102a26;color:white;border-radius:20px}
+.life-story .story-hero h1 {color:inherit;font-size:clamp(24px,3vw,38px);margin:12px 0;overflow-wrap:anywhere}
+.story-hero small {letter-spacing:.15em;color:#a6e8d5}
+.life-story .story-shot {min-width:0;margin:0;padding:18px;border:1px solid var(--line);border-radius:16px;display:grid;gap:12px;background:var(--paper)}
+.story-shot legend {font-weight:700;color:var(--green-dark);padding:0 8px}
+.life-story .story-shot textarea {min-height:76px;font-weight:400;line-height:1.65}
+.story-shot :is(audio,video,img) {max-width:100%;border-radius:12px}
+.story-shot button {background:var(--paper-soft);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer}
+.story-bar {display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px;background:var(--paper-soft);border-radius:14px}
+.story-bar progress {accent-color:var(--green);max-width:100%}
+.story-preview {width:min(100%,340px);max-height:62vh;border-radius:16px;margin:auto;background:black}
+.life-story, .life-story .agent-editor-panel, .life-story label, .life-story details {min-width:0}
+.life-story .agent-editor-panel {grid-template-columns:minmax(0,1fr)}
+.life-story summary {cursor:pointer;font-weight:650;padding:6px 0}
+.life-story summary small {color:var(--muted);font-weight:400}
+.life-story select {width:100%;min-width:0;padding:12px;border-radius:12px;background:var(--paper);border:1px solid var(--line);color:var(--ink)}
+.life-story :is(input,textarea,button,select):focus-visible {outline:2px solid var(--green);outline-offset:2px}
+.life-story button:disabled {opacity:.55;cursor:default}
+.story-cast fieldset {margin-bottom:14px!important}
+.story-interview {display:grid;gap:16px;border-top:1px solid var(--line);padding-top:20px}
+.story-interview strong {font-size:clamp(18px,2vw,24px);line-height:1.55}
+.story-interview textarea {font:inherit;line-height:1.8}
+.story-row {display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.story-pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.story-strip {display:flex;overflow-x:auto;gap:10px;padding:4px 2px 12px;scroll-snap-type:x proximity}
+.story-strip button {flex:1 0 148px;min-width:0;max-width:230px;display:grid;gap:7px;text-align:left;padding:6px 6px 10px;border-radius:15px;border:1px solid var(--line);color:var(--ink);background:var(--paper);cursor:pointer;scroll-snap-align:start}
+.story-strip button[aria-current] {border-color:var(--green);box-shadow:0 0 0 1px var(--green);background:var(--paper-soft)}
+.story-strip button>span:last-child {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.story-frame {position:relative;height:106px;background:linear-gradient(135deg,#16332f,#34605c);border-radius:10px;overflow:hidden}
+.story-frame b {font:italic 54px/1.5 Georgia;color:#bcf8df;position:absolute;left:12px}
+.story-frame small {position:absolute;bottom:6px;right:6px;background:#092420dc;color:white;padding:3px 7px;border-radius:6px}
+.story-frame :is(img,video) {width:100%;height:100%;object-fit:cover}
+.story-history {overflow-wrap:anywhere}
+@media(max-width:600px){.life-story .agent-editor-panel {padding:14px}.life-story .story-shot {padding:12px}.story-row button {flex:1 1 auto}}
