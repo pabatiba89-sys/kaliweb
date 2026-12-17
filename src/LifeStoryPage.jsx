@@ -216,7 +216,7 @@ export default function LifeStoryPage({ service, onLogin, askQuestion, generateS
     <div className="life-advanced" hidden={!advanced}>
     <button className="life-more" disabled={Boolean(busy)} onClick={()=>setAdvanced(false)}>← 返回快捷制作</button>
     <header className="story-hero">
-      <small>人生创作　/　第 {project.episodes.length + 1} 集　·　测试版</small>
+      <small>时光作品集　/　第 {project.episodes.length + 1} 集　·　测试版</small>
       <h1>{mode === 'music' ? project.music?.title || '把回忆写成一首歌' : mv ? song?.title || '为你的歌配上画面' : project.title || (project.episodes.length ? '后来，又发生了什么？' : '哪一刻，你一直记到今天？')}</h1>
       <p>{mode === 'music' ? '沿用这段经历写歌词，或直接填入自己的作品。' : mv ? '选好歌曲，可以直接制作 MV，也可以复用本集分镜。' : !plan.length ? '写下当时在哪里、谁在场、发生了什么。' : ready ? '画面与声音已就绪，可以预览整集。' : '检查每幕画面与旁白，再开始制作。'}</p>
       <nav aria-label="作品形式" className="life-modes">

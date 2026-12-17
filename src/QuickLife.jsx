@@ -107,7 +107,7 @@ export default function QuickLife({scope, service, normalizeVideo, upload, busy,
   }
   const result = item => item.mode==='music' ? <audio controls src={item.url}/> : <video className="story-preview" controls playsInline src={item.url}/>;
   return <div className="life-quick">
-    <div className="life-intro"><small>人生创作</small><h1>一张照片，一段回忆</h1></div>
+    <div className="life-intro"><small>时光作品集</small><h1>一张照片，一段回忆</h1></div>
     <div className="life-card">
       {!token && <button className="outline-button" onClick={onLogin}>登录后上传照片并制作</button>}
       <div className="life-inputs">

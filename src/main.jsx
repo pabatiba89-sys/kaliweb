@@ -260,7 +260,6 @@ const getCopy = (locale) => copy[sourceCopyLocales[locale] || 'en'];
 const primaryNavItems = [
   { id: 'home', label: 'Home', zh: '首页', en: 'Home', icon: Home },
   { id: 'trends', label: 'Hot Trends', zh: '热点', en: 'Trending', icon: TrendingUp },
-  { id: 'life-story', label: 'Life Studio', zh: '人生创作', en: 'Life Studio', icon: Clapperboard, ai: true },
   { id: 'assistant', label: 'AI Agents', zh: 'AI 智能体', en: 'AI Agents', icon: Bot, ai: true },
   { id: 'video-remix', label: 'Viral Remix', zh: '爆款复刻', en: 'Viral Remix', icon: CopyPlus, ai: true },
   { id: 'video', label: 'Avatar Talking Videos', zh: '数字人口播', en: 'Avatar', icon: ScanFace, ai: true },
@@ -272,6 +271,7 @@ const primaryNavItems = [
   { id: 'assets', label: 'Digital Human Assets', zh: '数字人资产', en: 'Avatar Assets', icon: Layers3, ai: true },
   { id: 'materials', label: 'B-roll Library', zh: '空镜素材', en: 'B-roll Library', icon: Library },
   { id: 'publish', label: 'Publishing Center', zh: '发布中心', en: 'Publish', icon: Send },
+  { id: 'life-story', label: 'Memory Album', zh: '时光作品集', en: 'Memory Album', icon: Clapperboard, ai: true },
 ];
 
 const accountMenuItems = [

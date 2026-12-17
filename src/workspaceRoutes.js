@@ -2,7 +2,6 @@
 export const workspacePages = [
   { id: 'home', label: 'Home', kind: 'hero' },
   { id: 'trends', label: 'Hot Trends', kind: 'trend', chineseOnly: true },
-  { id: 'life-story', label: '人生创作', kind: 'script', chineseOnly: true },
   { id: 'assistant', label: 'AI Agents', kind: 'script' },
   { id: 'video-remix', label: 'Viral Remix', kind: 'remix' },
   { id: 'video', label: 'Avatar Talking Videos', kind: 'avatar' },
@@ -15,6 +14,7 @@ export const workspacePages = [
   { id: 'assets', label: 'Digital Human Assets', kind: 'avatar' },
   { id: 'materials', label: 'B-roll Library', kind: 'editing' },
   { id: 'publish', label: 'Publishing Center', kind: 'publishing' },
+  { id: 'life-story', label: '时光作品集', kind: 'script', chineseOnly: true },
   { id: 'billing', label: 'Credits & orders', kind: 'hero' },
   { id: 'team', label: 'Team Center', kind: 'hero' },
   { id: 'presets', label: 'Packaging Presets', kind: 'editing' },
