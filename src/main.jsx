@@ -1,3 +1,5 @@
+import VideoScenes from './VideoScenes';
+import { sceneDraft } from './videoScenePresets.js';
 import { lifeService } from './lifeMusicService.js';
 import LifeStoryPage from './LifeStoryPage.jsx';
 import { readRemixStep } from './videoRemix.js';
@@ -4965,12 +4967,32 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
       </section>
 
       <nav className="ai-video-tabs" aria-label="AI 视频页面">
-        {[['create', '创建视频', Sparkles], ['tasks', '生成任务', Clock3], ['videos', '成片库', GalleryVerticalEnd]].map(([key, label, Icon]) => <button type="button" key={key} className={tab === key ? 'is-active' : ''} onClick={() => setTab(key)}><Icon size={17} /><span>{label}</span>{key === 'tasks' && taskMeta.total > 0 ? <em>{taskMeta.total}</em> : null}</button>)}
+        {[['create', '创建视频', Sparkles], ['scenes', '爆款同款', Clapperboard], ['tasks', '生成任务', Clock3], ['videos', '成片库', GalleryVerticalEnd]].map(([key, label, Icon]) => <button type="button" key={key} className={[(tab === key ? 'is-active' : ''),key==='scenes'?'vs-tab':''].join(' ')} onClick={() => setTab(key)}><Icon size={17} /><span>{label}</span>{key === 'tasks' && taskMeta.total > 0 ? <em>{taskMeta.total}</em> : null}</button>)}
       </nav>
 
       {message.text && <div className={`ai-video-message${message.error ? ' is-error' : ''}`} role="status">{message.error ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}<span>{message.text}</span><button type="button" onClick={() => setNotice('')} aria-label="关闭"><X size={15} /></button></div>}
 
-      {tab === 'create' ? (
+      {tab === 'scenes' ? <VideoScenes key={authVersion} imageEntry={imageEntry} videos={videos} scope={lifeScope()} onLogin={onLogin}
+        disabled={loading.models || !!busy || !!uploadState.key}
+        more={!loading.videos && videos.length < videoMeta.total ? ()=>loadVideos(videoMeta.page+1,true) : null}
+        upload={async (file,slot)=>{
+          if(!authed){onLogin();return;}
+          const duration=slot==='videos'?await getVideoDuration(file):slot==='audios'?await getAudioDuration(file):0;
+          if(['videos','audios'].includes(slot) && !(duration>0)) throw new Error('无法读取素材时长，请更换文件。');
+          const result=await uploadFile(file,{source:'ai-video-reference'});
+          const url=result.ok && getUploadedUrl(result);
+          if(!url)throw new Error(result.message || '上传失败，请重试');
+          return {url,duration,name:file.name};
+        }}
+        apply={(scene,assets)=>{
+          if(!authed){onLogin();return;}
+          const model=models.find(m=>m.key===AI_VIDEO_DEFAULT_MODEL_KEY);
+          if(!model)throw new Error('当前无法使用模板所需的 Seedance Mini 模型。');
+          const draft=sceneDraft(scene,assets,model,createAIVideoReference);
+          if(!getAIVideoModes(model).includes(draft.form.mode))throw new Error('当前模型不支持这一生成方式。');
+          if((form.prompt.trim() || form.firstFrameUrl || form.lastFrameUrl || Object.values(references).some(items=>items.length)) && !window.confirm('使用模板会替换当前提示词和参考素材，继续？'))return;
+          openDetailDraft(draft,{message:'已带入模板，可修改描述。确认积分后点击生成。'});
+        }}/> : tab === 'create' ? (
         <div className="ai-video-create-grid">
           <section className="ai-video-compose-card">
             <div className="ai-video-section-head"><span>01</span><div><strong>选择模型与生成方式</strong></div>{loading.models && <RefreshCw className="is-spinning" size={17} />}</div>
