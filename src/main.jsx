@@ -1,3 +1,4 @@
+import { trainingAuthText } from './trainingAuth.js';
 import { MUSE, museModel, museError } from './museVideo';
 import VideoScenes from './VideoScenes';
 import { sceneDraft } from './videoScenePresets.js';
@@ -1151,7 +1152,6 @@ const normalizeTemplate = (item = {}, index = 0, group = '') => {
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 const VIDEO_EXTENSIONS = ['mp4', 'mov'];
 const MAX_VIDEO_DURATION = 60;
-const DIGITAL_HUMAN_TRAINING_ATH_TEXT = 'kali';
 const MAX_VIDEO_SIDE = 2000;
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024;
 const RECORDING_AUTO_STOP_BUFFER_SECONDS = 1;
@@ -1555,7 +1555,7 @@ const normalizeAuthVideo = (item = {}, index = 0) => {
     key: id || url,
     url,
     name: pick(source.name, source.title, source.label, source.fileName, source.file_name, source.videoName, source.video_name) || `${owner || '团队'}授权视频 ${index + 1}`,
-    authText: pick(source.authText, source.auth_text),
+    authText: pick(source.auth_text, source.authText),
     meta: `${owner || '团队共享'} · ${durationText}`,
     duration,
     saved: true,
@@ -3465,7 +3465,7 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
     translateStatic(authorizationTemplate, language, localeCatalog).replaceAll('{{name}}', textOf(form.name) || 'XXX'),
   ];
   const authorizationText = authorizationLines.join('\n');
-  const uploadedAuthText = authorizationText.toLowerCase().includes('kaili') ? authorizationText : `${authorizationText}\nkaili`;
+  const uploadedAuthText = trainingAuthText(language);
 
   const loadAssets = async () => {
     const load = { pending: new Set(), syncing: true };
@@ -3689,7 +3689,7 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
   const saveAuthVideo = async (authVideoUrl) => {
     const result = await apiFetch('/api/aihuman/auth-videos', {
       method: 'POST',
-      body: { authVideoUrl, auth_video_url: authVideoUrl },
+      body: { authVideoUrl, auth_video_url: authVideoUrl, auth_text: uploadedAuthText },
       timeoutMs: 12000,
     });
     if (!result.ok) throw new Error(getResultMessage(result, '授权视频保存失败'));
@@ -3701,7 +3701,7 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
       return {
         authorizationVideoId: selectedAuthVideo.authorizationVideoId,
         authVideoUrl: selectedAuthVideo.url,
-        authText: pick(selectedAuthVideo.authText, selectedAuthVideo.raw?.auth_text, selectedAuthVideo.raw?.authText),
+        authText: trainingAuthText(language, selectedAuthVideo.raw || selectedAuthVideo),
       };
     }
     if (!form.authVideo?.file) throw new Error('请选择团队授权视频或上传新的授权视频');
@@ -3752,7 +3752,7 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
       authorizationVideoUrl: authVideoUrl,
       authorization_text: authorizationText,
       authorizationText,
-      ath_text: DIGITAL_HUMAN_TRAINING_ATH_TEXT,
+      ath_text: authText,
       auth_text: authText,
     });
     updateSubmitProgress(84, '提交中');
@@ -3796,7 +3796,7 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
       custom_tag: textOf(form.name),
       customTag: textOf(form.name),
       name: textOf(form.name),
-      ath_text: DIGITAL_HUMAN_TRAINING_ATH_TEXT,
+      ath_text: authText,
       auth_text: authText,
     });
     updateSubmitProgress(84, '提交中');
