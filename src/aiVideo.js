@@ -1,3 +1,4 @@
+import { MUSE, musePayload } from './museVideo.js';
 import { normalizePublishTopics } from './publishTopics.js';
 
 const withoutEmptyValues = (payload = {}) => Object.fromEntries(
@@ -101,18 +102,19 @@ export function getAIVideoRemakeDraft(record = {}) {
   const prompt = String(firstValue(isHappyWan && record.raw ? '' : record.prompt, source.prompt, input.prompt) || '');
   const firstFrameUrl = String(firstValue(input.first_frame_url, input.firstFrameUrl) || '');
   const lastFrameUrl = String(firstValue(input.last_frame_url, input.lastFrameUrl) || '');
-  const imageUrls = listOf(firstValue(input.reference_image_urls, input.referenceImageUrls, input.image_urls, input.imageUrls)).map(urlOf).filter(Boolean);
-  const videoUrls = listOf(firstValue(input.reference_video_urls, input.referenceVideoUrls, input.video_list, input.videoList)).map(urlOf).filter(Boolean);
-  const audioUrls = listOf(firstValue(input.reference_audio_urls, input.referenceAudioUrls)).map(urlOf).filter(Boolean);
+  const imageUrls = listOf(firstValue(input.reference_images, input.reference_image_urls, input.referenceImageUrls, input.image_urls, input.imageUrls)).map(urlOf).filter(Boolean);
+  const videoUrls = listOf(firstValue(input.previous_video ? [input.previous_video] : input.reference_videos, input.reference_video_urls, input.referenceVideoUrls, input.video_list, input.videoList)).map(urlOf).filter(Boolean);
+  const audioUrls = listOf(firstValue(input.reference_audios, input.reference_audio_urls, input.referenceAudioUrls)).map(urlOf).filter(Boolean);
   const explicitDurations = listOf(firstValue(input.reference_video_durations, input.referenceVideoDurations)).map(Number);
   const totalInputSeconds = Number(firstValue(pricing.input_video_seconds, pricing.inputVideoSeconds, input.reference_video_duration, input.referenceVideoDuration)) || 0;
   const sharedVideoDuration = videoUrls.length === 1 || (!isHappyWan && videoUrls.length)
     ? totalInputSeconds / videoUrls.length : 0;
   const isKling = model === 'kling-2.6';
   const isOmni = model === 'gemini-omni-1.1-flash';
-  let mode = String(firstValue(record.mode, source.mode) || '');
+  let mode = String(firstValue(record.mode, source.mode, input.mode) || '');
 
-  if (isOmni) {
+  if(model===MUSE && input.previous_video) mode="extend";
+  else if (isOmni) {
     mode = firstFrameUrl || lastFrameUrl
       ? 'first-last-frame'
       : imageUrls.length || videoUrls.length || listOf(input.character_ids || input.characterIds).length || listOf(input.audio_ids || input.audioIds).length
@@ -128,9 +130,9 @@ export function getAIVideoRemakeDraft(record = {}) {
         : 'text-to-video';
   }
 
-  const klingFrameUrl = isKling && mode === 'image-to-video' ? imageUrls[0] || firstFrameUrl : firstFrameUrl;
+  const klingFrameUrl = (isKling || model===MUSE) && mode === 'image-to-video' ? imageUrls[0] || firstFrameUrl : firstFrameUrl;
   const references = {
-    images: isKling ? [] : imageUrls.map((url, index) => ({ id: `remake-image-${index}`, url, type: 'image', name: `Reference image ${index + 1}` })),
+    images: isKling || (model===MUSE && mode==="image-to-video") ? [] : imageUrls.map((url, index) => ({ id: `remake-image-${index}`, url, type: 'image', name: `Reference image ${index + 1}` })),
     videos: videoUrls.map((url, index) => ({
       id: `remake-video-${index}`,
       url,
@@ -148,7 +150,7 @@ export function getAIVideoRemakeDraft(record = {}) {
       prompt,
       duration: Number(firstValue(record.duration, source.duration, input.duration)) || 5,
       resolution: String(firstValue(record.resolution, source.resolution, input.resolution) || '').toLowerCase(),
-      aspectRatio: String(firstValue(record.aspectRatio, source.aspect_ratio, source.aspectRatio, input.aspect_ratio, input.aspectRatio) || (isHappyWan ? 'adaptive' : '9:16')),
+      aspectRatio: String(firstValue(record.aspectRatio, source.aspect_ratio, source.aspectRatio, input.aspect_ratio, input.aspectRatio, input.ratio) || (isHappyWan ? 'adaptive' : '9:16')),
       generateAudio: booleanOf(firstValue(source.generate_audio, source.generateAudio, source.audio, input.generate_audio, input.generateAudio, input.sound, input.audio), true),
       firstFrameUrl: klingFrameUrl,
       lastFrameUrl,
@@ -173,7 +175,7 @@ export function getAIVideoSequelDraft(record = {}, modelKey = AI_VIDEO_DEFAULT_M
   const videoUrl = String(firstValue(record.videoUrl, source.video_url, source.videoUrl, result.video_url, result.videoUrl) || '');
   const duration = Number(firstValue(record.duration, source.duration, result.duration)) || 0;
   const prompt = String(draft.form.prompt || '').trim();
-  const fallbackImages = listOf(firstValue(input.reference_image_urls, input.referenceImageUrls, input.image_urls, input.imageUrls))
+  const fallbackImages = listOf(firstValue(input.reference_images, input.reference_image_urls, input.referenceImageUrls, input.image_urls, input.imageUrls))
     .map(urlOf)
     .filter(Boolean)
     .map((url, index) => ({ id: `sequel-image-${index}`, url, type: 'image', name: `Reference image ${index + 1}` }));
@@ -207,6 +209,7 @@ export function getAIVideoSequelDraft(record = {}, modelKey = AI_VIDEO_DEFAULT_M
 }
 
 export function buildAIVideoPayload(form = {}, references = {}) {
+  if(form.model===MUSE)return musePayload(form,references);
   const images = Array.isArray(references.images) ? references.images : [];
   const videos = Array.isArray(references.videos) ? references.videos : [];
   const audios = Array.isArray(references.audios) ? references.audios : [];

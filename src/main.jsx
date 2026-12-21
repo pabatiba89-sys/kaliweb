@@ -1,3 +1,4 @@
+import { MUSE, museModel, museError } from './museVideo';
 import VideoScenes from './VideoScenes';
 import { sceneDraft } from './videoScenePresets.js';
 import { lifeService } from './lifeMusicService.js';
@@ -4239,19 +4240,21 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
   const isSeedance = form.model.startsWith('seedance-');
   const isKling = form.model === 'kling-2.6';
   const isOmni = form.model === 'gemini-omni-1.1-flash';
+  const isMuse = form.model===MUSE;
+  const museExtend = isMuse && form.mode==="extend";
   const isH3 = form.model === 'minimax-h3';
   const isHappyWan = isHappyWanVideoModel(form.model);
   const isHappyWanEdit = isHappyWan && form.mode === 'edit';
   const isVideoOperation = isHappyWan && isHappyWanVideoOperation(form.mode);
-  const aspectRatios = isHappyWan ? ['adaptive', ...AI_VIDEO_ASPECT_RATIOS] : AI_VIDEO_ASPECT_RATIOS;
+  const aspectRatios = isMuse ? [...AI_VIDEO_ASPECT_RATIOS,'auto'] : isHappyWan ? ['adaptive', ...AI_VIDEO_ASPECT_RATIOS] : AI_VIDEO_ASPECT_RATIOS;
   const aspectRatio = isVideoOperation ? 'adaptive' : form.aspectRatio;
   const usesFrames = form.mode === 'first-last-frame' || form.mode === 'image-to-video';
-  const usesReferences = form.mode === 'reference-to-video' || form.mode === 'multimodal' || isVideoOperation;
+  const usesReferences = museExtend || form.mode === 'reference-to-video' || form.mode === 'multimodal' || isVideoOperation;
   const omniHasVideo = isOmni && references.videos.length > 0;
   const formatDuration = (value) => value === -1 ? tr('自动时长') : durationFormatter.format(value);
   const outputDuration = isHappyWanEdit ? -1 : form.duration;
   const payload = useMemo(() => buildAIVideoPayload(form, references), [form, references]);
-  const inputError = isHappyWan ? getHappyWanInputError(payload) : !form.prompt.trim() ? '请先输入视频画面与动作描述。' : '';
+  const inputError = isMuse ? museError(payload,references) : isHappyWan ? getHappyWanInputError(payload) : !form.prompt.trim() ? '请先输入视频画面与动作描述。' : '';
 
   const setNotice = (text, error = false) => setMessage({ text, error });
   const updateForm = (key, value) => {
@@ -4297,7 +4300,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
     const payload = videoObject(result.data);
     const nextModels = Array.isArray(payload.models) ? payload.models : [];
     if (result.ok && nextModels.length) {
-      setModels(nextModels);
+      setModels(nextModels.map(m=>m.key===MUSE?{...m,...museModel}:m));
       setPricingVersion(videoText(payload.pricing_version, payload.pricingVersion));
       setForm((current) => {
         const activeModel = nextModels.find((model) => model.key === current.model) || nextModels[0];
@@ -4423,7 +4426,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
       mode: preferredMode(model),
       duration: getAIVideoDefaultDuration(model),
       resolution: getAIVideoDefaultResolution(model),
-      aspectRatio: isHappyWanVideoModel(model.key) ? 'adaptive' : current.aspectRatio === 'adaptive' ? '9:16' : current.aspectRatio,
+      aspectRatio: isHappyWanVideoModel(model.key) ? 'adaptive' : ['adaptive','auto'].includes(current.aspectRatio) ? '9:16' : current.aspectRatio,
       generateAudio: true,
       firstFrameUrl: '',
       lastFrameUrl: '',
@@ -4519,7 +4522,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
     }
     if (type === 'videos') {
       const duration = Number(urlDrafts.videoDuration);
-      if (!(duration > 0)) {
+      if (!isMuse && !(duration > 0)) {
         setNotice('添加参考视频时必须填写视频时长。', true);
         return;
       }
@@ -4750,7 +4753,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
       setDetailActionMessage('HappyWan 当前不可用，请刷新模型列表后重试。');
       return;
     }
-    const requiresVideoDuration = draft.form.model !== 'gemini-omni-1.1-flash';
+    const requiresVideoDuration = ![MUSE,'gemini-omni-1.1-flash'].includes(draft.form.model);
     const missingVideoDuration = requiresVideoDuration && draft.references.videos.some((item) => !(Number(item.duration) > 0));
     setForm(happyWanModel ? { ...draft.form, model: happyWanModel.key } : draft.form);
     setReferences({
@@ -4931,7 +4934,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
       </div>}
       <div className={`ai-video-url-add${type === 'videos' ? ' has-duration' : ''}`}>
         <input value={urlDrafts[type]} onChange={(event) => setUrlDrafts((current) => ({ ...current, [type]: event.target.value }))} placeholder="粘贴 HTTP/HTTPS 地址" />
-        {type === 'videos' && <input type="number" min={isHappyWan ? 2 : 0.1} max={isHappyWan ? 45 : undefined} step="any" value={urlDrafts.videoDuration} onChange={(event) => setUrlDrafts((current) => ({ ...current, videoDuration: event.target.value }))} placeholder="秒" />}
+        {type === 'videos' && !isMuse && <input type="number" min={isHappyWan ? 2 : 0.1} max={isHappyWan ? 45 : undefined} step="any" value={urlDrafts.videoDuration} onChange={(event) => setUrlDrafts((current) => ({ ...current, videoDuration: event.target.value }))} placeholder="秒" />}
         <button type="button" onClick={() => addReferenceUrl(type)}><Plus size={15} />添加</button>
       </div>
       <div className={`ai-video-reference-source-actions${type === 'images' ? ' has-ai-images' : ''}`}>
@@ -4986,8 +4989,8 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
         }}
         apply={(scene,assets)=>{
           if(!authed){onLogin();return;}
-          const model=models.find(m=>m.key===AI_VIDEO_DEFAULT_MODEL_KEY);
-          if(!model)throw new Error('当前无法使用模板所需的 Seedance Mini 模型。');
+          const model=models.find(m=>m.key===(isMuse?MUSE:AI_VIDEO_DEFAULT_MODEL_KEY));
+          if(!model)throw new Error('当前模板模型不可用。');
           const draft=sceneDraft(scene,assets,model,createAIVideoReference);
           if(!getAIVideoModes(model).includes(draft.form.mode))throw new Error('当前模型不支持这一生成方式。');
           if((form.prompt.trim() || form.firstFrameUrl || form.lastFrameUrl || Object.values(references).some(items=>items.length)) && !window.confirm('使用模板会替换当前提示词和参考素材，继续？'))return;
@@ -4997,7 +5000,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
           <section className="ai-video-compose-card">
             <div className="ai-video-section-head"><span>01</span><div><strong>选择模型与生成方式</strong></div>{loading.models && <RefreshCw className="is-spinning" size={17} />}</div>
             <div className="ai-video-model-row">
-              <label><span>模型</span><select translate="no" value={form.model} onChange={(event) => changeModel(event.target.value)}>{models.map((model) => <option key={model.key} value={model.key}>{model.name}</option>)}</select></label>
+              <label><span>模型</span><select translate="no" value={form.model} onChange={(event) => changeModel(event.target.value)}>{!models.some(m=>m.key===MUSE) && <option disabled value={MUSE}>Muse Video 2.0 · 暂未开通</option>}{models.map((model) => <option key={model.key} value={model.key}>{model.name}</option>)}</select></label>
               <div className={`ai-video-mode-switch${isHappyWan ? ' ai-video-mode-switch--wrap' : ''}`}><span>生成方式</span><div>{modes.map((mode) => <button type="button" key={mode} className={form.mode === mode ? 'is-active' : ''} onClick={() => updateForm('mode', mode)}>{AI_VIDEO_MODE_LABELS[mode] || mode}</button>)}</div></div>
             </div>
 
@@ -5019,7 +5022,9 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
               </div>
             </div>
             {promptAssistantOpen && authed && <VideoPromptAssistantPicker key={authVersion} onSelect={selectPromptAssistant} />}
-            <textarea ref={promptRef} className="ai-video-prompt" value={form.prompt} maxLength={isHappyWan ? 20000 : undefined} onChange={(event) => updateForm('prompt', event.target.value)} placeholder="建议写清主体、动作、环境、镜头和氛围" />
+            {isMuse && inputError && <p role="status">{inputError}</p>}
+            {isMuse && <p className="ai-video-safety-note">Muse Video 2.0 · 720p 有声 · 4–30 秒。{museExtend?'只描述接下来的动作，用 the previous video 指代上段，输出为独立片段。':usesFrames?'上传图片作为首帧。':usesReferences?'按顺序引用 @Image1、@Video1、@Audio1，可上传 20 张图片、5 段视频、5 段音频。未写的编号自动补齐。':'描述场景、动作与对白。'}</p>}
+            <textarea ref={promptRef} className="ai-video-prompt"  value={form.prompt} maxLength={isHappyWan ? 20000 : undefined} onChange={(event) => updateForm('prompt', event.target.value)} placeholder="建议写清主体、动作、环境、镜头和氛围" />
 
             <div className="ai-video-section-head"><span>03</span><div><strong>生成参数</strong><small>{selectedModel.name}</small></div></div>
             <div className="ai-video-settings-grid">
@@ -5034,13 +5039,13 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
             </div>
 
             {(usesFrames || usesReferences) && <div className="ai-video-reference-panel">
-              <div className="ai-video-section-head"><span>04</span><div><strong>参考素材</strong><small>{isVideoOperation ? '请添加一个参考视频' : usesFrames && isHappyWan ? '可添加首帧、尾帧或两者' : usesFrames ? '上传首帧，可按模型能力补充尾帧' : '图片、视频和音频会共同影响生成结果'}</small></div></div>
+              <div className="ai-video-section-head"><span>04</span><div><strong>参考素材</strong><small>{museExtend || isVideoOperation ? '请添加一个参考视频' : isMuse && usesFrames ? '上传首帧' : usesFrames && isHappyWan ? '可添加首帧、尾帧或两者' : usesFrames ? '上传首帧，可按模型能力补充尾帧' : '图片、视频和音频会共同影响生成结果'}</small></div></div>
               {usesFrames ? <div className="ai-video-frame-grid">
-                {[['firstFrameUrl', '首帧', true], ['lastFrameUrl', '尾帧', !isKling]].filter(([, , visible]) => visible).map(([key, label]) => <div key={key}><span>{label}</span>{form[key] ? <figure><img src={form[key]} alt="" /><button type="button" onClick={() => updateForm(key, '')}><Trash2 size={15} />移除</button></figure> : <><input value={form[key]} onChange={(event) => updateForm(key, event.target.value)} placeholder="粘贴图片地址" /><label><Upload size={16} />{uploadState.key === key ? `${tr('上传')} ${uploadState.progress}%` : `${tr('上传')} ${tr(label)}`}<input type="file" accept="image/*" onChange={(event) => { uploadReference(event.target.files?.[0], 'images', key); event.target.value = ''; }} /></label></>}</div>)}
+                {[['firstFrameUrl', '首帧', true], ['lastFrameUrl', '尾帧', !isKling && !isMuse]].filter(([, , visible]) => visible).map(([key, label]) => <div key={key}><span>{label}</span>{form[key] ? <figure><img src={form[key]} alt="" /><button type="button" onClick={() => updateForm(key, '')}><Trash2 size={15} />移除</button></figure> : <><input value={form[key]} onChange={(event) => updateForm(key, event.target.value)} placeholder="粘贴图片地址" /><label><Upload size={16} />{uploadState.key === key ? `${tr('上传')} ${uploadState.progress}%` : `${tr('上传')} ${tr(label)}`}<input type="file" accept="image/*" onChange={(event) => { uploadReference(event.target.files?.[0], 'images', key); event.target.value = ''; }} /></label></>}</div>)}
               </div> : <div className="ai-video-reference-columns">
-                {renderReferenceList('images', 'image/*', '参考图片')}
+                {!museExtend && renderReferenceList('images', 'image/*', '参考图片')}
                 {renderReferenceList('videos', 'video/*', '参考视频')}
-                {!isOmni && renderReferenceList('audios', 'audio/*', '参考音频')}
+                {!isOmni && !museExtend && renderReferenceList('audios', 'audio/*', '参考音频')}
                 {isOmni && <div className="ai-video-reference-group ai-video-id-fields"><label><span>Character IDs（逗号分隔）</span><input value={form.characterIds} onChange={(event) => updateForm('characterIds', event.target.value)} placeholder="最多 3 个" /></label><label><span>Audio IDs（逗号分隔）</span><input value={form.audioIds} onChange={(event) => updateForm('audioIds', event.target.value)} placeholder="最多 3 个" /></label></div>}
               </div>}
             </div>}
@@ -5051,9 +5056,9 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
             <div className="ai-video-quote-model"><span>{selectedModel.name}</span><strong>{AI_VIDEO_MODE_LABELS[form.mode] || form.mode}</strong></div>
             <dl className="ai-video-quote-spec"><div><dt>输出</dt><dd>{omniHasVideo ? '跟随输入视频' : formatDuration(outputDuration)}{form.resolution ? ` · ${String(form.resolution).toUpperCase()}` : ''}</dd></div><div><dt>比例</dt><dd>{aspectRatio && aspectRatio !== 'adaptive' ? aspectRatio : '自适应'}</dd></div><div><dt>参考素材</dt><dd>{usesReferences ? references.images.length + references.videos.length + references.audios.length : usesFrames ? Number(Boolean(form.firstFrameUrl)) + Number(Boolean(form.lastFrameUrl)) : 0} {tr('个')}</dd></div></dl>
             {isHappyWan && outputDuration === -1 && <p className="ai-video-safety-note">自动时长先按 45 秒输出预扣，完成后按实际费用结算。</p>}
-            <div className="ai-video-quote-result">{quote ? <><span>本次预计扣除</span><strong>{quote.charged_credits}<small>{tr('积分')}</small></strong><p>{tr('原始费用')} {quote.raw_credit_cost}, {tr('最终统一向上取整')}</p><div><span>当前余额</span><b>{quote.credits_remaining}</b></div>{quote.affordable === false && <em>余额不足，请先购买积分</em>}</> : quoteLoading ? <><RefreshCw className="is-spinning" size={30} /><strong>正在自动计算…</strong></> : quoteError ? <><AlertCircle size={30} /><strong>暂时无法计算</strong><p>{quoteError}</p></> : !authed ? <><Coins size={32} /><strong>请先登录</strong><p>输入画面描述后自动计算积分。</p></> : <><Coins size={32} /><strong>等待填写参数</strong><p>{isHappyWan ? inputError || '提供提示词或参考素材后自动计算积分。' : '输入画面描述后自动计算积分。'}</p></>}</div>
+            <div className="ai-video-quote-result">{quote ? <><span>本次预计扣除</span><strong>{quote.charged_credits}<small>{tr('积分')}</small></strong><p>{tr('原始费用')} {quote.raw_credit_cost}, {tr('最终统一向上取整')}</p><div><span>当前余额</span><b>{quote.credits_remaining}</b></div>{quote.affordable === false && <em>余额不足，请先购买积分</em>}</> : quoteLoading ? <><RefreshCw className="is-spinning" size={30} /><strong>正在自动计算…</strong></> : quoteError ? <><AlertCircle size={30} /><strong>暂时无法计算</strong><p>{quoteError}</p></> : !authed ? <><Coins size={32} /><strong>请先登录</strong><p>输入画面描述后自动计算积分。</p></> : <><Coins size={32} /><strong>等待填写参数</strong><p>{isHappyWan || isMuse ? inputError || '提供提示词或参考素材后自动计算积分。' : '输入画面描述后自动计算积分。'}</p></>}</div>
             {pricingLines.length > 0 && <details className="ai-video-pricing-details"><summary>查看当前模型价格</summary><ul>{pricingLines.map((line) => <li key={line}>{line}</li>)}</ul></details>}
-            <button type="button" className="primary-button ai-video-create-button" onClick={createVideo} disabled={Boolean(busy) || Boolean(uploadState.key)}><Sparkles size={18} />{busy === 'create' ? '正在创建任务…' : '创建 AI 视频'}</button>
+            <button type="button" className="primary-button ai-video-create-button" onClick={createVideo} disabled={Boolean(busy) || Boolean(uploadState.key) || (isMuse && !!inputError)}><Sparkles size={18} />{busy === 'create' ? '正在创建任务…' : '创建 AI 视频'}</button>
             {quote?.affordable === false && <button type="button" className="ai-video-buy-link" onClick={onOpenBilling}>购买积分</button>}
             <p className="ai-video-safety-note"><ShieldCheck size={14} />仅上传你拥有或已获授权的素材。任务失败后按结算规则退还积分。</p>
           </aside>
