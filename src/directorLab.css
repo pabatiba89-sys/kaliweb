@@ -143,3 +143,9 @@
   .kdl-cards strong{font-size:14px}
   .kdl-cards span{font-size:12px}
 }
+.kdl-pictures{display:flex;gap:8px;overflow-x:auto;padding:4px 0 6px}
+.kdl-pictures span{position:relative;flex:none}
+.kdl-pictures img{display:block;width:58px;height:58px;object-fit:cover;border-radius:9px}
+.kdl-user .kdl-pictures img{width:96px;height:96px}
+.kdl .kdl-pictures button{position:absolute;right:0;top:0;display:grid;place-items:center;padding:4px;background:#123b35;color:white;border:0;border-radius:50%}
+.kdl footer input[hidden]{display:none}

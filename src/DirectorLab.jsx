@@ -1,3 +1,4 @@
+import {imageTypes,uploadedImage,historyMessage} from './directorImages.js';
 import {nickname,saveSpeaker,restoreSpeakers} from './directorSpeakers.js';
 import {prepareInstructions} from './directorInstructions.js';
 import {resolveSelection,modelSelection,selectionInstruction} from './directorSelection.js';
@@ -9,8 +10,8 @@ import DirectorAssets from './DirectorAssets.jsx';
 import {labels,chooseAsset,readyMode} from './directorAssets.js';
 import {Job,ProductionPanel,QuickClip} from './DirectorProduction.jsx';
 import React,{useState,useRef,useEffect} from 'react';
-import {Bot,BookOpen,UserRound,ArrowUp,Clapperboard,Plus,History,Play} from 'lucide-react';
-import {apiFetch,getAccessToken} from './api.js';
+import {ImagePlus,X,Bot,BookOpen,UserRound,ArrowUp,Clapperboard,Plus,History,Play} from 'lucide-react';
+import {uploadFile,apiFetch,getAccessToken} from './api.js';
 import {examples,sendDirector,restoreDraft,productionPlan,productionModes,reviewShortcut} from './directorLab.js';
 import './directorLab.css';
 
@@ -78,7 +79,28 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     if(guide&&picker.kind!=='material'&&next[picker.kind])start(guide.mode,guide.script,next,guide.copy);
   }
   const [working,setWorking]=useState(false);
-  const composer=useRef(null);
+  const composer=useRef(null),fileInput=useRef(null);
+  const [photos,setPhotos]=useState([]);
+  const previews=useRef(new Set());
+  useEffect(()=>{
+    for(const url of previews.current)if(!photos.some(p=>p.preview===url)){
+      URL.revokeObjectURL(url);previews.current.delete(url);
+    }
+  },[photos]);
+  useEffect(()=>()=>{for(const url of previews.current)URL.revokeObjectURL(url);},[]);
+  function attach(files){
+    if(busy||working||check)return;
+    const items=Array.from(files);
+    if(items.some(f=>!imageTypes.includes(f.type)||!f.size)){
+      setError('请选择有效的 JPG、PNG 或 WebP 图片');return;
+    }
+    const added=items.map(file=>{
+      const preview=URL.createObjectURL(file);
+      previews.current.add(preview);
+      return {file,preview};
+    });
+    setPhotos(old=>old.concat(added));setError('');composer.current?.focus();
+  }
   const [picker,setPicker]=useState(null);
   const [assets,setAssets]=useState({});
   const [assistant,setAssistant]=useState(settings.defaultAssistant||null);
@@ -89,6 +111,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     setError('');
   }
   function switchAssets(target){
+    setPhotos([]);
     setNotice('');
     setGuide(null);
     if(target!==id){
@@ -167,7 +190,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       }
       const data=result.data;
       if(target){
-        const messages=data.messages.filter(x=>['user','assistant'].includes(x.role)&&typeof x.content==='string');
+        const messages=data.messages.map(historyMessage).filter(x=>['user','assistant'].includes(x.role)&&typeof x.content==='string');
         stash();
         setInput(restoreDraft(drafts.current,target,messages));
         if(id===null&&check)restoreDraft(drafts.current,null,messages);
@@ -227,18 +250,20 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     }
   }
   async function send(message=input,chosen=null){
-    const content=message.trim();
+    const attached=arguments.length===0||chosen?photos:[];
+    const content=message.trim()||(attached.length?'请描述图片内容，并给出适合的创作建议。':'');
     if(!content||check||working||!begin())return;
     setNotice('');
     const controller=new AbortController();
     abort.current=controller;
     let reply='',speaker='系统',meta,submitted=false;
-    const render=()=>setRows([...rows,{role:'user',content},{role:'assistant',speaker,content:reply,meta}]);
-    setInput('');render();
+    let images=attached.map(p=>p.preview);
+    const render=()=>setRows([...rows,{role:'user',content,images},{role:'assistant',speaker,content:reply,meta}]);
+    setInput('');
     try{
       setChoices([]);
       const prior=currentPlan(rows);
-      const shortcut=!chosen&&!guide&&reviewShortcut(content,prior);
+      const shortcut=!attached.length&&!chosen&&!guide&&reviewShortcut(content,prior);
       if(shortcut){
         setInput('');
         try{await applySelection(shortcut,prior);}
@@ -256,10 +281,27 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       const instruction=prepared.instruction+'\n'+(flow?flowInstruction(flow,cfg):'')+
         selectionInstruction({mode,assets,picker,hasScript:!!(prior||guide)});
       speaker=prepared.item?.name||'系统';
+      render();
+      if(attached.length){
+        images=[];
+        for(const photo of attached){
+          if(!photo.url){
+            setNotice('正在上传图片 '+(images.length+1)+' / '+attached.length);
+            const result=await uploadFile(photo.file,{source:'ai-video-reference'});
+            if(controller.signal.aborted)return;
+            const url=result.ok&&uploadedImage(result.data);
+            if(!url)throw Object.assign(new Error(result.message||'图片上传失败，请重试'),{code:result.authMissing?401:result.status});
+            photo.url=url;
+          }
+          images.push(photo.url);
+        }
+        setNotice('');render();
+      }
       submitted=true;
-      await sendDirector({instruction,token:getAccessToken(),id,content,signal:controller.signal,
+      await sendDirector({images,instruction,token:getAccessToken(),id,content,signal:controller.signal,
         onText:part=>{reply+=part;render();},
         onSaved:value=>{
+          if(attached.length)setPhotos([]);
           saveSpeaker(scope,value,prepared.item,rows.filter(r=>r.role==='assistant').length+1);
           setAssistant(prepared.item);setBrief(null);drafts.current.delete(id);meta=value;setId(value.conversation_id);render();}});
       if(controller.signal.aborted)return;
@@ -284,9 +326,9 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     }catch(e){
       if(controller.signal.aborted)return;
       if(e.code===401)onLogin();
-      if(!meta)setInput(content);
+      if(!meta){setInput(message);setNotice('');}
       const uncertain=submitted&&(!e.code||[409,404,500].includes(e.code));
-      if(!meta)setRows(reply?[...rows,{role:'user',content},{role:'assistant',speaker,content:reply,incomplete:true}]:rows);
+      if(!meta)setRows(reply?[...rows,{role:'user',content,images},{role:'assistant',speaker,content:reply,incomplete:true}]:rows);
       if(uncertain)setCheck(true);
       setError(meta?'后台已确认保存，请查看历史，不要重复发送。':uncertain?
         '请打开历史对话核对保存状态，避免重复发送。':e.message);
@@ -356,7 +398,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         <span className="kdl-speaker" data-role={r.role}>
           {r.role==='user'?<UserRound size={15}/>:r.speaker&&r.speaker!=='系统'?<BookOpen size={15}/>:<Bot size={15}/>}
           {r.role==='user'?(userName||'我'):(r.speaker||'系统')}</span>
-        {r.role==='user'?<p className="kdl-user">{r.content}</p>:
+        {r.role==='user'?<p className="kdl-user">{r.images?.length>0&&<span className="kdl-pictures">{r.images.map((url,n)=><a key={n} href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt={'图片 '+(n+1)} referrerPolicy="no-referrer"/></a>)}</span>}{r.content}</p>:
         <article>{display?<DirectorReply key={id+':'+i} text={display}
           active={!script&&!busy&&!r.incomplete&&i===rows.length-1}
           disabled={working||check||!!guide} note={input} materials={assets.material?.length||0}
@@ -399,10 +441,17 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       {Object.entries(assets).flatMap(([kind,value])=>(Array.isArray(value)?value:[value]).filter(Boolean).map(x=>
         <button key={kind+':'+(x.audioId||x.id||x.url)} title="点击移除" disabled={busy||working} onClick={()=>remember(chooseAsset(assets,kind,x))}>{labels[kind]} · {x.title} ×</button>))}
     </div>}
-    {!list&&<footer><textarea rows={1} ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
+    {!list&&<footer onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();attach(e.dataTransfer.files);}}>
+      <input hidden type="file" ref={fileInput} multiple accept={imageTypes.join(',')} onChange={e=>{attach(e.target.files);e.target.value='';}}/>
+      {!!photos.length&&!busy&&<div className="kdl-pictures">{photos.map(photo=><span key={photo.preview}>
+        <img src={photo.preview} alt={photo.file.name}/>
+        <button aria-label={'移除 '+photo.file.name} onClick={()=>setPhotos(photos.filter(x=>x!==photo))}><X size={13}/></button>
+      </span>)}</div>}
+      <textarea onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();attach(e.clipboardData.files);}}} rows={1} ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
       placeholder={picker?'输入「选第2个」或「下一页」':id?'继续修改这条方案…':'输入想法、粘贴原稿，或试试「调取我的数字人」'}
-      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(cfg?.direct&&!picker&&!reviewShortcut(input,plan)&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!photos.length&&cfg?.direct&&!picker&&!reviewShortcut(input,plan)&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
       <div className="kdl-send">
+        <button disabled={busy||working||check} aria-label="上传图片" title="上传图片，也可粘贴或拖入" onClick={()=>fileInput.current.click()}><ImagePlus size={17}/></button>
         <select aria-label="创作流程" disabled={working||busy} value={flow} onChange={e=>chooseFlow(e.target.value)}>
           <option value="">自动</option>
           {Object.entries(flows).map(([key,item])=><option key={key} value={key}>{item.name}</option>)}
@@ -415,8 +464,8 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
           })}
         </select>}
         <span className="kdl-spacer"/>
-        {!guide&&directScript&&!check&&!busy&&!reviewShortcut(input,plan)&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
-        <button disabled={busy||working||check||!input.trim()} aria-label="发送" title="发送" onClick={()=>send()}>{cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
+        {!photos.length&&!guide&&directScript&&!check&&!busy&&!reviewShortcut(input,plan)&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
+        <button disabled={busy||working||check||(!photos.length&&!input.trim())} aria-label="发送" title="发送" onClick={()=>send()}>{cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
       </div></footer>}
     <small>限时免费</small></>}
   </section>

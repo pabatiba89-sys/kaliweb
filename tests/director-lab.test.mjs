@@ -105,3 +105,20 @@ test('existing commentary goes to avatar review without another draft',()=>{
   assert.equal(productionPlan('<制作稿 类型="oral">标题：内容\n正文：测试</制').display,'标题：内容\n正文：测试');
   assert.equal(productionPlan('<制作稿 类型="oral">标题：内容\n正文：测试').script,'');
 });
+
+test('director sends image parts before text and restores multimodal history',async t=>{
+  const {historyMessage,uploadedImage}=await import('../src/directorImages.js');
+  const images=['https://cdn.example.com/a.png','https://cdn.example.com/b.jpg?x=1'];
+  assert.equal(uploadedImage({data:{filepath:images[0]}}),images[0]);
+  t.mock.method(globalThis,'fetch',async (_,opts)=>{
+    const body=JSON.parse(opts.body);
+    assert.equal(body.conversation_id,123);
+    assert.equal(body.messages[0].role,'system');
+    assert.equal(body.messages[1].role,'user');
+    assert.deepEqual(body.messages[1].content,[...images.map(url=>({type:'image_url',image_url:{url}})),{type:'text',text:'白茶'}]);
+    assert.deepEqual(historyMessage(body.messages[1]),{role:'user',content:'白茶',images});
+    return stream(delta('茶园')+event(meta)+done);
+  });
+  await sendDirector({...args,id:123,images});
+  await assert.rejects(sendDirector({...args,images:['blob:local']}),/图片地址无效/);
+});
