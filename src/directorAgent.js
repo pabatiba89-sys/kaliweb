@@ -1,3 +1,4 @@
+import {selectionIntent,modelSelection,needsInterpretation} from './directorSelection.js';
 import {labels,localAssetIntent} from './directorAssets.js';
 import {flowSteps,flows} from './directorFlows.js';
 import {productionPlan} from './directorLab.js';
@@ -14,9 +15,12 @@ export function detectFlow(s){
 }
 
 export function currentPlan(rows){
-  const last=rows.at(-1);
+  let index=rows.length-1;
+  while(index>=2&&rows[index].role==='assistant'&&!rows[index].incomplete&&
+    !rows[index].content.includes('<制作稿')&&modelSelection(rows[index].content,rows[index-1].content))index-=2;
+  const last=rows[index];
   if(last?.role!=='assistant'||last.incomplete)return;
-  const plan=productionPlan(last.content,rows.at(-2)?.content);
+  const plan=productionPlan(last.content,rows[index-1]?.content);
   if(plan.script)return plan;
 }
 
@@ -27,6 +31,9 @@ export function command(text,picker){
   const voice=s.match(/^(?:请|帮我|给我)*(?:换|换成|选|用|找)(?:一?个)?([男女])声$/);
   if(voice)return {kinds:['voice'],keyword:voice[1]};
   if(/^(?:请|帮我)?(?:用|使用|选)(?:我自己的|我的|自己的)数字人$/.test(s))return {kinds:['human']};
+  const selection=selectionIntent(s);
+  if(selection)return {selection};
+  if(needsInterpretation(s)&&/随机|随便|负责|出镜|安排|声线/.test(s))return null;
   return localAssetIntent(s,picker);
 }
 
