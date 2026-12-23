@@ -105,3 +105,11 @@
 .kdl-dock{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
 .kdl header button:first-of-type{margin-left:auto}
 @media(max-width:650px){.kdl header{font-size:12px}.kdl-logo{display:none}.kdl header button{font-size:11px;padding:6px}.kdl-settings label{flex-wrap:wrap}.kdl-dock{grid-template-columns:repeat(3,minmax(0,1fr))}.kdl{min-height:630px}.kdl-settings textarea{min-width:90%}}
+.kdl .kdl-question{min-width:0;margin:14px 0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:8px}
+.kdl .kdl-question legend{font-weight:650;padding:0;margin-bottom:8px}
+.kdl .kdl-question button,.kdl .kdl-answer button{padding:9px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:inherit;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.kdl .kdl-question button:hover,.kdl .kdl-answer button:hover{border-color:#16896e}
+.kdl .kdl-question button[aria-pressed=true]{color:#075442;background:#d8f8eb;border-color:#16896e}
+.kdl article .kdl-answer{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px;padding-top:16px}
+.kdl .kdl-answer button:last-of-type{background:#096953;color:white}
+.kdl .kdl-answer small{width:100%;margin:0}

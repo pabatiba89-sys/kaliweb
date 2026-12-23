@@ -1,3 +1,4 @@
+import DirectorReply from './DirectorReply.jsx';
 import FlowSettings from './DirectorFlowSettings.jsx';
 import {flows,buildSettings,flowSteps,missingSteps,flowInstruction} from './directorFlows.js';
 import DirectorAssets from './DirectorAssets.jsx';
@@ -135,10 +136,10 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       }
     }catch(e){setError(e.message);}finally{end();}
   }
-  async function send(forceChat=false){
-    const content=input.trim();
+  async function send(forceChat=false,message=input){
+    const content=message.trim();
     if(!content||check||working||lock.current)return;
-    const intent=localAssetIntent(content,picker);
+    const intent=!forceChat&&localAssetIntent(content,picker);
     if(intent){
       setInput(guide&&cfg?.direct?guide.script:'');setError('');
       if(intent.close){setGuide(null);setPicker(null);}
@@ -216,10 +217,13 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       {rows.map((r,i)=>{
         const {suggested,script,display}=productionPlan(r.content,rows[i-1]?.content);
         return <React.Fragment key={i}>{r.role==='user'?<p className="kdl-user">{r.content}</p>:
-        <article>{display||(busy?'正在构思…':'')}
+        <article>{display?<DirectorReply key={id+':'+i} text={display}
+          active={!script&&!busy&&!r.incomplete&&i===rows.length-1}
+          disabled={working||check||!!guide} note={input} materials={assets.material?.length||0}
+          openAssets={()=>showAssets(['material'])} confirm={message=>send(true,message)}/>:busy?'正在构思…':''}
           {r.incomplete&&<small>回复未完成，保存状态未确认</small>}
           {r.meta&&<small>第 {r.meta.round_no} 轮 · 消耗 {r.meta.credits_used} 积分 · 剩余 {r.meta.credits_remaining} 积分</small>}
-          {!busy&&!r.incomplete&&script&&<div className="kdl-actions">
+          {!busy&&!r.incomplete&&script&&i===rows.length-1&&<div className="kdl-actions">
             <button disabled={working} className="kdl-make" onClick={()=>start(modeForFlow||suggested,script)}>制作 · {productionModes[modeForFlow||suggested]}</button>
             <select disabled={working} aria-label="其他制作方式" value="" onChange={e=>open(e.target.value,script)}>
               <option value="" disabled>其他制作方式</option>

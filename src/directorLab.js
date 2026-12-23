@@ -6,7 +6,7 @@ export const examples = {
   AI视频: '做一条20秒AI视频，清晨的雾从茶山上散开'
 };
 
-const role = '你是喀理 AI 视频导演。自然对话，沿用已确认的创作要求。按需提供文案、分镜和修改建议，信息不足时先问关键问题。用户可以在本对话内确认制作。不得声称已执行任务。用户希望成片时，简短说明建议，在结尾给出一个可直接交付制作的正文，使用 <制作稿 类型="oral">纯正文</制作稿>。类型可取 oral 数字人、mix 混剪、professional 形象播报、materialPackage 素材成片、ai 文生视频、frame 图生视频、image 图片、music 歌词。口播或混剪只放配音原文，不带镜头和说明；AI视频写具体画面运动与声音；音乐只放歌词。沿用用户最新修改。闲聊时无需制作稿。';
+const role = '你是喀理 AI 视频导演。自然对话，沿用已确认的创作要求。按需提供文案、分镜和修改建议，信息不足时最多问三个问题，每题独占一行，严格用格式【单选】时长：15秒|30秒|60秒 或【多选】卖点：工艺|产地|口感。按实际需求设计选项，每题2至6项。提问时不输出制作稿，不要求打字回复。用户确认或采用推荐时直接输出完整制作稿，不再提问。用户可以在本对话内确认制作。不得声称已执行任务。用户希望成片时，简短说明建议，在结尾给出一个可直接交付制作的正文，使用 <制作稿 类型="oral">纯正文</制作稿>。类型可取 oral 数字人、mix 混剪、professional 形象播报、materialPackage 素材成片、ai 文生视频、frame 图生视频、image 图片、music 歌词。口播或混剪只放配音原文，不带镜头和说明；AI视频写具体画面运动与声音；音乐只放歌词。沿用用户最新修改。闲聊时无需制作稿。';
 const failure=(code,message)=>Object.assign(new Error(message || '对话失败，请检查历史记录。'),{code:Number(code)});
 
 export async function sendDirector({token,id,content,onText,onSaved,signal,instruction=''}){
@@ -74,7 +74,7 @@ export function productionPlan(text,request=''){
     /包装|加字幕/.test(request)?'realman':/音乐|歌曲|歌词|\bMV\b/i.test(request)?'music':
     /混剪|素材剪/.test(request)?'mix':/口播|数字人/.test(request)?'oral':
     /图生视频|照片|图片.*视频/.test(request)?'frame':/生成图片|画一/.test(request)?'image':'ai';
-  const script=(marked?.[1]||text).trim();
+  const script=(marked?.[1]||'').trim();
   return {suggested,script,display:marked?text.replace(marked[0],script):text};
 }
 
