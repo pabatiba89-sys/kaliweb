@@ -15109,7 +15109,7 @@ export default function App() {
                 onOpenGenerator={(agent) => setGeneratorAgent(agent)}
               />
             ) : active === 'director-lab' && showTrends ? (
-              <DirectorLab key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
+              <DirectorLab authed={authed} onLogin={() => setLoginOpen(true)} key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
             ) : active === 'life-story' && showTrends ? (
               <LifeStoryPage key={authVersion + ":" + lifeScope()} service={lifeMusicService} scope={lifeScope()}
                 onLogin={() => setLoginOpen(true)} getUploadedUrl={getUploadedUrl}

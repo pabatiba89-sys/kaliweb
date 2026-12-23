@@ -6,7 +6,7 @@
 npx wrangler secret put DASHSCOPE_API_KEY
 ```
 
-DIRECTOR_USER_IDS 在 wrangler.jsonc 的 vars 中设置，多个用户 ID 用英文逗号分隔。不要再创建同名 Secret。推送 main 由 Workers Builds: kaliweb 自动部署。仅本地运行时用 .dev.vars 配合 Wrangler，Astro 单独启动不运行 Worker。服务端默认 qwen-flash，可通过 DIRECTOR_MODEL 修改。百炼北京 OpenAI 兼容地址 https://dashscope.aliyuncs.com/compatible-mode/v1 。只提交本轮需求和当前方案，不传登录令牌给百炼。
+所有登录用户可用，无账号白名单。服务端通过 /api/user/info 验证 Bearer 令牌，未通过时返回 401，不调用百炼。推送 main 由 Workers Builds: kaliweb 自动部署。仅本地运行时用 .dev.vars 配合 Wrangler，Astro 单独启动不运行 Worker。服务端默认 qwen-flash，可通过 DIRECTOR_MODEL 修改。百炼北京 OpenAI 兼容地址 https://dashscope.aliyuncs.com/compatible-mode/v1 。只提交本轮需求和当前方案，不传登录令牌给百炼。
 ## POST /api/director/chat
 一次返回 JSON，非 SSE，前端超时 60 秒，无自动重试。首轮示例
 
@@ -21,4 +21,4 @@ DIRECTOR_USER_IDS 在 wrangler.jsonc 的 vars 中设置，多个用户 ID 用英
 ```
 
 续轮 project 原样传上一轮完整对象，message 仅传新指令。每次返回完整新方案，保留未要求修改的字段。shots 为非空字符串数组，notes 为字符串数组，seconds 为正数。可选 usage.cost_cny 为本轮模型人民币成本数字，缺失显示未知。不要返回密钥或内部提示。
-当前校验登录、白名单和输入长度，每轮最多输出 1800 Token。仅返回用量，未实现预算硬上限、持久化去重与人民币结算。手动重新发送是新请求。只策划，不执行制作或扣制作积分。失败返回 HTTP 4xx/5xx，不覆盖草稿。
+当前校验输入长度，每轮最多输出 1800 Token。仅返回用量，未实现预算硬上限、持久化去重与人民币结算。手动重新发送是新请求。只策划，不执行制作或扣制作积分。失败返回 HTTP 4xx/5xx，不覆盖草稿。

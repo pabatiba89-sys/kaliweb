@@ -11,10 +11,9 @@ const instructions = `你是喀理视频导演，只策划，不执行制作，�
 
 export async function directorChat(request, env, origin) {
   if (request.method !== 'POST') return json(405);
-  if (!env.DASHSCOPE_API_KEY || !env.DIRECTOR_USER_IDS) return json(503);
   const id = await accountId(request, origin).catch(() => null);
   if (!id) return json(401);
-  if (!env.DIRECTOR_USER_IDS.split(',').map(s => s.trim()).includes(id)) return json(403);
+  if (!env.DASHSCOPE_API_KEY) return json(503);
   const body = await request.json().catch(() => null);
   const { message, project } = body || {};
   if (typeof message !== 'string' || !message.trim() || message.length > 3000 ||

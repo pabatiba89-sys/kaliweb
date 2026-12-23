@@ -5,7 +5,7 @@ import {demo,examples,validPlan} from './directorLab.js';
 import './directorLab.css';
 
 const live=import.meta.env.VITE_DIRECTOR_API!=='false';
-export default function DirectorLab({scope}) {
+export default function DirectorLab({scope,authed,onLogin}) {
   const key='director:bailian:'+live+':'+scope;
   const [turns,setTurns]=useState(()=>{
     try {const rows=JSON.parse(sessionStorage.getItem(key)); if(scope&&Array.isArray(rows)&&rows.every(validPlan))return rows;}catch{}
@@ -30,7 +30,8 @@ export default function DirectorLab({scope}) {
       if(live){
         const res=await apiFetch(window.location.origin+'/api/director/chat',{method:'POST',timeoutMs:60000,
           body:{request_id:crypto.randomUUID(),message,project:current?.project??null}});
-        if(!res.ok)throw Error(res.authMissing||res.status===401?'请先登录':({403:'当前账号未开放测试',503:'百炼服务尚未配置',429:'请求过于频繁，请稍后再试'}[res.status]||'百炼请求失败，已保留输入。'));
+        if(res.authMissing || res.status===401){onLogin();throw Error('请重新登录后再发送。');}
+        if(!res.ok)throw Error(({503:'百炼服务尚未配置',429:'请求过于频繁，请稍后再试'}[res.status]||'百炼请求失败，已保留输入。'));
         data=res.data;
       }else data=demo(message,current?.project);
       if(!validPlan(data))throw Error('返回的方案格式不完整，已保留原稿。');
@@ -39,6 +40,10 @@ export default function DirectorLab({scope}) {
     }catch(e){setError(e.message);}
     finally{setBusy(false);}
   }
+  if(!authed) return <section className="kdl"><div className="kdl-intro">
+    <h2>AI 导演实验室</h2><p>登录后即可创作视频方案和分镜。</p>
+    <button onClick={onLogin}>登录后开始创作</button>
+  </div></section>;
   return <section className="kdl">
     <header><Clapperboard size={21}/> AI 导演实验室
       <small>{live?'阿里云百炼 · 仅策划':'本地演示 · 不消耗积分'}</small>
@@ -64,6 +69,6 @@ export default function DirectorLab({scope}) {
       placeholder={current?'例如，改成45秒，第二个镜头换成茶园航拍':'描述你的想法，或点击上方示例…'}
       onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();send();}}}/>
       <button disabled={busy||!input.trim()} aria-label="发送" onClick={send}><ArrowUp/></button></footer>
-    <small>仅生成文字方案，暂不制作视频。{scope?'草稿保存在当前标签页。':'未登录，离开页面后草稿不保留。'}</small>
+    <small>仅生成文字方案，暂不制作视频。{scope?'草稿保存在当前标签页。':'离开页面后草稿不保留。'}</small>
   </section>;
 }

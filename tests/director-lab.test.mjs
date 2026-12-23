@@ -22,25 +22,29 @@ test('reject incomplete plans',()=>{
 });
 
 import worker from '../src/worker.js';
-test('Bailian route checks access and isolates credentials', async t => {
-  const env={DASHSCOPE_API_KEY:'mock',DIRECTOR_USER_IDS:'7'};
-  const call=()=>worker.fetch(new Request('https://example.org/api/director/chat',{
-    method:'POST',headers:{Authorization:'Bearer login'},body:JSON.stringify({message:'白茶',project:null})
+test('Bailian route requires a verified login without a user allowlist and isolates credentials', async t => {
+  const env={DASHSCOPE_API_KEY:'mock'};
+  const call=(headers={})=>worker.fetch(new Request('https://example.org/api/director/chat',{
+    method:'POST',headers,body:JSON.stringify({message:'白茶',project:null})
   }),env);
   let calls=0;
   t.mock.method(globalThis,'fetch',async (url,opts)=>{
-    if(url.endsWith('/api/user/info'))return Response.json({code:200,data:{user:{id:7}}});
+    if(url.endsWith('/api/user/info')){
+      const id = {'Bearer login':67,'Bearer other':68}[opts.headers.Authorization];
+      return id ? Response.json({code:200,data:{user:{id}}}) : new Response(null,{status:401});
+    }
     calls++;
     assert.equal(url,'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions');
     assert.equal(opts.headers.Authorization,'Bearer mock');
     assert.equal(JSON.parse(opts.body).model,'qwen-flash');
     return Response.json({choices:[{message:{content:JSON.stringify(demo('白茶'))}}],usage:{prompt_tokens:99}});
   });
-  env.DIRECTOR_USER_IDS='8';
-  assert.equal((await call()).status,403);
+  assert.equal((await call()).status,401);
+  assert.equal((await call({Authorization:'Bearer expired'})).status,401);
   assert.equal(calls,0);
-  env.DIRECTOR_USER_IDS='7';
-  const res=await call();
+  assert.equal((await call({Authorization:'Bearer login'})).status,200);
+  const res=await call({Authorization:'Bearer other'});
+  assert.equal(calls,2);
   assert.equal(res.status,200);
   assert.equal((await res.json()).data.usage.input_tokens,99);
 });
