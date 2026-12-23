@@ -1,10 +1,19 @@
-import React,{useState} from 'react';
+import React,{useState,useEffect} from 'react';
 import {flows,buildSettings,flowSteps} from './directorFlows.js';
 import {labels} from './directorAssets.js';
 
-export default function FlowSettings({initial,settings,save,cancel}){
+export default function FlowSettings({initial,settings,save,cancel,tools}){
   const [key,setKey]=useState(initial||'oral');
   const [values,setValues]=useState(settings);
+  const [catalog,setCatalog]=useState([]);
+  const [loadError,setLoadError]=useState('');
+  useEffect(()=>{
+    let active=true;
+    tools.instructionSets().then(items=>{
+      if(active)setCatalog(items.map(({id,name})=>({id,name})));
+    }).catch(()=>{if(active)setLoadError('无法获取指令集，请重新打开设置。');});
+    return ()=>{active=false;};
+  },[tools]);
   const cfg=buildSettings(key,values[key]);
   const change=patch=>setValues({...values,[key]:{...cfg,...patch}});
   const order=flowSteps(cfg).filter(k=>key!=='oral'||k!=='videoTemplate');
@@ -18,6 +27,14 @@ export default function FlowSettings({initial,settings,save,cancel}){
       {Object.entries(options).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>;
   }
   return <div className="kdl-settings">
+    <label>默认指令集（全部流程）
+      <select value={values.defaultAssistant?.id||''} onChange={e=>setValues({...values,defaultAssistant:catalog.find(x=>x.id===e.target.value)||null})}>
+        <option value="">不使用默认指令集</option>
+        {values.defaultAssistant&&!catalog.some(x=>x.id===values.defaultAssistant.id)&&<option value={values.defaultAssistant.id}>{values.defaultAssistant.name}</option>}
+        {catalog.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+      </select>
+    </label>
+    {loadError&&<small role="alert">{loadError}</small>}
     <div className="kdl-tabs">{Object.entries(flows).map(([k,f])=><button key={k} aria-pressed={k===key} onClick={()=>setKey(k)}>{f.name}</button>)}</div>
     <h2>{flows[key].name}流程</h2>
     <label>回车操作<select value={cfg.direct?'direct':'chat'} onChange={e=>change({direct:e.target.value==='direct'})}>
@@ -38,7 +55,7 @@ export default function FlowSettings({initial,settings,save,cancel}){
         <button aria-label={'下移'+labels[k]} disabled={i===order.length-1} onClick={()=>move(k,1)}>↓</button></div>)}
     </>}
     <label>给 AI 的固定要求（仅起草时使用）<textarea maxLength={500} placeholder="例如，开头直接说观点，不要旁白说明" value={cfg.instruction} onChange={e=>change({instruction:e.target.value})}/></label>
-    <small>设置保存在本机当前账号。付费生成前仍需确认。</small>
+    <small>设置保存在本机当前账号。</small>
     <div className="kdl-actions"><button onClick={()=>change(buildSettings(key))}>恢复本流程默认值</button>
       <button onClick={cancel}>取消</button><button className="kdl-make" onClick={()=>save(values,key)}>保存并使用</button></div>
   </div>;

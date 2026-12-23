@@ -39,7 +39,12 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     setFlow(next);setPicker(null);setGuide(null);setError('');
   }
   function saveSettings(values,key){
-    setSettings(values);setEditing(false);chooseFlow(key);
+    const changed=values.defaultAssistant?.id!==settings.defaultAssistant?.id;
+    if(changed){
+      setAssistant(values.defaultAssistant||null);
+      for(const saved of savedAssets.current.values())saved.assistant=values.defaultAssistant||null;
+    }
+    setSettings(values);setEditing(false);chooseFlow(!flow&&changed?'':key);
     try{
       if(!configKey)throw Error();
       localStorage.setItem(configKey,JSON.stringify(values));
@@ -64,7 +69,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   const composer=useRef(null);
   const [picker,setPicker]=useState(null);
   const [assets,setAssets]=useState({});
-  const [assistant,setAssistant]=useState(null);
+  const [assistant,setAssistant]=useState(settings.defaultAssistant||null);
   const [choices,setChoices]=useState([]);
   const savedAssets=useRef(new Map());
   function showAssets(kinds=['human'],keyword=''){
@@ -82,7 +87,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       setBrief(saved?.brief||null);
     }else if(!id){setAssets({});setBrief(null);}
     setChoices([]);
-    setAssistant(target?savedAssets.current.get(target)?.assistant||null:null);
+    setAssistant(target&&savedAssets.current.has(target)?savedAssets.current.get(target).assistant:settings.defaultAssistant||null);
     previous.current=null;
     setPicker(null);
   }
@@ -229,7 +234,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       }
       const prior=currentPlan(rows);
       const mode=flow||prior?.suggested||brief?.mode;
-      const instruction=prepared.instruction+(flow?flowInstruction(flow,cfg):'')+
+      const instruction=prepared.instruction+'\n'+(flow?flowInstruction(flow,cfg):'')+
         selectionInstruction({mode,assets,picker,hasScript:!!(prior||guide)});
       submitted=true;
       await sendDirector({instruction,token:getAccessToken(),id,content,signal:controller.signal,
@@ -262,7 +267,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       if(!meta)setRows(reply?[...rows,{role:'user',content},{role:'assistant',content:reply,incomplete:true}]:rows);
       if(uncertain)setCheck(true);
       setError(meta?'后台已确认保存，请查看历史，不要重复发送。':uncertain?
-        '会话状态待核对，请打开历史对话确认后继续，避免重复扣分。':e.message);
+        '请打开历史对话核对保存状态，避免重复发送。':e.message);
     }finally{setScanning(false);end();}
   }
   if(!authed)return <section className="kdl"><div className="kdl-intro">
@@ -289,7 +294,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       <button disabled={busy||working} onClick={()=>list?setList(null):history()}><History size={15}/>{list?'返回对话':'历史'}</button>
       <button disabled={busy||working} onClick={reset}><Plus size={15}/>新对话</button>
     </header>
-    {editing?<FlowSettings initial={flow} settings={settings} save={saveSettings} cancel={()=>setEditing(false)}/>:<>
+    {editing?<FlowSettings tools={tools} initial={flow} settings={settings} save={saveSettings} cancel={()=>setEditing(false)}/>:<>
     {list?<div className="kdl-feed kdl-history">
       <small>最近对话 · 含文案助手记录</small>
       {!list.length&&<p>暂无历史对话</p>}
@@ -321,7 +326,6 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
           openAssets={()=>showAssets(['material'])} confirm={message=>send(message)}/>:busy?'正在构思…':r.content.includes('<资产选择>')?'资产操作':' '}
           {resume&&!busy&&<button className="kdl-make" disabled={working} onClick={()=>start(modeForFlow||plan.suggested,plan.script)}>继续制作上一版稿件</button>}
           {r.incomplete&&<small>回复未完成，保存状态未确认</small>}
-          {r.meta&&<small>第 {r.meta.round_no} 轮 · 消耗 {r.meta.credits_used} 积分 · 剩余 {r.meta.credits_remaining} 积分</small>}
           {!busy&&!r.incomplete&&i===rows.length-1&&brief?.summary&&<details className="kdl-report">
             <summary>{flows[activeMode]?.name||'本轮资产'} · {pending.length?'还需选择'+pending.map(k=>labels[k]).join('、'):'查看资产检查结果'}{suggestions.length?' · 有推荐':''}</summary>
             <p>资产检查 · {brief.summary}</p>
@@ -341,10 +345,10 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     </div>}
     {check&&!list&&<div>
       <button disabled={busy||working} onClick={()=>history(1,id)}>{id?'重新读取当前会话':'核对最近对话'}</button>
-      {input&&<button disabled={busy||working} onClick={()=>{if(confirm('请先核对后台历史。若已保存，再发会再次扣分。确认恢复编辑？')){setCheck(false);setError('');}}}>恢复编辑</button>}
+      {input&&<button disabled={busy||working} onClick={()=>{if(confirm('请先核对历史对话，避免重复发送。确认恢复编辑？')){setCheck(false);setError('');}}}>恢复编辑</button>}
     </div>}
     {!list&&choices.length>0&&<div className="kdl-selected" aria-label="选择指令集">
-      {choices.map(item=><button key={item.id} disabled={busy||working||!input.trim()} onClick={()=>send(input,item)}>{item.name} · 创作 1 分</button>)}
+      {choices.map(item=><button key={item.id} disabled={busy||working||!input.trim()} onClick={()=>send(input,item)}>{item.name} · 创作</button>)}
     </div>}
     {!list&&scanning&&<small>正在检查可用资产…</small>}
     {!list&&notice&&<small role="status">{notice}</small>}
@@ -377,7 +381,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         {!guide&&directScript&&!check&&!busy&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
         <button disabled={busy||working||check||!input.trim()} aria-label="发送" title="发送" onClick={()=>send()}>{cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
       </div></footer>}
-    <small>手动选资产免费 · 发给 AI 每轮 1 分，需至少 2 分 · 制作另计</small></>}
+    <small>限时免费</small></>}
   </section>
     {panel&&<ProductionPanel key={panel.revision} draft={panel} tools={tools} language={language} authVersion={authVersion}
       onLogin={onLogin} open={open} close={()=>setPanel(null)} created={created}

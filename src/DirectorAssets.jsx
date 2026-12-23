@@ -43,7 +43,7 @@ export default function DirectorAssets({tools,request,change,assets,save,onLogin
     <div className="kdl-tabs">{[...new Set([...request.kinds,...Object.keys(labels)])].map(k=>
       <button key={k} aria-pressed={k===kind} onClick={()=>change(k)}>{labels[k]}</button>)}
       <button onClick={close}>收起</button></div>
-    <small>资产查询不扣对话积分 · 可输入“选第2个”{kind==='material'?' · 素材库视频可多选，需自行确认画面':''}</small>
+    <small>可输入“选第2个”{kind==='material'?' · 素材库视频可多选，需自行确认画面':''}</small>
     <input type="search" aria-label="筛选已加载资产" placeholder="筛选已加载的名称和标签" value={filter} onChange={e=>setFilter(e.target.value)}/>
     <div className="kdl-candidates">{visible.map((x,i)=>{
       const chosen=selected.some(y=>assetKey(y)===assetKey(x));

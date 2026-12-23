@@ -9,7 +9,7 @@ export function ProductionPanel({draft,tools,authVersion,language,onLogin,close,
     onOpenBilling:()=>window.open('/app/zh-cn/billing/','_blank','noopener')};
   return <div className="kdl-panel" role="dialog" aria-label={productionModes[mode]}>
     <div className="kdl-tools"><button onClick={close}>← 返回对话</button><strong>{productionModes[mode]}</strong>
-      <small>确认制作后按所选服务另计积分</small></div>
+      </div>
     {legal&&<div><button onClick={()=>setLegal(false)}>返回图片制作</button><PublicInfoPage active="legal-image" onOpen={()=>setLegal(false)}/></div>}
     <div hidden={legal}>
     {mode==='image'?<ImageStudioPage {...common} directorMode initialPrompt={script} onOpenInfo={()=>setLegal(true)}
@@ -108,7 +108,7 @@ export function QuickClip({script,created,working,ratioDefault}){
         <option value="9:16">竖屏 9:16</option><option value="16:9">横屏 16:9</option>
       </select>
       <button className="kdl-make" disabled={pending||done||!prompt.trim()} onClick={run}>
-        {pending?'处理中…':done?'已发起提交':quote?'确认生成 · 预计 '+quote.price+' 积分':'查看积分报价'}</button>
+        {pending?'处理中…':done?'已发起提交':quote?'确认生成 · 预计 '+quote.price+' 积分':'查看制作报价'}</button>
     </div>
     <small>{AI_VIDEO_DEFAULT_MODEL_KEY} · 480p · 带声音 · 生成单条短片</small>
     {message&&<p role="alert">{message}</p>}

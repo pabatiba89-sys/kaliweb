@@ -36,3 +36,27 @@ test('follow-ups refresh the selected resource and fresh chats are isolated',asy
   assert.equal((await prepareInstructions({},'取消指令集',item)).clear,true);
   await assert.rejects(prepareInstructions({...tools,instructionSets:async()=>[]},'改短',item),/不可用/);
 });
+test('default set enters only the first system message, refreshed on new and continuing turns',async()=>{
+  const old=global.fetch;
+  const sent=[];
+  const active={id:'1',name:'默认助手'};
+  let revision=0;
+  const catalog={...tools,instructionSets:async()=>[{...active,instructions:'保持原格式\n第'+(++revision)+'版'}]};
+  try{
+    global.fetch=async(_,req)=>{
+      sent.push(JSON.parse(req.body));
+      return new Response('data: {"type":"metadata","conversation_id":32}\n\ndata: [DONE]\n\n',{headers:{'content-type':'text/event-stream'}});
+    };
+    for(const [id,content] of [[null,'写一段口播'],[32,'继续按默认指令集改短']]){
+      const {instruction}=await prepareInstructions(catalog,content,active);
+      await sendDirector({token:'mock',id,content,instruction,onText:()=>{},onSaved:()=>{}});
+    }
+    for(const [i,body] of sent.entries()){
+      assert.deepEqual(body.messages.map(x=>x.role),['system','user']);
+      assert.ok(body.messages[0].content.includes('保持原格式\n第'+(i+1)+'版'));
+      assert.doesNotMatch(body.messages[1].content,/保持原格式/);
+    }
+    assert.equal(sent.length,2);
+    assert.equal(sent[1].conversation_id,32);
+  }finally{global.fetch=old;}
+});

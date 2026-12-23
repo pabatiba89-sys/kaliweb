@@ -49,7 +49,7 @@ export default function DirectorReply({text,active,disabled,note,materials,openA
   {active&&(blocks.some(b=>b.options)||showAssets||/请确认|请.*回复/.test(text))&&<div className="kdl-answer">
     {showAssets&&<button disabled={disabled} onClick={openAssets}>{materials?'已选 '+materials+' 条空镜 · 更换':'从素材库选空镜'}</button>}
     <button disabled={disabled||request.length>16000} onClick={()=>confirm(request)}>
-      {lines.length?'确认并生成制作稿':'按推荐方案生成制作稿'} · 1 积分</button>
+      {lines.length?'确认并生成制作稿':'按推荐方案生成制作稿'}</button>
     {note.trim()&&<small>会一并发送输入框里的补充内容</small>}
     {request.length>16000&&<small>请缩短补充内容</small>}
   </div>}</>;

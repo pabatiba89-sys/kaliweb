@@ -11,7 +11,7 @@ const failure=(code,message)=>Object.assign(new Error(message || '对话失败�
 
 export async function sendDirector({token,id,content,onText,onSaved,signal,instruction=''}){
   if(!token)throw failure(401,'请先登录');
-  const body={messages:[{role:'system',content:role+instruction},{role:'user',content}]};
+  const body={messages:[{role:'system',content:role+'\n'+instruction},{role:'user',content}]};
   if(body.messages[0].content.length>16000)throw failure(400,'指令集与创作设置合计过长，请精简后再试。');
   if(id!=null){
     if(!Number.isSafeInteger(id)||id<=0)throw failure(400,'会话编号无效');
