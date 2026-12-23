@@ -1,79 +1,63 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {demo,examples,validPlan} from '../src/directorLab.js';
-test('five templates and incremental edits',()=>{
-  for(const [type,text] of Object.entries(examples)){
-    const first=demo(text);
-    assert(validPlan(first));
-    assert.equal(first.project.type,type);
-    const next=demo('改成35秒横屏，第二个镜头换成茶园航拍',first.project);
-    assert.equal(next.project.shots[1],'茶园航拍');
-    assert.notEqual(first.project.shots[1],'茶园航拍');
-    assert.equal(next.project.shots[0],first.project.shots[0]);
-    assert.equal(next.project.seconds,35);
-    assert.equal(next.project.ratio,'16:9');
-  }
-});
-test('reject incomplete plans',()=>{
-  assert(!validPlan({reply:'ok'}));
-  const plan=demo('白茶');
-  plan.project.shots=[];
-  assert(!validPlan(plan));
-});
-
+import {sendDirector} from '../src/directorLab.js';
 import worker from '../src/worker.js';
-test('Bailian route requires a verified login without a user allowlist and isolates credentials', async t => {
-  const env={DASHSCOPE_API_KEY:'mock'};
-  const call=(headers={})=>worker.fetch(new Request('https://example.org/api/director/chat',{
-    method:'POST',headers,body:JSON.stringify({message:'白茶',project:null})
-  }),env);
-  let calls=0;
+
+const meta={type:'metadata',conversation_id:123,round_no:1,credits_used:1,credits_remaining:9};
+const event=x=>'data: '+JSON.stringify(x)+'\r\n\r\n';
+const delta=content=>event({choices:[{delta:{content}}]});
+const done='data: [DONE]\n\n';
+function stream(body){
+  return new Response(new ReadableStream({start(c){
+    for(const b of new TextEncoder().encode(body))c.enqueue(Uint8Array.of(b));
+    c.close();
+  }}),{headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
+}
+const args={token:'test',content:'白茶',onText(){},onSaved(){}};
+test('first request and continuation use the new route and never replay history',async t=>{
+  const requests=[];
   t.mock.method(globalThis,'fetch',async (url,opts)=>{
-    if(url.endsWith('/api/user/info')){
-      const id = {'Bearer login':67,'Bearer other':68}[opts.headers.Authorization];
-      return id ? Response.json({code:200,data:{user:{id}}}) : new Response(null,{status:401});
-    }
-    calls++;
-    assert.equal(url,'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions');
-    assert.equal(opts.headers.Authorization,'Bearer mock');
-    assert.equal(JSON.parse(opts.body).model,'qwen-flash');
-    return Response.json({choices:[{message:{content:JSON.stringify(demo('白茶'))}}],usage:{prompt_tokens:99}});
+    assert.equal(url,'/api/chat');
+    assert.equal(opts.headers.Authorization,'Bearer test');
+    requests.push(JSON.parse(opts.body));
+    return stream(': connected\n\n'+delta('一')+': heartbeat\n\n'+delta('片')+event(meta)+done);
   });
-  assert.equal((await call()).status,401);
-  assert.equal((await call({Authorization:'Bearer expired'})).status,401);
-  assert.equal(calls,0);
-  assert.equal((await call({Authorization:'Bearer login'})).status,200);
-  const res=await call({Authorization:'Bearer other'});
-  assert.equal(calls,2);
-  assert.equal(res.status,200);
-  assert.equal((await res.json()).data.usage.input_tokens,99);
+  let text='',saved;
+  await sendDirector({...args,onText:x=>text+=x,onSaved:m=>saved=m});
+  assert.equal(text,'一片');assert.deepEqual(saved,meta);
+  await sendDirector({...args,id:saved.conversation_id,content:'改短'});
+  assert(!('conversation_id' in requests[0]));
+  assert.equal(requests[1].conversation_id,123);
+  assert.equal(requests[1].messages.length,2);
+  assert.equal(requests[1].messages[0].role,'system');
+  assert.equal(requests[1].messages[1].content,'改短');
+});
+test('preflight business errors, stream errors and missing commits never retry',async t=>{
+  const cases=[[Response.json({code:-1,msg:'余额不足'}),-1],[Response.json({code:401,msg:'过期'}),401],
+    [stream(delta('半句')+event({error:{code:502,message:'失败'}})),502],
+    [stream(delta('未保存')+done),0],[stream(event(meta)),0]];
+  let count=0;
+  t.mock.method(globalThis,'fetch',async()=>cases[count++][0]);
+  for(const [,code] of cases)await assert.rejects(sendDirector(args),{code});
+  assert.equal(count,cases.length);
+});
+test('Worker forwards chat to backend and preserves streaming response',async t=>{
+  t.mock.method(globalThis,'fetch',async req=>{
+    assert.equal(req.url,'https://yixiuapi.xyaip.fun/api/chat');
+    assert.equal(req.headers.get('Authorization'),'Bearer test');
+    return stream(done);
+  });
+  const res=await worker.fetch(new Request('https://www.kaliai.fun/api/chat',{method:'POST',headers:{Authorization:'Bearer test'}}),{});
+  assert.equal(await res.text(),done);
 });
 
-test('director accepts workbench profile shapes but fails closed when verification is unavailable', async t => {
-  let profile;
-  let calls=0;
-  t.mock.method(globalThis,'fetch',async (url,opts)=>{
-    if(url.endsWith('/api/user/info')){
-      assert.equal(opts.headers.Authorization,'Bearer session');
-      if(profile instanceof Error)throw profile;
-      return Response.json(profile);
-    }
-    calls++;
-    return Response.json({choices:[{message:{content:JSON.stringify(demo('白茶'))}}]});
-  });
-  const send=()=>worker.fetch(new Request('https://example.org/api/director/chat',{
-    method:'POST',headers:{Authorization:'Bearer session'},body:JSON.stringify({message:'白茶',project:null})
-  }),{DASHSCOPE_API_KEY:'mock'});
-  for(const data of [{id:67},{user_id:68},{user_info:{uid:69}},{userInfo:{userId:'70'}},{data:{user:{id:71}}}]){
-    profile={code:200,data};
-    assert.equal((await send()).status,200);
-  }
-  profile={code:401,data:null};
-  assert.equal((await send()).status,401);
-  for(profile of [new Error('timeout'),{code:500,data:{id:1}},{code:200,data:{}}]){
-    const result=await send();
-    assert.equal(result.status,503);
-    assert.equal((await result.json()).data.reason,'profile_unavailable');
-  }
-  assert.equal(calls,5);
+import {restoreDraft} from '../src/directorLab.js';
+test('drafts stay isolated and a committed interrupted turn is not queued again',()=>{
+  const drafts=new Map([[123,{text:'白茶',uncertain:true}],[456,{text:'白茶',uncertain:false}]]);
+  const messages=[{role:'user',content:'白茶'},{role:'assistant',content:'收到'}];
+  assert.equal(restoreDraft(drafts,789,messages),'');
+  assert.equal(restoreDraft(drafts,123,[]),'白茶');
+  assert.equal(restoreDraft(drafts,123,messages),'');
+  assert(!drafts.has(123));
+  assert.equal(restoreDraft(drafts,456,messages),'白茶');
 });

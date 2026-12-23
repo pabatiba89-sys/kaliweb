@@ -1,75 +1,120 @@
 import React,{useState,useRef,useEffect} from 'react';
 import {ArrowUp,Clapperboard} from 'lucide-react';
-import {apiFetch} from './api.js';
-import {demo,examples,validPlan} from './directorLab.js';
+import {apiFetch,getAccessToken} from './api.js';
+import {examples,sendDirector,restoreDraft} from './directorLab.js';
 import './directorLab.css';
 
-const live=import.meta.env.VITE_DIRECTOR_API!=='false';
-export default function DirectorLab({scope,authed,onLogin}) {
-  const key='director:bailian:'+live+':'+scope;
-  const [turns,setTurns]=useState(()=>{
-    try {const rows=JSON.parse(sessionStorage.getItem(key)); if(scope&&Array.isArray(rows)&&rows.every(validPlan))return rows;}catch{}
-    return [];
-  });
+export default function DirectorLab({authed,onLogin}){
+  const [rows,setRows]=useState([]);
+  const [id,setId]=useState(null);
   const [input,setInput]=useState('');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  const feed=useRef(null);
-  const current=turns.at(-1);
-  useEffect(()=>{
-    if(scope)try{sessionStorage.setItem(key,JSON.stringify(turns));}catch{setError('草稿未能保存，请保留当前页面。');}
-    if(feed.current) feed.current.scrollTop=feed.current.scrollHeight;
-  },[turns,busy,scope,key]);
-
-  async function send(){
-    const message=input.trim();
-    if(!message||busy)return;
-    setBusy(true);setError('');
-    try{
-      let data;
-      if(live){
-        const res=await apiFetch(window.location.origin+'/api/director/chat',{method:'POST',timeoutMs:60000,
-          body:{request_id:crypto.randomUUID(),message,project:current?.project??null}});
-        if(res.authMissing || res.status===401){onLogin();throw Error('请重新登录后再发送。');}
-        if(res.data?.reason==='profile_unavailable')throw Error('暂时无法核验账号，请稍后重试，无需重新登录。');
-        if(!res.ok)throw Error(({503:'百炼服务尚未配置',429:'请求过于频繁，请稍后再试'}[res.status]||'百炼请求失败，已保留输入。'));
-        data=res.data;
-      }else data=demo(message,current?.project);
-      if(!validPlan(data))throw Error('返回的方案格式不完整，已保留原稿。');
-      setTurns([...turns,{message,reply:data.reply,project:data.project,cost:data.usage?.cost_cny}]);
-      setInput('');
-    }catch(e){setError(e.message);}
-    finally{setBusy(false);}
+  const [list,setList]=useState(null);
+  const [page,setPage]=useState(1);
+  const [more,setMore]=useState(false);
+  const [check,setCheck]=useState(false);
+  const drafts=useRef(new Map());
+  const feed=useRef(null), lock=useRef(false), abort=useRef(null);
+  useEffect(()=>()=>abort.current?.abort(),[]);
+  useEffect(()=>{if(feed.current)feed.current.scrollTop=feed.current.scrollHeight;},[rows,busy]);
+  function begin(){
+    if(lock.current)return false;
+    lock.current=true;setBusy(true);setError('');return true;
   }
-  if(!authed) return <section className="kdl"><div className="kdl-intro">
-    <h2>AI 导演实验室</h2><p>登录后即可创作视频方案和分镜。</p>
-    <button onClick={onLogin}>登录后开始创作</button>
+  function end(){lock.current=false;setBusy(false);}
+  function stash(){
+    if(input.trim())drafts.current.set(id,{text:input,uncertain:check});
+    else drafts.current.delete(id);
+  }
+  function reset(){
+    stash();
+    const pending=drafts.current.get(null);
+    setInput(pending?.text||'');setCheck(!!pending?.uncertain);
+    setRows([]);setId(null);setList(null);setError('');
+  }
+  async function history(n=1,target=null){
+    if(!begin())return;
+    try{
+      const result=await apiFetch('/api/chat/conversations'+(target?'/'+target:''),{
+        params:target?{}:{page:n,page_size:20},timeoutMs:15000});
+      if(!result.ok){
+        if(result.authMissing||result.status===401||Number(result.raw?.code)===401)onLogin();
+        throw Error(result.message||'无法读取历史对话');
+      }
+      const data=result.data;
+      if(target){
+        const messages=data.messages.filter(x=>['user','assistant'].includes(x.role)&&typeof x.content==='string');
+        stash();
+        setInput(restoreDraft(drafts.current,target,messages));
+        if(id===null&&check)restoreDraft(drafts.current,null,messages);
+        setRows(messages);setId(target);setCheck(false);setList(null);
+      }else{
+        setList(data.list||[]);setPage(n);setMore(n*20<Number(data.total));
+      }
+    }catch(e){setError(e.message);}finally{end();}
+  }
+  async function send(){
+    const content=input.trim();
+    if(!content||check||!begin())return;
+    const controller=new AbortController();
+    abort.current=controller;
+    let reply='',meta;
+    const render=()=>setRows([...rows,{role:'user',content},{role:'assistant',content:reply,meta}]);
+    setInput('');render();
+    try{
+      await sendDirector({token:getAccessToken(),id,content,signal:controller.signal,
+        onText:part=>{reply+=part;render();},
+        onSaved:value=>{drafts.current.delete(id);meta=value;setId(value.conversation_id);render();}});
+    }catch(e){
+      if(controller.signal.aborted)return;
+      if(e.code===401)onLogin();
+      if(!meta)setInput(content);
+      const uncertain=!e.code||[409,404,500].includes(e.code);
+      if(!meta)setRows(reply?[...rows,{role:'user',content},{role:'assistant',content:reply,incomplete:true}]:rows);
+      if(uncertain)setCheck(true);
+      setError(meta?'后台已确认保存，请查看历史，不要重复发送。':uncertain?
+        '会话状态待核对，请打开历史对话确认后继续，避免重复扣分。':e.message);
+    }finally{end();}
+  }
+  if(!authed)return <section className="kdl"><div className="kdl-intro">
+    <h2>AI 导演实验室</h2><button onClick={onLogin}>登录后开始创作</button>
   </div></section>;
   return <section className="kdl">
     <header><Clapperboard size={21}/> AI 导演实验室
-      <small>{live?'阿里云百炼 · 仅策划':'本地演示 · 不消耗积分'}</small>
-      <button disabled={busy||!current} onClick={()=>{if(confirm('清空本次对话与方案？')){setTurns([]);setInput('');setError('');}}}>清空对话</button>
+      <button disabled={busy} onClick={()=>list?setList(null):history()}>{list?'返回对话':'历史对话'}</button>
+      <button disabled={busy} onClick={reset}>新对话</button>
     </header>
-    <div ref={feed} className="kdl-feed" aria-live="polite">
-      {!current&&<div className="kdl-intro"><small>KALI / DIRECTOR LAB</small>
-        <h2>今天想拍什么？</h2><p>说说拍给谁看、手头有什么素材。先看分镜，再聊修改。</p>
+    {list?<div className="kdl-feed kdl-history">
+      <small>最近对话 · 含文案助手记录</small>
+      {!list.length&&<p>暂无历史对话</p>}
+      {list.map(item=>{
+        const target=Number(item.conversation_id??item.id);
+        return <button key={target} disabled={busy||!Number.isSafeInteger(target)||target<=0}
+          onClick={()=>history(page,target)}>{item.title||item.topic||'对话 '+target}</button>;
+      })}
+      <button disabled={busy||page===1} onClick={()=>history(page-1)}>上一页</button>
+      <button disabled={busy||!more} onClick={()=>history(page+1)}>下一页</button>
+    </div>:<div ref={feed} className="kdl-feed" aria-live="polite">
+      {!rows.length&&<div className="kdl-intro"><small>KALI / DIRECTOR LAB</small>
+        <h2>今天想拍什么？</h2><p>说说你想拍给谁看，或者从一个例子开始。</p>
         {Object.entries(examples).map(([k,v])=><button disabled={busy} key={k} onClick={()=>setInput(v)}>{k}</button>)}
       </div>}
-      {turns.map(({message,reply,project:p,cost},i)=><div key={i}>
-        <p className="kdl-user">{message}</p><p>{reply}</p>
-        <article><small>方案 V{i+1}　·　{p.type}　/　{p.seconds} 秒　/　{p.ratio}</small>
-          <p>{p.brief}</p>
-          {p.shots.map((shot,j)=><div key={j}><small>{String(j+1).padStart(2,'0')}</small>　{shot}</div>)}
-          {!!p.notes.length&&<details><summary>修改记录</summary>{p.notes.map((n,j)=><p key={j}>{n}</p>)}</details>}
-          {live&&<small>{Number.isFinite(cost)?'本轮模型成本 ¥'+cost.toFixed(5):'本轮成本未返回'}</small>}
-        </article></div>)}
-      {busy&&<p>正在整理分镜…</p>}
-    </div>
+      {rows.map((r,i)=>r.role==='user'?<p className="kdl-user" key={i}>{r.content}</p>:
+        <article key={i}>{r.content||(busy?'正在构思…':'')}
+          {r.incomplete&&<small>回复未完成，保存状态未确认</small>}
+          {r.meta&&<small>第 {r.meta.round_no} 轮 · 消耗 {r.meta.credits_used} 积分 · 剩余 {r.meta.credits_remaining} 积分</small>}
+        </article>)}
+    </div>}
+    {check&&!list&&<div>
+      <button disabled={busy} onClick={()=>history(1,id)}>{id?'重新读取当前会话':'核对最近对话'}</button>
+      {input&&<button disabled={busy} onClick={()=>{if(confirm('请先核对后台历史。若已保存，再发会再次扣分。确认恢复编辑？')){setCheck(false);setError('');}}}>恢复编辑</button>}
+    </div>}
     {error&&<p role="alert">{error}</p>}
-    <footer><textarea disabled={busy} aria-label="创作需求" maxLength={3000} value={input} onChange={e=>setInput(e.target.value)}
-      placeholder={current?'例如，改成45秒，第二个镜头换成茶园航拍':'描述你的想法，或点击上方示例…'}
+    {!list&&<footer><textarea disabled={busy||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
+      placeholder={id?'继续修改这条方案…':'描述你的想法…'}
       onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();send();}}}/>
-      <button disabled={busy||!input.trim()} aria-label="发送" onClick={send}><ArrowUp/></button></footer>
-    <small>仅生成文字方案，暂不制作视频。{scope?'草稿保存在当前标签页。':'离开页面后草稿不保留。'}</small>
+      <button disabled={busy||check||!input.trim()} aria-label="发送" onClick={send}><ArrowUp/></button></footer>}
+    <small>每轮成功消耗 1 积分，发送前至少需 2 积分。当前仅生成文字方案。</small>
   </section>;
 }

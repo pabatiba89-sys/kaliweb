@@ -6,28 +6,62 @@ export const examples = {
   AI视频: '做一条20秒AI视频，清晨的雾从茶山上散开'
 };
 
-export function demo(message, previous) {
-  const type = Object.keys(examples).find(k => message.includes(k)) || previous?.type || '素材混剪';
-  const seconds = message.match(/(\d+)\s*秒/)?.[1];
-  const ratio = /横屏|16:9/.test(message) ? '16:9' : /竖屏|9:16/.test(message) ? '9:16' : previous?.ratio || '9:16';
-  const shots = {
-    数字人:['人物出镜提出问题','实拍画面配合口播','人物回到画面收尾'],
-    素材混剪:['选最有动作感的片段开场','交替使用全景与细节','保留环境声，自然淡出'],
-    音乐MV:['前奏用远景铺垫','副歌随重拍切换夜景','尾奏停留在最后一个画面'],
-    图片:['产品全貌缓慢推近','局部细节依次出现','包装定格'],
-    AI视频:['远景建立环境','镜头穿过薄雾向前推进','光线落在主体上']
-  };
-  const project = {brief:previous?.brief || message,type,seconds:Number(seconds)||previous?.seconds||30,ratio,
-    shots: previous?.type === type ? [...previous.shots] : shots[type],
-    notes:previous ? [...previous.notes,message] : []};
-  const edit = message.match(/第([123一二三])个?镜头(.+)/);
-  if(edit) project.shots['123一二三'.indexOf(edit[1])%3]=edit[2].replace(/^换成|^改为/,'');
-  return {reply:'本地模板示例，可改时长、横竖屏或指定镜头。其他要求仅记录。',project};
+const role = '你是喀理 AI 视频导演。自然对话，沿用已确认的创作要求。按需提供文案、分镜和修改建议，信息不足时先问关键问题。当前仅策划，不声称已生成视频或查看未提供的素材。';
+const failure=(code,message)=>Object.assign(new Error(message || '对话失败，请检查历史记录。'),{code:Number(code)});
+
+export async function sendDirector({token,id,content,onText,onSaved,signal}){
+  if(!token)throw failure(401,'请先登录');
+  const body={messages:[{role:'system',content:role},{role:'user',content}]};
+  if(id!=null){
+    if(!Number.isSafeInteger(id)||id<=0)throw failure(400,'会话编号无效');
+    body.conversation_id=id;
+  }
+  const res=await fetch('/api/chat',{method:'POST',signal,
+    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'text/event-stream'},
+    body:JSON.stringify(body)});
+  const type=res.headers.get('content-type')||'';
+  if(type.includes('application/json')){
+    const err=await res.json();
+    throw failure(err.code??res.status,err.msg||err.message);
+  }
+  if(!res.ok||!type.includes('text/event-stream')||!res.body)throw failure(res.status,'对话接口响应异常');
+  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer='', saved;
+  try{
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)throw failure(0,'连接中断');
+      const frames=(buffer+value).split(/\r?\n\r?\n/);
+      buffer=frames.pop();
+      for(const frame of frames){
+        const data=frame.split(/\r?\n/).filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trim()).join('\n');
+        if(!data)continue;
+        if(data==='[DONE]'){
+          if(!saved)throw failure(0,'缺少保存确认');
+          return saved;
+        }
+        const item=JSON.parse(data);
+        if(item.error)throw failure(item.error.code,item.error.message);
+        if(item.type==='metadata'){
+          const n=item.conversation_id;
+          if(!Number.isSafeInteger(n)||n<=0||(id!=null&&id!==n))throw failure(0,'会话编号异常');
+          saved=item;
+          onSaved(item);
+        }
+        const delta=item.choices?.[0]?.delta?.content;
+        if(typeof delta==='string')onText(delta);
+      }
+    }
+  }finally{await reader.cancel().catch(()=>{});}
 }
 
-export function validPlan(data) {
-  const p=data?.project;
-  return typeof data?.reply==='string' && !!data.reply.trim() && typeof p?.brief==='string' &&
-    typeof p.type==='string' && typeof p.ratio==='string' && Number.isFinite(p.seconds) && p.seconds>0 &&
-    [p.shots,p.notes].every(a=>Array.isArray(a)&&a.every(s=>typeof s==='string')) && p.shots.length>0;
+export function restoreDraft(drafts,target,messages){
+  const draft=drafts.get(target);
+  if(!draft)return '';
+  const lastQuestion=messages.filter(m=>m.role==='user').at(-1)?.content;
+  if(draft.uncertain && lastQuestion?.trim()===draft.text.trim()){
+    drafts.delete(target);
+    return '';
+  }
+  return draft.text;
 }
