@@ -60,3 +60,19 @@ test('default set enters only the first system message, refreshed on new and con
     assert.equal(sent[1].conversation_id,32);
   }finally{global.fetch=old;}
 });
+test('short instruction references bind the requested author before drafting a policy topic',async()=>{
+  const question='根据老陆的指令，进行创作，主题是 AI 法案';
+  const other={id:'2',name:'其他助手'};
+  const result=await prepareInstructions(tools,question,other);
+  assert.equal(result.item.id,'1');
+  assert.match(result.instruction,/算一笔账/);
+  assert.match(result.instruction,/不展示需求问卷/);
+  for(const prefix of ['按','按照','依据','参考','用']){
+    assert.equal(instructionMatches(prefix+'老陆的指令，主题是 AI 法案',list)[0].id,'1');
+  }
+  const extra={id:'3',name:'老陆商业评论'};
+  const duplicate={...tools,instructionSets:async()=>[...list,extra]};
+  assert.equal((await prepareInstructions(duplicate,question,result.item)).item.id,'1');
+  assert.equal((await prepareInstructions(duplicate,question,null)).options.length,2);
+  assert.equal((await prepareInstructions(tools,'介绍一下芯片指令架构')).item,null);
+});
