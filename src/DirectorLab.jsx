@@ -5,12 +5,11 @@ import DirectorAssets from './DirectorAssets.jsx';
 import {labels,localAssetIntent,chooseAsset,readyMode} from './directorAssets.js';
 import {Job,ProductionPanel,QuickClip} from './DirectorProduction.jsx';
 import React,{useState,useRef,useEffect} from 'react';
-import {ArrowUp,Clapperboard,ScanFace,Mic2,Layers3,Music2,Film,Plus,History,Play} from 'lucide-react';
+import {ArrowUp,Clapperboard,Plus,History,Play} from 'lucide-react';
 import {apiFetch,getAccessToken} from './api.js';
 import {examples,sendDirector,restoreDraft,productionPlan,productionModes} from './directorLab.js';
 import './directorLab.css';
 
-const assetIcons={human:ScanFace,voice:Mic2,videoTemplate:Layers3,mixTemplate:Clapperboard,music:Music2,material:Film};
 export default function DirectorLab({authed,onLogin,scope,tools,authVersion,language}){
   const configKey=scope?'director:flows:1:'+scope:null;
   const [settings,setSettings]=useState(()=>{
@@ -183,6 +182,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   const latest=last?.role==='assistant'&&!last.incomplete?productionPlan(last.content,rows.at(-2)?.content).script:'';
   const directMode=readyMode(assets)||(assets.human?'oral':assets.mixTemplate||assets.material?.length?'mix':'oral');
   const directScript=input.trim()||latest;
+  const assetKinds=flow?[...new Set([...flowSteps(cfg),...(cfg.music==='auto'?['music']:[]),...(flow==='oral'?['material']:[])])]:Object.keys(labels);
   const hasPicks=Object.values(assets).some(v=>Array.isArray(v)?v.length:v);
   return <><section className={'kdl'+(!rows.length&&!list?' kdl-start':'')}>
     <header><span className="kdl-logo"><Clapperboard size={19}/></span> AI 导演实验室
@@ -191,8 +191,6 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       <button disabled={busy||working} onClick={reset}><Plus size={15}/>新对话</button>
     </header>
     {editing?<FlowSettings initial={flow} settings={settings} save={saveSettings} cancel={()=>setEditing(false)}/>:<>
-    {!list&&<nav className="kdl-flows" aria-label="创作流程">{['',...Object.keys(flows)].map(k=>
-      <button key={k} disabled={busy||working} aria-pressed={flow===k} onClick={()=>chooseFlow(k)}>{flows[k]?.name||'自动'}</button>)}</nav>}
     {list?<div className="kdl-feed kdl-history">
       <small>最近对话 · 含文案助手记录</small>
       {!list.length&&<p>暂无历史对话</p>}
@@ -242,22 +240,28 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       {picker.kind==='material'&&<button disabled={!assets.material?.length} onClick={()=>start(guide.mode,guide.script)}>选好了，继续</button>}</div>}
     {!list&&picker&&<DirectorAssets key={picker.key} request={picker} tools={tools} onLogin={onLogin}
       change={kind=>showAssets([kind])} close={()=>{setPicker(null);setGuide(null);}} assets={assets} save={pickAssets}/>}
-    {!list&&!picker&&(!flow||cfg.order.length>0)?<div className="kdl-dock">{(flow?[...new Set([...flowSteps(cfg),...(cfg.music==="auto"?["music"]:[]),...(flow==="oral"?["material"]:[])])]:Object.keys(labels)).map(k=>{
-      const Icon=assetIcons[k];
-      const item=assets[k],count=Array.isArray(item)?item.length:Number(!!item);
-      return <button key={k} disabled={busy||working} aria-pressed={!!count} onClick={()=>showAssets([k])}>
-        <Icon size={17}/>{labels[k]}{count>0&&<b>{count}</b>}</button>;
-    })}</div>:null}
     {!list&&hasPicks&&<div className="kdl-selected">
       {Object.entries(assets).flatMap(([kind,value])=>(Array.isArray(value)?value:[value]).filter(Boolean).map(x=>
         <button key={kind+':'+(x.audioId||x.id||x.url)} title="点击移除" onClick={()=>setAssets(chooseAsset(assets,kind,x))}>{labels[kind]} · {x.title} ×</button>))}
     </div>}
-    {!list&&<footer><textarea ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
+    {!list&&<footer><textarea rows={1} ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
       placeholder={picker?'输入「选第2个」或「下一页」':id?'继续修改这条方案…':'输入想法、粘贴原稿，或试试「调取我的数字人」'}
       onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();send();}}}/>
       <div className="kdl-send">
+        <select aria-label="创作流程" disabled={working||busy} value={flow} onChange={e=>chooseFlow(e.target.value)}>
+          <option value="">自动</option>
+          {Object.entries(flows).map(([key,item])=><option key={key} value={key}>{item.name}</option>)}
+        </select>
+        {!picker&&assetKinds.length>0&&<select aria-label="选择资产" disabled={working||busy} value="" onChange={e=>showAssets([e.target.value])}>
+          <option disabled value="">＋资产</option>
+          {assetKinds.map(k=>{
+            const item=assets[k],count=Array.isArray(item)?item.length:Number(!!item);
+            return <option key={k} value={k}>{labels[k]}{count?' ('+count+')':''}</option>;
+          })}
+        </select>}
+        <span className="kdl-spacer"/>
         {!guide&&!assetCommand&&directScript&&!check&&!busy&&!cfg?.direct&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{flow?'用原稿制作':directMode==='mix'?'原稿混剪':'原稿口播'}</button>}
-        <button disabled={busy||working||check||!input.trim()} aria-label="发送" onClick={()=>send()}>{assetCommand?'执行 · 免费':cfg?.direct?'下一步':'发给 AI'}<ArrowUp size={17}/></button>
+        <button disabled={busy||working||check||!input.trim()} aria-label="发送" title="发送" onClick={()=>send()}>{assetCommand?'免费执行':cfg?.direct?'下一步':null}<ArrowUp size={17}/></button>
       </div></footer>}
     <small>查资产不扣对话积分 · AI 对话每轮 1 分，需至少 2 分 · 制作另计</small></>}
   </section>
