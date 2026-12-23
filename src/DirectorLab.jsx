@@ -10,7 +10,7 @@ import {Job,ProductionPanel,QuickClip} from './DirectorProduction.jsx';
 import React,{useState,useRef,useEffect} from 'react';
 import {ArrowUp,Clapperboard,Plus,History,Play} from 'lucide-react';
 import {apiFetch,getAccessToken} from './api.js';
-import {examples,sendDirector,restoreDraft,productionPlan,productionModes} from './directorLab.js';
+import {examples,sendDirector,restoreDraft,productionPlan,productionModes,reviewShortcut} from './directorLab.js';
 import './directorLab.css';
 
 export default function DirectorLab({authed,onLogin,scope,tools,authVersion,language}){
@@ -50,20 +50,20 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       localStorage.setItem(configKey,JSON.stringify(values));
     }catch{setError('设置仅本次有效，未写入浏览器。');}
   }
-  function start(mode,script,picks=assets){
+  function start(mode,script,picks=assets,copy=plan?.script===script?plan:null){
     const prefs=preferences(mode);
     if(prefs?.order.length){
       const missing=missingSteps(prefs,picks).filter(k=>mode!=='oral'||k!=='videoTemplate');
       if(missing.length){
-        setGuide({mode,script});showAssets(missing);return;
+        setGuide({mode,script,copy});showAssets(missing);return;
       }
     }
     setGuide(null);
-    open(mode,script,'',null,picks);
+    open(mode,script,'',null,picks,copy);
   }
   function pickAssets(next){
     remember(next);
-    if(guide&&picker.kind!=='material'&&next[picker.kind])start(guide.mode,guide.script,next);
+    if(guide&&picker.kind!=='material'&&next[picker.kind])start(guide.mode,guide.script,next,guide.copy);
   }
   const [working,setWorking]=useState(false);
   const composer=useRef(null);
@@ -99,15 +99,15 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   useEffect(()=>{
     if(storageKey)try{localStorage.setItem(storageKey,JSON.stringify(jobs));}catch{setError('本机无法保存任务，请记下任务编号。');}
   },[jobs,storageKey]);
-  function open(mode,script='',imageUrl='',video=null,picks=assets){
+  function open(mode,script='',imageUrl='',video=null,picks=assets,copy=null){
     if(working||busy)return;
     const revision=crypto.randomUUID();
-    const title=(script.split('\n')[0]||video?.title||productionModes[mode]).slice(0,30);
+    const title=copy?.title?.slice(0,80)||(script.split('\n')[0]||video?.title||productionModes[mode]).slice(0,30);
     setPicker(null);
     const prefs=preferences(mode);
     const chosen=prefs?.music==='off'?{...picks,music:null}:picks;
     const useCover=prefs?.cover||false;
-    setPanel({mode,script,title,video,revision,song:prefs?.song,directorAssets:chosen,useBackgroundMusic:prefs?.music!=='off',useCover,
+    setPanel({mode,script,title,topic:copy?.topic||'',video,revision,song:prefs?.song,directorAssets:chosen,useBackgroundMusic:prefs?.music!=='off',useCover,
       compact:mode==='oral'||(!useCover&&mode===readyMode(chosen)),materials:chosen.material||[],productionType:mode,source:'videoChat',
       prompt:{revision,text:script,ratio:prefs?.ratio,source:imageUrl?'image-story':'director',imageUrl}});
   }
@@ -211,7 +211,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     setGuide(null);
     if(!script)setNotice(old=>[old,'请粘贴原稿或告诉我视频主题'].filter(Boolean).join(' · '));
     else if((guide||batch.action==='review'||batch.random)&&['oral','mix','professional','materialPackage'].includes(plan?.suggested||guide?.mode)){
-      start(batchMode,script,next);
+      start(batchMode,script,next,guide?.copy||plan);
     }
   }
   async function send(message=input,chosen=null){
@@ -225,6 +225,14 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     setInput('');render();
     try{
       setChoices([]);
+      const prior=currentPlan(rows);
+      const shortcut=!chosen&&!guide&&reviewShortcut(content,prior);
+      if(shortcut){
+        setInput('');
+        try{await applySelection(shortcut,prior);}
+        catch(e){setInput(content);setNotice('');setError(e.message);if(Number(e.code)===401)onLogin();}
+        return;
+      }
       const prepared=await prepareInstructions(tools,content,assistant,chosen);
       if(controller.signal.aborted)return;
       if(prepared.clear){setAssistant(null);setNotice('已停用本次对话的指令集');return;}
@@ -232,7 +240,6 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         setChoices(prepared.options);setInput(content);setNotice(prepared.notice);
         return;
       }
-      const prior=currentPlan(rows);
       const mode=flow||prior?.suggested||brief?.mode;
       const instruction=prepared.instruction+'\n'+(flow?flowInstruction(flow,cfg):'')+
         selectionInstruction({mode,assets,picker,hasScript:!!(prior||guide)});
@@ -353,8 +360,8 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     {!list&&scanning&&<small>正在检查可用资产…</small>}
     {!list&&notice&&<small role="status">{notice}</small>}
     {error&&<p role="alert">{error}</p>}
-    {!list&&guide&&picker&&<div className="kdl-next">请选择{labels[picker.kind]} <button onClick={()=>{setGuide(null);open(guide.mode,guide.script);}}>去完整制作页补充</button>
-      {picker.kind==='material'&&<button disabled={!assets.material?.length} onClick={()=>start(guide.mode,guide.script)}>选好了，继续</button>}</div>}
+    {!list&&guide&&picker&&<div className="kdl-next">请选择{labels[picker.kind]} <button onClick={()=>{setGuide(null);open(guide.mode,guide.script,'',null,assets,guide.copy);}}>去完整制作页补充</button>
+      {picker.kind==='material'&&<button disabled={!assets.material?.length} onClick={()=>start(guide.mode,guide.script,assets,guide.copy)}>选好了，继续</button>}</div>}
     {!list&&picker&&<div style={{display:"contents"}} inert={busy?true:undefined}><DirectorAssets key={picker.key} request={picker} tools={tools} onLogin={onLogin}
       change={kind=>showAssets([kind])} close={()=>{setPicker(null);setGuide(null);}} assets={assets} save={pickAssets}/></div>}
     {!list&&(hasPicks||assistant)&&<div className="kdl-selected">
@@ -364,7 +371,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     </div>}
     {!list&&<footer><textarea rows={1} ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
       placeholder={picker?'输入「选第2个」或「下一页」':id?'继续修改这条方案…':'输入想法、粘贴原稿，或试试「调取我的数字人」'}
-      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(cfg?.direct&&!picker&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(cfg?.direct&&!picker&&!reviewShortcut(input,plan)&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
       <div className="kdl-send">
         <select aria-label="创作流程" disabled={working||busy} value={flow} onChange={e=>chooseFlow(e.target.value)}>
           <option value="">自动</option>
@@ -378,7 +385,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
           })}
         </select>}
         <span className="kdl-spacer"/>
-        {!guide&&directScript&&!check&&!busy&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
+        {!guide&&directScript&&!check&&!busy&&!reviewShortcut(input,plan)&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
         <button disabled={busy||working||check||!input.trim()} aria-label="发送" title="发送" onClick={()=>send()}>{cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
       </div></footer>}
     <small>限时免费</small></>}

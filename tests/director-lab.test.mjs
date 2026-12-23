@@ -89,3 +89,19 @@ test('only confirmed affordable quotes create a task, never twice',async()=>{
   assert.equal(calls.length,2);
   await assert.rejects(quoteClip(async()=>({ok:true,data:{charged_credits:6,affordable:false}}),payload));
 });
+
+import {reviewShortcut} from '../src/directorLab.js';
+test('existing commentary goes to avatar review without another draft',()=>{
+  const copy='标题：AI不是没规矩，是规矩还没长全\n\n你看最近的变化。\n\n话题：AI法案,生成式AI监管';
+  for(const content of [copy,'<制作稿 类型="oral">'+copy+'</制作稿>']){
+    const plan=productionPlan(content,'根据老陆的指令，进行创作，主题是 AI 法案');
+    assert.equal(plan.title,'AI不是没规矩，是规矩还没长全');
+    assert.equal(plan.script,'你看最近的变化。');
+    assert.equal(plan.topic,'AI法案,生成式AI监管');
+    assert.equal(reviewShortcut('制作数字人混剪视频',plan).mode,'oral');
+    assert.equal(reviewShortcut('制作数字人混剪视频，先改一下开头',plan),null);
+  }
+  assert.equal(reviewShortcut('制作数字人混剪视频',null),null);
+  assert.equal(productionPlan('<制作稿 类型="oral">标题：内容\n正文：测试</制').display,'标题：内容\n正文：测试');
+  assert.equal(productionPlan('<制作稿 类型="oral">标题：内容\n正文：测试').script,'');
+});

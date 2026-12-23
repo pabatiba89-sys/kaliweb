@@ -68,15 +68,48 @@ export function restoreDraft(drafts,target,messages){
 }
 
 export const productionModes={oral:'数字人混剪',mix:'素材混剪',ai:'文生视频',frame:'图生视频',image:'生成图片',music:'音乐与 MV',professional:'形象播报 Pro',materialPackage:'素材成片 Pro',realman:'视频包装'};
+function copyFields(text){
+  const rows=text.replace(/\*\*/g,'').split(/\r?\n/);
+  let title='',topic='',labelled=false;
+  const lines=[];
+  for(const row of rows){
+    const line=row.replace(/^\s*(?:#{1,5}\s+)?/,'');
+    const field=line.match(/^(?:【(标题|话题|标签|正文|文案|口播稿|口播文案)】\s*[:：]?|(标题|话题|标签|正文|文案|口播稿|口播文案)\s*[:：])\s*(.*)$/);
+    if(!field){lines.push(row);continue;}
+    const key=field[1]||field[2];
+    if(key==='标题')title=field[3];
+    else if(key==='话题'||key==='标签')topic=field[3];
+    else{labelled=true;lines.length=0;lines.push(field[3]);}
+  }
+  return {title,topic,script:lines.join('\n').trim(),labelled};
+}
+
 export function productionPlan(text,request=''){
-  const marked=text.match(/<制作稿[^>]*>([\s\S]*?)<\/制作稿>/);
-  const mode=marked?.[0].match(/类型=["']?([a-zA-Z]+)/)?.[1];
+  const visible=text.split('<资产选择>')[0];
+  const marked=visible.match(/<制作稿[^>]*>([\s\S]*?)<\/制作稿>/);
+  const display=visible.replace(/<\/?制作稿[^>]*(?:>|$)/g,'').replace(/<\/?(?:制(?:作)?|资(?:产(?:选)?)?)?$/,'').trim();
+  const mode=marked?.[0].match(/类型\s*=\s*["'“]?([a-zA-Z]+)/)?.[1];
+  const fields=copyFields(display);
+  const structured=!visible.includes('<制作稿')&&(fields.labelled||(fields.topic&&(fields.title||fields.script.length>=40)))&&
+    !/【[单多]选】|请确认|请回复/.test(display);
   const suggested=Object.hasOwn(productionModes,mode)?mode:
-    /包装|加字幕/.test(request)?'realman':/音乐|歌曲|歌词|\bMV\b/i.test(request)?'music':
-    /混剪|素材剪/.test(request)?'mix':/口播|数字人/.test(request)?'oral':
-    /图生视频|照片|图片.*视频/.test(request)?'frame':/生成图片|画一/.test(request)?'image':'ai';
-  const script=(marked?.[1]||'').trim();
-  return {suggested,script,display:marked?text.replace(marked[0],script):text};
+    /包装|加字幕/.test(request)?'realman':/数字人|口播/.test(request)?'oral':
+    /音乐|歌曲|歌词|\bMV\b/i.test(request)?'music':/混剪|素材剪/.test(request)?'mix':
+    /图生视频|照片|图片.*视频/.test(request)?'frame':/生成图片|画一/.test(request)?'image':structured?'oral':'ai';
+  const raw=marked?.[1]?.trim()||'';
+  const script=marked?(['oral','mix','professional','materialPackage'].includes(suggested)?copyFields(raw).script:raw)
+    :structured?fields.script:'';
+  return {suggested,script,display,title:fields.title,topic:fields.topic};
+}
+
+// A bare production action is equivalent to clicking the corresponding make button.
+export function reviewShortcut(content,plan){
+  if(!plan?.script||!['oral','mix','professional','materialPackage'].includes(plan.suggested))return null;
+  const action=content.replace(/\s+/g,'').replace(/^(?:请|帮我|直接|开始|立即|确认|就用这版|用上面的文案)+/,'').replace(/[吧。！!]+$/,'');
+  const match=action.match(/^(?:制作|生成|做成|做)(数字人(?:混剪|口播)?|纯素材混剪|素材混剪)?(?:视频|成片)?$/);
+  if(!match)return null;
+  const mode=match[1]?(match[1].startsWith('数字人')?'oral':'mix'):plan.suggested;
+  return ['oral','mix'].includes(mode)?{action:'review',mode,names:{},random:false}:null;
 }
 
 export function matchRecord(records,job){
