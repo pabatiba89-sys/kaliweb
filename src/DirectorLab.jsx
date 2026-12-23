@@ -1,3 +1,4 @@
+import {nickname,saveSpeaker,restoreSpeakers} from './directorSpeakers.js';
 import {prepareInstructions} from './directorInstructions.js';
 import {resolveSelection,modelSelection,selectionInstruction} from './directorSelection.js';
 import {inspectAssets,currentPlan} from './directorAgent.js';
@@ -14,6 +15,17 @@ import {examples,sendDirector,restoreDraft,productionPlan,productionModes,review
 import './directorLab.css';
 
 export default function DirectorLab({authed,onLogin,scope,tools,authVersion,language}){
+  const [userName,setUserName]=useState(()=>{
+    try{return nickname(JSON.parse(localStorage.getItem('user_info')));}catch{return '';}
+  });
+  useEffect(()=>{
+    if(!authed||userName)return;
+    let active=true;
+    apiFetch('/api/user/info',{timeoutMs:10000}).then(result=>{
+      if(active&&result.ok)setUserName(nickname(result.data));
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[authed,userName]);
   const configKey=scope?'director:flows:1:'+scope:null;
   const [settings,setSettings]=useState(()=>{
     try{return configKey&&JSON.parse(localStorage.getItem(configKey))||{};}catch{return {};}
@@ -159,7 +171,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         stash();
         setInput(restoreDraft(drafts.current,target,messages));
         if(id===null&&check)restoreDraft(drafts.current,null,messages);
-        switchAssets(target);setRows(messages);setId(target);setCheck(false);setList(null);
+        switchAssets(target);setRows(restoreSpeakers(messages,scope,target,data.rounds));setId(target);setCheck(false);setList(null);
       }else{
         setList(data.list||[]);setPage(n);setMore(n*20<Number(data.total));
       }
@@ -220,8 +232,8 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     setNotice('');
     const controller=new AbortController();
     abort.current=controller;
-    let reply='',meta,submitted=false;
-    const render=()=>setRows([...rows,{role:'user',content},{role:'assistant',content:reply,meta}]);
+    let reply='',speaker='系统',meta,submitted=false;
+    const render=()=>setRows([...rows,{role:'user',content},{role:'assistant',speaker,content:reply,meta}]);
     setInput('');render();
     try{
       setChoices([]);
@@ -243,10 +255,13 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       const mode=flow||prior?.suggested||brief?.mode;
       const instruction=prepared.instruction+'\n'+(flow?flowInstruction(flow,cfg):'')+
         selectionInstruction({mode,assets,picker,hasScript:!!(prior||guide)});
+      speaker=prepared.item?.name||'系统';
       submitted=true;
       await sendDirector({instruction,token:getAccessToken(),id,content,signal:controller.signal,
         onText:part=>{reply+=part;render();},
-        onSaved:value=>{setAssistant(prepared.item);setBrief(null);drafts.current.delete(id);meta=value;setId(value.conversation_id);render();}});
+        onSaved:value=>{
+          saveSpeaker(scope,value,prepared.item,rows.filter(r=>r.role==='assistant').length+1);
+          setAssistant(prepared.item);setBrief(null);drafts.current.delete(id);meta=value;setId(value.conversation_id);render();}});
       if(controller.signal.aborted)return;
       const selection=modelSelection(reply);
       const draft=productionPlan(reply,content);
@@ -271,7 +286,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       if(e.code===401)onLogin();
       if(!meta)setInput(content);
       const uncertain=submitted&&(!e.code||[409,404,500].includes(e.code));
-      if(!meta)setRows(reply?[...rows,{role:'user',content},{role:'assistant',content:reply,incomplete:true}]:rows);
+      if(!meta)setRows(reply?[...rows,{role:'user',content},{role:'assistant',speaker,content:reply,incomplete:true}]:rows);
       if(uncertain)setCheck(true);
       setError(meta?'后台已确认保存，请查看历史，不要重复发送。':uncertain?
         '请打开历史对话核对保存状态，避免重复发送。':e.message);
@@ -326,7 +341,9 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       {rows.map((r,i)=>{
         const {suggested,script,display}=productionPlan(r.content.split('<资产选择>')[0].trimEnd(),rows[i-1]?.content);
         const resume=i===rows.length-1&&!script&&plan&&r.content.includes('<资产选择>');
-        return <React.Fragment key={i}>{r.role==='user'?<p className="kdl-user">{r.content}</p>:
+        return <React.Fragment key={i}>
+        <span className="kdl-speaker" data-role={r.role}>{r.role==='user'?(userName||'我'):(r.speaker||'系统')}</span>
+        {r.role==='user'?<p className="kdl-user">{r.content}</p>:
         <article>{display?<DirectorReply key={id+':'+i} text={display}
           active={!script&&!busy&&!r.incomplete&&i===rows.length-1}
           disabled={working||check||!!guide} note={input} materials={assets.material?.length||0}

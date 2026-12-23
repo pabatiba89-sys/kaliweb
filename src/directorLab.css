@@ -140,3 +140,6 @@
 .kdl-report summary{cursor:pointer}
 .kdl-report p{margin:5px 0}
 .kdl-report button{font-size:12px;padding:4px 9px;margin:2px;max-width:100%;overflow-wrap:anywhere}
+.kdl .kdl-speaker{display:block;margin:12px 5px 4px;font-size:12px;font-weight:600;line-height:1.4;color:var(--green-dark);overflow-wrap:anywhere}
+.kdl .kdl-speaker[data-role=user]{text-align:right}
+.kdl .kdl-speaker+.kdl-user{margin-top:0;margin-bottom:12px}
