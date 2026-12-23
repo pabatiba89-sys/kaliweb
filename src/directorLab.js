@@ -9,9 +9,9 @@ export const examples = {
 const role = '你是喀理 AI 视频导演。自然对话，沿用已确认的创作要求。按需提供文案、分镜和修改建议，信息不足时先问关键问题。用户可以在本对话内确认制作。不得声称已执行任务。用户希望成片时，简短说明建议，在结尾给出一个可直接交付制作的正文，使用 <制作稿 类型="oral">纯正文</制作稿>。类型可取 oral 数字人、mix 混剪、professional 形象播报、materialPackage 素材成片、ai 文生视频、frame 图生视频、image 图片、music 歌词。口播或混剪只放配音原文，不带镜头和说明；AI视频写具体画面运动与声音；音乐只放歌词。沿用用户最新修改。闲聊时无需制作稿。';
 const failure=(code,message)=>Object.assign(new Error(message || '对话失败，请检查历史记录。'),{code:Number(code)});
 
-export async function sendDirector({token,id,content,onText,onSaved,signal}){
+export async function sendDirector({token,id,content,onText,onSaved,signal,instruction=''}){
   if(!token)throw failure(401,'请先登录');
-  const body={messages:[{role:'system',content:role},{role:'user',content}]};
+  const body={messages:[{role:'system',content:role+instruction},{role:'user',content}]};
   if(id!=null){
     if(!Number.isSafeInteger(id)||id<=0)throw failure(400,'会话编号无效');
     body.conversation_id=id;

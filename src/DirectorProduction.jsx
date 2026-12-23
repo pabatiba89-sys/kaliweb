@@ -65,9 +65,9 @@ import {apiFetch} from './api.js';
 import {quoteClip} from './directorLab.js';
 import {AI_VIDEO_DEFAULT_MODEL_KEY,buildAIVideoPayload} from './aiVideo.js';
 
-export function QuickClip({script,created,working}){
+export function QuickClip({script,created,working,ratioDefault}){
   const [prompt,setPrompt]=useState(script);
-  const [ratio,setRatio]=useState('9:16');
+  const [ratio,setRatio]=useState(ratioDefault||'9:16');
   const [duration,setDuration]=useState(5);
   const [quote,setQuote]=useState(null);
   const [message,setMessage]=useState('');

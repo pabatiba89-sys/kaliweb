@@ -1,3 +1,4 @@
+import {applyAssets} from './directorAssets.js';
 import { matchRecord } from './directorLab.js';
 import DirectorLab from './DirectorLab.jsx';
 import { trainingAuthText } from './trainingAuth.js';
@@ -2296,7 +2297,7 @@ const lifeMusicService = lifeService({apiFetch, getMusicList, normalizeMusicItem
   getMusicVoiceList, normalizeMusicVoice, requestGeneratedCopy});
 
 function MusicStudioPage({ directorDraft, onDirectorTask, authVersion, onLogin, onOpenLyrics, onOpenBilling }) {
-  const [prefill] = useState(() => directorDraft ? {inputType:"lyrics",form:{...EMPTY_MUSIC_FORM,title:directorDraft.title,lyrics:directorDraft.script}} : takeMusicPrefill());
+  const [prefill] = useState(() => directorDraft ? {inputType:directorDraft.song||'lyrics',form:{...EMPTY_MUSIC_FORM,title:directorDraft.title,lyrics:directorDraft.script,prompt:directorDraft.script,customStyle:directorDraft.song==='instrumental'?directorDraft.script:''}} : takeMusicPrefill());
   const [view, setView] = useState(prefill ? 'create' : 'list');
   const [items, setItems] = useState([]);
   const [page, setPage] = useState(1);
@@ -4293,7 +4294,7 @@ function AIVideoLabPage({ onDirectorTask, authVersion, language, onLogin, onOpen
   useEffect(() => {
     const nextPrompt = textOf(promptDraft?.text);
     if (!promptDraft?.revision || !nextPrompt) return;
-    setForm((current) => ({ ...current, prompt: nextPrompt, ...(promptDraft.source === 'image-story' && promptDraft.imageUrl ? {mode:'first-last-frame',firstFrameUrl:promptDraft.imageUrl,lastFrameUrl:''} : {}) }));
+    setForm((current) => ({ ...current, prompt: nextPrompt, ...(promptDraft.ratio?{aspectRatio:promptDraft.ratio}:{}), ...(promptDraft.source === 'image-story' && promptDraft.imageUrl ? {mode:'first-last-frame',firstFrameUrl:promptDraft.imageUrl,lastFrameUrl:''} : {}) }));
     setQuote(null);
     setQuoteError('');
     setTab('create');
@@ -8221,6 +8222,7 @@ const mergeCreatorMaterials = (...groups) => {
 };
 
 function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionType = 'oral', backLabel = '返回视频管理', onBack, onLogin, onCreated, onChangeProductionType }) {
+  const [compact,setCompact]=useState(Boolean(onDirectorTask&&usePrefill?.compact));
   const [currentProductionType, setCurrentProductionType] = useState(VIDEO_PRODUCTION_TYPES[productionType] ? productionType : 'oral');
   const currentProductionTypeRef = useRef(currentProductionType);
   const getProductionModeSnapshot = useCallback((mode = currentProductionTypeRef.current) => {
@@ -8258,6 +8260,7 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
   const productionScene = creatorConfig.productionScene;
   const initial = useMemo(() => {
     const state = getCreatorInitialState(usePrefill);
+    if(usePrefill?.directorAssets)applyAssets(state,usePrefill.directorAssets,currentProductionType);
     if (!needsHuman) state.selected.human = { id: '', title: '', cover: '' };
     return state;
   }, [usePrefill, needsHuman]);
@@ -8735,7 +8738,7 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
     const activeDraftId = draftIdRef.current;
     const validation = validate(isDraft, submitProductionType);
     if (validation) { setMessage(validation); return; }
-    if(onDirectorTask && !isDraft && !window.confirm('将按所选视频制作规则扣费，确认提交？')) return;
+    if(onDirectorTask && !compact && !isDraft && !window.confirm('将按所选视频制作规则扣费，确认提交？')) return;
     setBusy(isDraft ? 'draft' : 'submit');
     setMessage('');
     let savedUploadCount = 0;
@@ -9051,6 +9054,15 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
     </div>
   );
 
+  if(compact)return <section className="kdl-confirm">
+    <small>确认制作 · {creatorConfig.label}</small>
+    <h2>{form.title}</h2>
+    <div>{[needsHuman&&selected.human.title,selected.voice.title,selected.videoTemplate.title,optionalMedia.useBackgroundMusic?(selected.music.title||'自动配乐'):'无配乐',materials.length+' 段素材','自定义封面关闭'].filter(Boolean).map((v,i)=><span key={i}>{v}</span>)}</div>
+    <textarea aria-label="确认制作文案" value={form.script} disabled={!!busy} onChange={e=>updateForm('script',e.target.value)}/>
+    <p>{message||uploadProgress||'按当前视频制作规则扣费，实际消耗以后台结算为准。'}</p>
+    <button className="outline-button" disabled={!!busy} onClick={()=>setCompact(false)}>高级设置</button>
+    <button className="primary-button" disabled={!!busy||!form.script.trim()} onClick={()=>submit(false)}>{busy?'提交中…':'确认扣费并制作'}</button>
+  </section>;
   return (
     <div className="video-creator-page">
       <header className="video-creator-header"><button className="video-back-button" onClick={onBack} disabled={Boolean(busy)}><ArrowLeft size={18} />{backLabel}</button><div><span>{creatorConfig.eyebrow}</span><h1>{usePrefill ? `继续制作${creatorConfig.title}` : `制作${creatorConfig.title}`}</h1><p>{isCustomMixcut ? '按新的包装混剪接口组合声音、分镜素材和包装规则。' : isMixed ? '填写内容并组合声音、混剪剪辑模板、封面和素材，提交后进入混剪制作队列。' : '填写内容并组合数字人、声音、包装和素材，提交后进入视频制作队列。'}</p></div><div className="video-creator-progress"><span className="is-done"><Check size={14} />内容</span><i /><span className="is-done"><Check size={14} />配置</span><i /><span>提交</span></div></header>
@@ -15368,6 +15380,43 @@ function directorReceipt(result,mode,title){
 }
 
 const directorTools={
+  async assets(kind,{page,cursor}){
+    const paths={human:'/api/aihuman/list',voice:'/api/ai-voice/list',music:'/api/music/generated',
+      material:'/api/material/list',videoTemplate:'/api/shanjian/video-templates',mixTemplate:'/api/shanjian/video-templates'};
+    const template=kind==='videoTemplate'||kind==='mixTemplate';
+    const size=template?TEMPLATE_PAGE_SIZE:kind==='material'?MATERIAL_PAGE_SIZE:50;
+    const params={page,page_size:size,pageSize:size};
+    if(template){
+      params.scene=VIDEO_PRODUCTION_TYPES[kind==='mixTemplate'?'mix':'oral'].templateScene;
+      if(cursor)params.sid=cursor;
+    }
+    if(kind==='material'){
+      params.limit=size;params.include_total=0;
+      if(cursor)params.start_cursor=cursor;
+    }
+    const r=await apiFetch(paths[kind],{params,timeoutMs:15000});
+    if(!r.ok)throw Object.assign(Error(r.message||'资产读取失败'),{code:Number(r.raw?.code||r.status)});
+    let raw=getCreatorPayloadList(r),items;
+    if(kind==='human')items=raw.map(normalizeHuman).filter(x=>x.id&&!['processing','failed'].includes(x.status.key));
+    if(kind==='voice'){
+      const voices=getVoiceItems(r);
+      if(voices.length)raw=voices;
+      items=raw.map(normalizeVoiceAsset).filter(x=>x.id&&!['processing','failed'].includes(x.status.key));
+    }
+    if(kind==='music'){
+      raw=getMusicList(r);
+      items=raw.map(normalizeMusicItem).flatMap(x=>x.tracks.length?x.tracks.map(t=>({...t,title:t.title||x.title})):
+        [{id:x.id,title:x.title,audioUrl:x.audioUrl}]).filter(x=>x.audioUrl);
+    }
+    if(template)items=raw.map((x,i)=>normalizeTemplate(x,i,kind==='mixTemplate'?'混剪剪辑模板':'视频包装'));
+    if(kind==='material'){
+      raw=toList(r.data);
+      items=raw.map(normalizeMaterial).filter(x=>x.type==='video'&&x.url);
+    }
+    const total=Number(r.data?.total||r.raw?.total);
+    return {items,cursor:template?getTemplateNextCursor(r):kind==='material'?getMaterialNextCursor(r):null,
+      more:template?getTemplateHasMore({result:r,cursor:cursor||'',list:raw,page}):kind==='material'?raw.length>0:total>0?page*size<total:raw.length>=size};
+  },
   VideoCreatorPage,AIVideoLabPage,MusicStudioPage,ImageStudioPage,AIVideoPackagingPage,PublicInfoPage,
   async inspect(job){
     if(job.mode==='music')return lifeMusicService.lookup(job.track,job.taskId);
