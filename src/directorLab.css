@@ -136,3 +136,7 @@
   .kdl .kdl-direct svg{display:none}
   .kdl header button{padding:5px;font-size:11px}
 }
+.kdl-report{font-size:13px;color:var(--green-dark);margin-top:6px}
+.kdl-report summary{cursor:pointer}
+.kdl-report p{margin:5px 0}
+.kdl-report button{font-size:12px;padding:4px 9px;margin:2px;max-width:100%;overflow-wrap:anywhere}

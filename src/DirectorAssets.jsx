@@ -9,7 +9,13 @@ export default function DirectorAssets({tools,request,change,assets,save,onLogin
   const [more,setMore]=useState(false);
   const [loading,setLoading]=useState(false);
   const next=useRef({page:1}),locked=useRef(false),alive=useRef(true);
-  const visible=items.filter(x=>[x.title,x.meta,...(x.tags||[])].join(' ').toLowerCase().includes(filter.trim().toLowerCase()));
+  const visible=items.filter(x=>{
+    const term=filter.trim().toLowerCase();
+    const gender=String(x.meta||'').split(' · ')[0].toLowerCase();
+    if(kind==='voice'&&['女','男'].includes(term)&&['female','male','女','男','女声','男声'].includes(gender))
+      return term==='女'?['female','女','女声'].includes(gender):['male','男','男声'].includes(gender);
+    return [x.title,x.meta,...(x.tags||[])].join(' ').toLowerCase().includes(term);
+  });
   const selected=kind==='material'?assets.material||[]:[assets[kind]].filter(Boolean);
   function choose(item){save(chooseAsset(assets,kind,item));setNotice('');}
   async function load(){
