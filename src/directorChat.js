@@ -15,7 +15,7 @@ async function verifyLogin(request, origin) {
   try {
     const response = await fetch(origin + '/api/user/info', {
       headers: { Authorization: authorization, Accept: 'application/json' },
-      redirect: 'error', signal: AbortSignal.timeout(15000),
+      redirect: 'manual', signal: AbortSignal.timeout(15000),
     });
     if (response.status === 401) return 401;
     if (!response.ok) return 503;
@@ -42,7 +42,7 @@ export async function directorChat(request, env, origin) {
       (project !== null && !validPlan({reply:'ok',project})) || JSON.stringify(project).length > 12000) return json(400);
   try {
     const response = await fetch(endpoint, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45000),
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(45000),
       headers: { Authorization: 'Bearer ' + env.DASHSCOPE_API_KEY, 'Content-Type':'application/json' },
       body: JSON.stringify({
         model: env.DIRECTOR_MODEL || 'qwen-flash', enable_thinking:false, max_tokens:1800,
