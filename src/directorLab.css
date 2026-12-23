@@ -49,22 +49,6 @@
 .kdl-logo{width:34px;height:34px;border-radius:11px;background:#0d3735;color:#69f5c1}
 .kdl header button+button{margin-left:0}
 .kdl-feed{min-height:0;padding:0 2px}
-.kdl-stage{box-sizing:border-box;position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:center;height:100%;min-height:245px;padding:clamp(20px,4vw,52px);border-radius:26px;color:#ecfffa;background:radial-gradient(ellipse at 80% 40%,#137566 0,transparent 54%),linear-gradient(118deg,#071821,#0c3737 80%)}
-.kdl-stage:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#89ffe810 1px,transparent 1px),linear-gradient(90deg,#89ffe810 1px,transparent 1px);background-size:38px 38px;mask-image:linear-gradient(100deg,transparent,#000);z-index:-2}
-.kdl-caption span{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.21em;color:#8dffce}
-.kdl-caption h2{color:white;font-size:clamp(31px,4.3vw,60px);letter-spacing:-.04em;line-height:1.18;margin:14px 0}
-.kdl-caption p{font-size:15px;color:#d0eae7;margin:0}
-.kdl-lens{position:absolute;right:3%;top:48%;width:41%;aspect-ratio:1;transform:translateY(-50%) rotate(-17deg);border-radius:50%;z-index:-1;background:repeating-conic-gradient(#a0ffea85 0deg .35deg,transparent .35deg 3deg),#072a2d;box-shadow:0 0 72px #19f4b83d,inset 0 0 18px #50f1dc}
-.kdl-lens:before,.kdl-lens:after,.kdl-lens i,.kdl-lens b{content:"";position:absolute;border-radius:50%}
-.kdl-lens:before{inset:5%;background:repeating-radial-gradient(circle,#0c2330 0 3px,#22545a 4px,#061d2b 6px);border:2px solid #65dfc7}
-.kdl-lens i{inset:14%;background:repeating-conic-gradient(from 30deg,#061e2b 0deg,#228e7e 42deg,#67ddad 44deg,#112a35 45deg);animation:kdl-turn 42s linear infinite}
-.kdl-lens b{inset:24%;background:radial-gradient(ellipse at 30% 20%,#99ffe2 0,transparent 6%),radial-gradient(circle at 60% 75%,#303a87,transparent 40%),radial-gradient(circle,#010713 32%,#003337 49%,#0e836b 60%,#020e20 73%);box-shadow:0 0 0 8px #07232a,0 0 0 10px #40d6ae}
-.kdl-lens:after{inset:27%;background:linear-gradient(145deg,#adfff870 4%,transparent 37% 66%,#95ffe421)}
-@keyframes kdl-turn{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.kdl-lens i{animation:none}}
-.kdl-samples{display:flex;flex-wrap:wrap;gap:6px;margin-top:24px;max-width:62%}
-.kdl-samples button{background:#082328a8;color:#dcfbf4;border-color:#b7fff338;font-size:12px;padding:6px 10px}
-.kdl-samples button:hover{background:#14524f}
 .kdl-dock{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .kdl-dock button{padding:11px 4px;border-radius:13px;font-size:14px}
 .kdl-dock svg{color:var(--green-dark)}
@@ -86,11 +70,8 @@
 .kdl{height:calc(100dvh - 105px);gap:8px;min-height:555px}
 .kdl-dock{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .kdl-dock button{padding:7px 2px;font-size:12px}
-.kdl-lens{width:66%;right:-24%;opacity:.55}
-.kdl-samples{max-width:100%;margin-top:18px}
 .kdl header{font-size:14px;gap:5px}
 .kdl header button{padding:6px 8px;font-size:12px}
-.kdl-caption p{max-width:72%;font-size:13px}
 .kdl>small{font-size:11px}
 }
 .kdl-flows{display:flex;gap:4px;flex:none;overflow:auto;padding:4px;border-radius:15px;background:#60848112}
@@ -140,6 +121,25 @@
 .kdl-report summary{cursor:pointer}
 .kdl-report p{margin:5px 0}
 .kdl-report button{font-size:12px;padding:4px 9px;margin:2px;max-width:100%;overflow-wrap:anywhere}
-.kdl .kdl-speaker{display:block;margin:12px 5px 4px;font-size:12px;font-weight:600;line-height:1.4;color:var(--green-dark);overflow-wrap:anywhere}
-.kdl .kdl-speaker[data-role=user]{text-align:right}
+.kdl .kdl-speaker{display:flex;align-items:center;gap:5px;margin:12px 5px 4px;font-size:12px;font-weight:600;line-height:1.4;color:var(--green-dark);overflow-wrap:anywhere}
+.kdl .kdl-speaker[data-role=user]{flex-direction:row-reverse;text-align:right}
 .kdl .kdl-speaker+.kdl-user{margin-top:0;margin-bottom:12px}
+
+.kdl-welcome{container-type:inline-size;text-align:center;width:100%;margin:auto;box-sizing:border-box;padding:16px 3px}
+.kdl-feed:has(>.kdl-welcome){display:flex;flex-direction:column}
+.kdl-welcome h2{font-size:clamp(23px,3vw,36px);line-height:1.25;margin:0}
+.kdl-welcome p{font-size:14px;color:#48665f;margin:8px 0 20px}
+.kdl-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.kdl-cards button{display:flex;flex-direction:column;align-items:center;text-align:left;background:white;padding:14px 12px 18px;gap:6px;box-shadow:0 4px 12px #10453408}
+.kdl-cards img{width:100%;height:clamp(68px,12vh,114px);object-fit:contain}
+.kdl-cards strong{font-size:16px}
+.kdl-cards span{color:#45645d;font-size:13px;line-height:1.6}
+.kdl-cards button:is(:hover,:focus-visible,[aria-pressed=true]){border-color:#138565;box-shadow:0 0 0 1px #138565,0 6px 16px #10453412}
+.kdl-welcome>button{margin-top:20px;background:#116d59;color:white}
+@container(max-width:740px){
+  .kdl-cards{grid-template-columns:1fr;gap:6px}
+  .kdl-cards button{display:grid;grid-template-columns:50px 1fr;gap:0 10px;padding:7px 10px;border-radius:12px}
+  .kdl-cards img{grid-row:span 2;height:48px}
+  .kdl-cards strong{font-size:14px}
+  .kdl-cards span{font-size:12px}
+}

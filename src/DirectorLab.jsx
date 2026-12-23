@@ -9,7 +9,7 @@ import DirectorAssets from './DirectorAssets.jsx';
 import {labels,chooseAsset,readyMode} from './directorAssets.js';
 import {Job,ProductionPanel,QuickClip} from './DirectorProduction.jsx';
 import React,{useState,useRef,useEffect} from 'react';
-import {ArrowUp,Clapperboard,Plus,History,Play} from 'lucide-react';
+import {Bot,BookOpen,UserRound,ArrowUp,Clapperboard,Plus,History,Play} from 'lucide-react';
 import {apiFetch,getAccessToken} from './api.js';
 import {examples,sendDirector,restoreDraft,productionPlan,productionModes,reviewShortcut} from './directorLab.js';
 import './directorLab.css';
@@ -140,7 +140,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   const drafts=useRef(new Map());
   const feed=useRef(null), lock=useRef(false), abort=useRef(null);
   useEffect(()=>()=>abort.current?.abort(),[]);
-  useEffect(()=>{if(feed.current)feed.current.scrollTop=feed.current.scrollHeight;},[rows,busy]);
+  useEffect(()=>{if(feed.current)feed.current.scrollTop=rows.length?feed.current.scrollHeight:0;},[rows,busy]);
   function begin(){
     if(lock.current)return false;
     lock.current=true;setBusy(true);setError('');return true;
@@ -292,9 +292,28 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         '请打开历史对话核对保存状态，避免重复发送。':e.message);
     }finally{setScanning(false);end();}
   }
-  if(!authed)return <section className="kdl"><div className="kdl-intro">
-    <h2>AI 导演实验室</h2><button onClick={onLogin}>登录后开始创作</button>
-  </div></section>;
+  function quickStart(key){
+    chooseFlow(key);
+    if(!input.trim()||Object.values(examples).includes(input))setInput(examples[key]);
+    if(!authed)return onLogin();
+    composer.current?.focus();
+  }
+  const welcome=!rows.length&&!picker&&!list&&<div className="kdl-welcome">
+    <h2>{authed?'今天想创作什么？':'AI 导演实验室'}</h2>
+    <p>{!authed?'选择一种创作方式，登录后开始体验。':
+      input.trim()&&!Object.values(examples).includes(input)?'选择创作方式会保留你写好的内容。':
+      '点击卡片，把示例改成你的想法，再发送给 AI。'}</p>
+    <div className="kdl-cards">{Object.entries(examples).map(([key,text])=>{
+      const icon={oral:'digital-human',mix:'smart-video',ai:'ai-video',image:'ai-image',music:'voice-clone'}[key];
+      return <button type="button" key={key} disabled={busy||working||check} aria-pressed={flow===key} onClick={()=>quickStart(key)}>
+        <img src={'/yixiu-assets/'+icon+'.png'} alt=""/>
+        <strong>{flows[key].name}</strong>
+        <span>{text}</span>
+      </button>;
+    })}</div>
+    {!authed&&<button onClick={onLogin}>登录后开始创作</button>}
+  </div>;
+  if(!authed)return <section className="kdl">{welcome}</section>;
   function results(after){
     return jobs.filter(j=>j.conversation===id&&Math.min(j.after,rows.length)===after).slice().reverse().map(j=>
       <Job key={j.key} job={j} tools={tools} open={open} update={next=>setJobs(old=>old.map(x=>x.key===next.key?next:x))}/>);
@@ -328,21 +347,15 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       <button disabled={busy||page===1} onClick={()=>history(page-1)}>上一页</button>
       <button disabled={busy||!more} onClick={()=>history(page+1)}>下一页</button>
     </div>:<div ref={feed} className="kdl-feed" aria-live="polite">
-      {!rows.length&&!picker&&<div className="kdl-stage">
-        <div className="kdl-lens" aria-hidden="true"><i/><b/></div>
-        <div className="kdl-caption"><span>KALI　/　DIRECTOR</span>
-          <h2>{flow?flows[flow].name:"今天想拍什么？"}</h2>
-          <p>{flow?flows[flow].hint:"说个想法，或者直接贴入口播稿。"}</p>
-        </div>
-        <div className="kdl-samples">{Object.entries(examples).filter(([k])=>!flow||k===({oral:"数字人",music:"音乐MV",image:"图片",mix:"素材混剪",ai:"AI视频"})[flow]).map(([k,v])=>
-          <button disabled={busy||working} key={k} onClick={()=>{setInput(v);composer.current?.focus();}}>{k}示例</button>)}</div>
-      </div>}
+      {welcome}
       {results(0)}
       {rows.map((r,i)=>{
         const {suggested,script,display}=productionPlan(r.content.split('<资产选择>')[0].trimEnd(),rows[i-1]?.content);
         const resume=i===rows.length-1&&!script&&plan&&r.content.includes('<资产选择>');
         return <React.Fragment key={i}>
-        <span className="kdl-speaker" data-role={r.role}>{r.role==='user'?(userName||'我'):(r.speaker||'系统')}</span>
+        <span className="kdl-speaker" data-role={r.role}>
+          {r.role==='user'?<UserRound size={15}/>:r.speaker&&r.speaker!=='系统'?<BookOpen size={15}/>:<Bot size={15}/>}
+          {r.role==='user'?(userName||'我'):(r.speaker||'系统')}</span>
         {r.role==='user'?<p className="kdl-user">{r.content}</p>:
         <article>{display?<DirectorReply key={id+':'+i} text={display}
           active={!script&&!busy&&!r.incomplete&&i===rows.length-1}
