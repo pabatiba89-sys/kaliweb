@@ -25,39 +25,45 @@ export function ProductionPanel({draft,tools,authVersion,language,onLogin,close,
 }
 
 export function Job({job,tools,update,open}){
-  const [attempt,setAttempt]=useState(0);
+  const [refreshing,setRefreshing]=useState(false);
   const [notice,setNotice]=useState('');
-  const handler=useRef(update);
-  handler.current=update;
+  const pending=useRef(false);
+  const mounted=useRef(false);
   const trackable=!!(job.taskId||job.recordId||job.track?.audioId);
   useEffect(()=>{
-    if(!trackable||job.url||job.failed)return;
-    let active=true,timer,count=0;
-    async function read(){
-      try{
-        const item=await tools.inspect(job);
-        if(!active)return;
-        if(item?.status?.key==='failed'){
-          handler.current({...job,failed:item.failureReason||item.failReason||item.error||'制作失败'});return;
-        }
-        if(item?.videoUrl){handler.current({...job,url:item.videoUrl});return;}
+    mounted.current=true;
+    return ()=>{mounted.current=false;};
+  },[]);
+  async function refresh(){
+    if(pending.current||!trackable||job.url||job.failed)return;
+    pending.current=true;
+    setRefreshing(true);
+    try{
+      const item=await tools.inspect(job);
+      if(!mounted.current)return;
+      if(item?.status?.key==='failed'){
+        update({...job,failed:item.failureReason||item.failReason||item.error||'制作失败'});
+      }else if(item?.videoUrl){
+        update({...job,url:item.videoUrl});
+      }else{
         setNotice(item?.status?.label||'等待后台更新');
-      }catch(e){if(active)setNotice(e.message);}
-      if(!active)return;
-      if(++count<50)timer=setTimeout(read,12000);
-      else setNotice('自动查询已暂停，请手动刷新');
+      }
+    }catch(e){
+      if(mounted.current)setNotice(e.message||'查询失败，请稍后手动刷新');
+    }finally{
+      pending.current=false;
+      if(mounted.current)setRefreshing(false);
     }
-    timer=setTimeout(read,attempt?0:2000);
-    return ()=>{active=false;clearTimeout(timer);};
-  },[job,attempt,tools,trackable]);
+  }
   return <article className="kdl-result">
     <small>{productionModes[job.mode]} · {job.title}</small>
     {job.url?<><video controls playsInline preload="metadata" src={job.url}/>
       <a href={job.url} target="_blank" rel="noreferrer" download>打开或下载视频</a>
       <button onClick={()=>open('realman','', '',{videoUrl:job.url,title:job.title})}>加字幕与包装</button></>:
     job.failed?<p role="alert">{job.failed}</p>:!trackable?<p>已提交，后台未返回任务编号。请在制作记录核对，勿重复提交。</p>:
-    <><p>{notice||'已提交，等待成片'} · {job.taskId||job.recordId||job.track.audioId}</p>
-      <button onClick={()=>setAttempt(n=>n+1)}>刷新进度</button></>}
+    <><p role="status">{notice||'已提交，等待成片'} · {job.taskId||job.recordId||job.track.audioId}</p>
+      <button disabled={refreshing} onClick={refresh}>{refreshing?'查询中…':'刷新进度'}</button>
+      <small>可稍后手动刷新，或等待系统通知</small></>}
   </article>;
 }
 
