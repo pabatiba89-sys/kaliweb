@@ -1,5 +1,5 @@
-import {resolveSelection,needsInterpretation,modelSelection,selectionInstruction} from './directorSelection.js';
-import {command,detectFlow,inspectAssets,direction,currentPlan} from './directorAgent.js';
+import {resolveSelection,modelSelection,selectionInstruction} from './directorSelection.js';
+import {inspectAssets,currentPlan} from './directorAgent.js';
 import DirectorReply from './DirectorReply.jsx';
 import FlowSettings from './DirectorFlowSettings.jsx';
 import {flows,buildSettings,flowSteps,missingSteps,flowInstruction} from './directorFlows.js';
@@ -155,107 +155,91 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       }
     }catch(e){setError(e.message);}finally{end();}
   }
-  async function applySelection(batch,fromModel=false){
-    const plan=currentPlan(rows);
+  async function applySelection(batch,plan){
     const prior=guide?.mode||modeForFlow||plan?.suggested||brief?.mode;
-    const batchMode=batch.names.human||batch.names.videoTemplate?'oral':
-      batch.names.mixTemplate||prior==='mix'||detectFlow(batch.request)==='mix'?'mix':'oral';
+    if(batch.action==='undo'){
+      if(previous.current)remember(previous.current);
+      else setNotice('没有可恢复的选择');
+      return;
+    }
+    if(batch.action==='list'){
+      const key=batch.kind==='template'?(prior==='mix'?'mixTemplate':'videoTemplate'):batch.kind;
+      showAssets([key],batch.query||'');
+      return;
+    }
+    if(batch.action==='close'){setPicker(null);setGuide(null);return;}
+    if(['more','pick'].includes(batch.action)){
+      if(!picker){setNotice('请先打开资产列表');return;}
+      setPicker({...picker,index:batch.index,more:batch.action==='more',action:crypto.randomUUID()});
+      return;
+    }
+    const script=guide?.script||plan?.script;
+    const hasRules=batch.random||Object.keys(batch.names).length>0;
+    if(!hasRules&&!batch.mode&&!['oral','mix'].includes(prior)){
+      if(script)start(prior,script);
+      else setNotice('请先提供原稿或生成制作稿');
+      return;
+    }
+    const batchMode=batch.mode||(batch.names.human||batch.names.videoTemplate?'oral':
+      batch.names.mixTemplate||prior==='mix'?'mix':'oral');
     const config=preferences(batchMode);
     setPicker(null);
     setNotice('正在匹配指定资产…');
     const {next,issues,selected}=await resolveSelection(tools.assets,batch,config,assets);
-    remember(next);
+    if(hasRules||selected.length)remember(next);
     setFlow(batchMode);
     setBrief(null);
-    setNotice(selected.length?'已选择'+selected.join('、')+' · 可说“换回刚才的”恢复':'');
+    setNotice(selected.length?'已选择'+selected.join('、'):'');
     const blocking=issues.filter(x=>x.key!=='music'||batch.names.music||config.music==='pick');
-    if(issues.length) setNotice(issues.map(x=>x.message).join('，')+(blocking.length?'':'，配乐由制作端自动匹配'));
+    if(issues.length)setNotice(issues.map(x=>x.message).join('，')+(blocking.length?'':'，配乐由制作端自动匹配'));
     if(blocking.length){
       const key=blocking[0].key;
-      showAssets([key],batch.names[key]==='随机'?'':batch.names[key]||'');
-      if(!fromModel)setInput(batch.request);
+      const rule=batch.names[key];
+      showAssets([key],typeof rule==='string'&&rule!=='随机'?rule:rule?.query||'');
       return;
     }
-    setInput('');
     setGuide(null);
-    if(!batch.request&&!fromModel){
-      const script=guide?.script||plan?.script;
-      if(script&&(guide||batch.make||batch.random)&&['oral','mix','professional','materialPackage'].includes(guide?.mode||plan?.suggested)){
-        start(batchMode,script,next);
-      }else if(!script)setNotice(old=>old+' · 请粘贴原稿或告诉我视频主题');
-      return;
+    if(!script)setNotice(old=>[old,'请粘贴原稿或告诉我视频主题'].filter(Boolean).join(' · '));
+    else if((guide||batch.action==='review'||batch.random)&&['oral','mix','professional','materialPackage'].includes(plan?.suggested||guide?.mode)){
+      start(batchMode,script,next);
     }
-    return {next,batchMode};
   }
-  async function send(forceChat=false,message=input){
-    let content=message.trim();
-    if(!content||check||working||lock.current)return;
-    const intent=!forceChat&&command(content,picker);
-    let picks=assets,batchMode='';
+  async function send(message=input){
+    const content=message.trim();
+    if(!content||check||working||!begin())return;
     setNotice('');
-    if(intent?.selection){
-      if(!begin())return;
-      const batch=intent.selection;
-      try{
-        const result=await applySelection(batch);
-        if(!result)return;
-        picks=result.next;
-        batchMode=result.batchMode;
-        content=batch.request;
-      }catch(e){
-        setNotice('');
-        if(Number(e.code)===401)onLogin();
-        else setError('资产查询失败，请重试');
-        return;
-      }finally{end();}
-    }else if(intent){
-      setInput(guide&&cfg?.direct?guide.script:'');setError('');
-      if(intent.make){
-        const plan=currentPlan(rows);
-        if(guide)start(guide.mode,guide.script);
-        else if(plan)start(modeForFlow||plan.suggested,plan.script);
-        else setError('还没有可制作的定稿。请先生成制作稿或粘贴原稿。');
-      }else if(intent.undo){
-        if(previous.current)remember(previous.current);
-        else setError('本次对话还没有可以恢复的选择。');
-      }else if(intent.close){setGuide(null);setPicker(null);}
-      else if(intent.kinds)showAssets(intent.kinds,intent.keyword);
-      else setPicker(({kind,kinds,key,keyword})=>({kind,kinds,key,keyword,...intent,action:crypto.randomUUID()}));
-      return;
-    }
-    const interpret=!batchMode&&!forceChat&&needsInterpretation(content);
-    if(!interpret&&!batchMode&&guide){setError('请先完成当前资产选择，或收起后继续。');return;}
-    if(!interpret&&!batchMode&&cfg?.direct&&!forceChat){start(modeForFlow,content);return;}
-    if(!begin())return;
-    setPicker(null);
     const controller=new AbortController();
     abort.current=controller;
     let reply='',meta,submitted=false;
     const render=()=>setRows([...rows,{role:'user',content},{role:'assistant',content:reply,meta}]);
     setInput('');render();
     try{
-      const informational=/^(?:请问|为什么|什么是|如何|怎么)|有什么区别|分析一下/.test(content);
-      const mode=batchMode||flow||(informational?'':detectFlow(content)||brief?.mode||currentPlan(rows)?.suggested||'');
-      const prefs=preferences(mode);
-      const query=[content,...rows.filter(r=>r.role==='user').slice(-2).map(r=>r.content)].join(' ').slice(0,2400);
-      let report={hints:{},summary:''};
-      if(mode==='oral'||mode==='mix'){
-        setScanning(true);
-        report=await inspectAssets(tools.assets,prefs,picks,query,controller.signal);
-        if(controller.signal.aborted)return;
-        setScanning(false);
-      }
-      const nextBrief={mode,...report};
+      const prior=currentPlan(rows);
+      const mode=flow||prior?.suggested||brief?.mode;
+      const instruction=(flow?flowInstruction(flow,cfg):'')+
+        selectionInstruction({mode,assets,picker,hasScript:!!(prior||guide)});
       submitted=true;
-      await sendDirector({instruction:(flows[mode]?flowInstruction(mode,prefs):'')+direction(mode,report.summary,query)+(interpret?selectionInstruction:""),token:getAccessToken(),id,content,signal:controller.signal,
+      await sendDirector({instruction,token:getAccessToken(),id,content,signal:controller.signal,
         onText:part=>{reply+=part;render();},
-        onSaved:value=>{setBrief(nextBrief);drafts.current.delete(id);meta=value;setId(value.conversation_id);render();}});
-      if(interpret&&!controller.signal.aborted){
-        const selection=modelSelection(reply,content);
-        if(selection){
-          try{await applySelection(selection,true);}
-          catch(e){setNotice('对话已保存，资产选择失败，请重试选择。');if(Number(e.code)===401)onLogin();}
-        }else if(reply.includes('<资产选择>'))setNotice('选择条件不明确，未更改资产。');
+        onSaved:value=>{setBrief(null);drafts.current.delete(id);meta=value;setId(value.conversation_id);render();}});
+      if(controller.signal.aborted)return;
+      const selection=modelSelection(reply);
+      const draft=productionPlan(reply,content);
+      if(selection){
+        try{await applySelection(selection,draft.script?draft:prior);}
+        catch(e){setNotice('对话已保存，资产选择失败，请重试选择。');if(Number(e.code)===401)onLogin();}
+      }else if(reply.includes('<资产选择>'))setNotice('选择条件不明确，未更改资产。');
+      else if(draft.script){
+        setPicker(null);setGuide(null);
+        const route=flow||draft.suggested;
+        if(route==='oral'||route==='mix'){
+          setScanning(true);
+          const report=await inspectAssets(tools.assets,preferences(route),assets,content,controller.signal).catch(e=>{
+            if(Number(e.code)===401)onLogin();
+            return {hints:{},summary:'资产检查未完成'};
+          });
+          if(!controller.signal.aborted)setBrief({mode:route,...report});
+        }
       }
     }catch(e){
       if(controller.signal.aborted)return;
@@ -275,7 +259,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     return jobs.filter(j=>j.conversation===id&&Math.min(j.after,rows.length)===after).slice().reverse().map(j=>
       <Job key={j.key} job={j} tools={tools} open={open} update={next=>setJobs(old=>old.map(x=>x.key===next.key?next:x))}/>);
   }
-  const assetCommand=command(input,picker);
+
 
 
   const plan=currentPlan(rows);
@@ -321,13 +305,13 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         <article>{display?<DirectorReply key={id+':'+i} text={display}
           active={!script&&!busy&&!r.incomplete&&i===rows.length-1}
           disabled={working||check||!!guide} note={input} materials={assets.material?.length||0}
-          openAssets={()=>showAssets(['material'])} confirm={message=>send(true,message)}/>:scanning?'正在检查可用资产…':busy?'正在构思…':''}
+          openAssets={()=>showAssets(['material'])} confirm={message=>send(message)}/>:busy?'正在构思…':r.content.includes('<资产选择>')?'资产操作':' '}
           {resume&&!busy&&<button className="kdl-make" disabled={working} onClick={()=>start(modeForFlow||plan.suggested,plan.script)}>继续制作上一版稿件</button>}
           {r.incomplete&&<small>回复未完成，保存状态未确认</small>}
           {r.meta&&<small>第 {r.meta.round_no} 轮 · 消耗 {r.meta.credits_used} 积分 · 剩余 {r.meta.credits_remaining} 积分</small>}
           {!busy&&!r.incomplete&&i===rows.length-1&&brief?.summary&&<details className="kdl-report">
             <summary>{flows[activeMode]?.name||'本轮资产'} · {pending.length?'还需选择'+pending.map(k=>labels[k]).join('、'):'查看资产检查结果'}{suggestions.length?' · 有推荐':''}</summary>
-            <p>生成前检查 · {brief.summary}</p>
+            <p>资产检查 · {brief.summary}</p>
             {suggestions.map(([k,item])=><button key={k} disabled={working||!!guide} onClick={()=>remember({...assets,[k]:item})}>
               选用{labels[k]} · {(Array.isArray(item)?item[0]:item).title}</button>)}
             {suggestions.length>1&&<button disabled={working||!!guide} onClick={()=>remember({...assets,...Object.fromEntries(suggestions)})}>采用全部推荐</button>}
@@ -346,19 +330,20 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       <button disabled={busy||working} onClick={()=>history(1,id)}>{id?'重新读取当前会话':'核对最近对话'}</button>
       {input&&<button disabled={busy||working} onClick={()=>{if(confirm('请先核对后台历史。若已保存，再发会再次扣分。确认恢复编辑？')){setCheck(false);setError('');}}}>恢复编辑</button>}
     </div>}
+    {!list&&scanning&&<small>正在检查可用资产…</small>}
     {!list&&notice&&<small role="status">{notice}</small>}
     {error&&<p role="alert">{error}</p>}
     {!list&&guide&&picker&&<div className="kdl-next">请选择{labels[picker.kind]} <button onClick={()=>{setGuide(null);open(guide.mode,guide.script);}}>去完整制作页补充</button>
       {picker.kind==='material'&&<button disabled={!assets.material?.length} onClick={()=>start(guide.mode,guide.script)}>选好了，继续</button>}</div>}
-    {!list&&picker&&<DirectorAssets key={picker.key} request={picker} tools={tools} onLogin={onLogin}
-      change={kind=>showAssets([kind])} close={()=>{setPicker(null);setGuide(null);}} assets={assets} save={pickAssets}/>}
+    {!list&&picker&&<div style={{display:"contents"}} inert={busy?true:undefined}><DirectorAssets key={picker.key} request={picker} tools={tools} onLogin={onLogin}
+      change={kind=>showAssets([kind])} close={()=>{setPicker(null);setGuide(null);}} assets={assets} save={pickAssets}/></div>}
     {!list&&hasPicks&&<div className="kdl-selected">
       {Object.entries(assets).flatMap(([kind,value])=>(Array.isArray(value)?value:[value]).filter(Boolean).map(x=>
         <button key={kind+':'+(x.audioId||x.id||x.url)} title="点击移除" disabled={busy||working} onClick={()=>remember(chooseAsset(assets,kind,x))}>{labels[kind]} · {x.title} ×</button>))}
     </div>}
     {!list&&<footer><textarea rows={1} ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
       placeholder={picker?'输入「选第2个」或「下一页」':id?'继续修改这条方案…':'输入想法、粘贴原稿，或试试「调取我的数字人」'}
-      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();send();}}}/>
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(cfg?.direct&&!picker&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
       <div className="kdl-send">
         <select aria-label="创作流程" disabled={working||busy} value={flow} onChange={e=>chooseFlow(e.target.value)}>
           <option value="">自动</option>
@@ -372,10 +357,10 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
           })}
         </select>}
         <span className="kdl-spacer"/>
-        {!guide&&!assetCommand&&directScript&&!check&&!busy&&!cfg?.direct&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{flow?'用原稿制作':directMode==='mix'?'原稿混剪':'原稿口播'}</button>}
-        <button disabled={busy||working||check||!input.trim()} aria-label="发送" title="发送" onClick={()=>send()}>{assetCommand?.selection?.request?'选择并发给 AI':assetCommand?'免费执行':needsInterpretation(input)?'AI 识别 · 1 分':cfg?.direct?'下一步':null}<ArrowUp size={17}/></button>
+        {!guide&&directScript&&!check&&!busy&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'原稿口播'}</button>}
+        <button disabled={busy||working||check||!input.trim()} aria-label="发送" title="发送" onClick={()=>send()}>{cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
       </div></footer>}
-    <small>查资产不扣对话积分 · AI 对话每轮 1 分，需至少 2 分 · 制作另计</small></>}
+    <small>手动选资产免费 · 发给 AI 每轮 1 分，需至少 2 分 · 制作另计</small></>}
   </section>
     {panel&&<ProductionPanel key={panel.revision} draft={panel} tools={tools} language={language} authVersion={authVersion}
       onLogin={onLogin} open={open} close={()=>setPanel(null)} created={created}

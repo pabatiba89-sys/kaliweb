@@ -1,16 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {command,currentPlan,detectFlow,inspectAssets,direction} from '../src/directorAgent.js';
+import {currentPlan,inspectAssets,direction} from '../src/directorAgent.js';
 import {buildSettings} from '../src/directorFlows.js';
 
-test('five routes and free commands stay distinct from creation requests',()=>{
-  for(const [q,k] of [['帮我做一条白茶带货视频','oral'],['不要数字人，用素材混剪','mix'],['写一首歌','music'],['生成一张图片','image'],['做AI视频','ai'],['什么是数字人','']])assert.equal(detectFlow(q),k);
-  assert.deepEqual(command('换个女声'),{kinds:['voice'],keyword:'女'});
-  assert.deepEqual(command('用我自己的数字人'),{kinds:['human']});
-  assert.equal(command('直接做吧').make,true);
-  assert.equal(command('就用刚才那个').undo,true);
-  assert.equal(command('帮我做一条数字人视频'),null);
-});
 test('only the latest complete answer may start production',()=>{
   const rows=[{role:'assistant',content:'<制作稿 类型="mix">白茶</制作稿>'}];
   assert.equal(currentPlan(rows).suggested,'mix');

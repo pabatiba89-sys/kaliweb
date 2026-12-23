@@ -20,8 +20,8 @@ export default function FlowSettings({initial,settings,save,cancel}){
   return <div className="kdl-settings">
     <div className="kdl-tabs">{Object.entries(flows).map(([k,f])=><button key={k} aria-pressed={k===key} onClick={()=>setKey(k)}>{f.name}</button>)}</div>
     <h2>{flows[key].name}流程</h2>
-    <label>输入内容后<select value={cfg.direct?'direct':'chat'} onChange={e=>change({direct:e.target.value==='direct'})}>
-      <option value="chat">先由 AI 起草</option><option value="direct">直接用原稿，不走对话</option></select></label>
+    <label>回车操作<select value={cfg.direct?'direct':'chat'} onChange={e=>change({direct:e.target.value==='direct'})}>
+      <option value="chat">发给 AI</option><option value="direct">直接用原稿，不走对话</option></select></label>
     {key==='music'&&select('音乐创作方式','song',{lyrics:'使用歌词',prompt:'根据描述生成',instrumental:'纯音乐'})}
     {key==='image'&&<p>制作时上传人物参考照，确认生成后可把图片用作视频首帧。</p>}
     {key==='ai'&&<>

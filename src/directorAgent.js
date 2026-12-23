@@ -1,40 +1,16 @@
-import {selectionIntent,modelSelection,needsInterpretation} from './directorSelection.js';
-import {labels,localAssetIntent} from './directorAssets.js';
+import {modelSelection} from './directorSelection.js';
+import {labels} from './directorAssets.js';
 import {flowSteps,flows} from './directorFlows.js';
 import {productionPlan} from './directorLab.js';
-
-export function detectFlow(s){
-  if(/^(?:请问|为什么|什么是|如何|怎么)|有什么区别|分析一下/.test(s))return '';
-  if(/纯素材|混剪|不出镜|不要数字人/.test(s))return 'mix';
-  if(/数字人|口播/.test(s))return 'oral';
-  if(/图生视频|文生视频|AI\s*视频|电影短片/i.test(s))return 'ai';
-  if(/画一|生成.{0,12}(?:图片|海报)|AI\s*图片/i.test(s))return 'image';
-  if(/歌词|写.{0,5}首歌|生成音乐|作曲|音乐MV/i.test(s))return 'music';
-  if(/带货视频|产品介绍视频|卖货视频/.test(s))return 'oral';
-  return '';
-}
 
 export function currentPlan(rows){
   let index=rows.length-1;
   while(index>=2&&rows[index].role==='assistant'&&!rows[index].incomplete&&
-    !rows[index].content.includes('<制作稿')&&modelSelection(rows[index].content,rows[index-1].content))index-=2;
+    !rows[index].content.includes('<制作稿')&&modelSelection(rows[index].content))index-=2;
   const last=rows[index];
   if(last?.role!=='assistant'||last.incomplete)return;
   const plan=productionPlan(last.content,rows[index-1]?.content);
   if(plan.script)return plan;
-}
-
-export function command(text,picker){
-  const s=text.trim().replace(/[。！!]+$/,'');
-  if(/^(就|那|好，)?(直接做|开始制作|确认制作|开始生成视频|就用这版制作|直接生成视频)(吧|了)?$/.test(s))return {make:true};
-  if(/^(就)?(用|换回|恢复)(刚才|之前|上次)(的)?(那个|这个|那一个)?$/.test(s))return {undo:true};
-  const voice=s.match(/^(?:请|帮我|给我)*(?:换|换成|选|用|找)(?:一?个)?([男女])声$/);
-  if(voice)return {kinds:['voice'],keyword:voice[1]};
-  if(/^(?:请|帮我)?(?:用|使用|选)(?:我自己的|我的|自己的)数字人$/.test(s))return {kinds:['human']};
-  const selection=selectionIntent(s);
-  if(selection)return {selection};
-  if(needsInterpretation(s)&&/随机|随便|负责|出镜|安排|声线/.test(s))return null;
-  return localAssetIntent(s,picker);
 }
 
 function has(picks,key){
