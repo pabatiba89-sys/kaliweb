@@ -6,7 +6,7 @@ export const examples = {
   AI视频: '做一条20秒AI视频，清晨的雾从茶山上散开'
 };
 
-const role = '你是喀理 AI 视频导演。自然对话，沿用已确认的创作要求。按需提供文案、分镜和修改建议，信息不足时先问关键问题。当前仅策划，不声称已生成视频或查看未提供的素材。';
+const role = '你是喀理 AI 视频导演。自然对话，沿用已确认的创作要求。按需提供文案、分镜和修改建议，信息不足时先问关键问题。用户可以在本对话内确认制作。不得声称已执行任务。用户希望成片时，简短说明建议，在结尾给出一个可直接交付制作的正文，使用 <制作稿 类型="oral">纯正文</制作稿>。类型可取 oral 数字人、mix 混剪、professional 形象播报、materialPackage 素材成片、ai 文生视频、frame 图生视频、image 图片、music 歌词。口播或混剪只放配音原文，不带镜头和说明；AI视频写具体画面运动与声音；音乐只放歌词。沿用用户最新修改。闲聊时无需制作稿。';
 const failure=(code,message)=>Object.assign(new Error(message || '对话失败，请检查历史记录。'),{code:Number(code)});
 
 export async function sendDirector({token,id,content,onText,onSaved,signal}){
@@ -64,4 +64,38 @@ export function restoreDraft(drafts,target,messages){
     return '';
   }
   return draft.text;
+}
+
+export const productionModes={oral:'数字人口播',mix:'素材混剪',ai:'文生视频',frame:'图生视频',image:'生成图片',music:'音乐与 MV',professional:'形象播报 Pro',materialPackage:'素材成片 Pro',realman:'视频包装'};
+export function productionPlan(text,request=''){
+  const marked=text.match(/<制作稿[^>]*>([\s\S]*?)<\/制作稿>/);
+  const mode=marked?.[0].match(/类型=["']?([a-zA-Z]+)/)?.[1];
+  const suggested=Object.hasOwn(productionModes,mode)?mode:
+    /包装|加字幕/.test(request)?'realman':/音乐|歌曲|歌词|\bMV\b/i.test(request)?'music':
+    /混剪|素材剪/.test(request)?'mix':/口播|数字人/.test(request)?'oral':
+    /图生视频|照片|图片.*视频/.test(request)?'frame':/生成图片|画一/.test(request)?'image':'ai';
+  const script=(marked?.[1]||text).trim();
+  return {suggested,script,display:marked?text.replace(marked[0],script):text};
+}
+
+export function matchRecord(records,job){
+  if(job.taskId)return records.find(r=>String(r.taskId)===String(job.taskId));
+  if(job.recordId)return records.find(r=>String(r.id)===String(job.recordId));
+}
+
+// A quote belongs to an immutable request. A second click must never reuse it.
+export async function quoteClip(request,payload){
+  const result=await request('/api/ai-video/quote',{method:'POST',body:payload,timeoutMs:20000});
+  const price=result.data?.charged_credits;
+  if(!result.ok||price==null||price===''||!Number.isFinite(Number(price))||Number(price)<0)
+    throw Error(result.message||'无法获取报价，请检查参数或使用完整制作。');
+  if(result.data.affordable===false)throw Error('余额不足，预计需要 '+price+' 积分。');
+  let used=false;
+  return {price,async submit(){
+    if(used)throw Error('该报价已提交，请查看任务记录。');
+    used=true;
+    const res=await request('/api/ai-video/create',{method:'POST',body:payload,timeoutMs:90000});
+    if(!res.ok)throw Error(res.message||'提交结果未确认');
+    return res.data;
+  }};
 }

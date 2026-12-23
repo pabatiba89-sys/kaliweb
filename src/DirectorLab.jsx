@@ -1,10 +1,32 @@
+import {Job,ProductionPanel,QuickClip} from './DirectorProduction.jsx';
 import React,{useState,useRef,useEffect} from 'react';
 import {ArrowUp,Clapperboard} from 'lucide-react';
 import {apiFetch,getAccessToken} from './api.js';
-import {examples,sendDirector,restoreDraft} from './directorLab.js';
+import {examples,sendDirector,restoreDraft,productionPlan,productionModes} from './directorLab.js';
 import './directorLab.css';
 
-export default function DirectorLab({authed,onLogin}){
+export default function DirectorLab({authed,onLogin,scope,tools,authVersion,language}){
+  const [working,setWorking]=useState(false);
+  const [panel,setPanel]=useState(null);
+  const storageKey=scope?'director:tasks:'+scope:null;
+  const [jobs,setJobs]=useState(()=>{
+    try{const items=storageKey&&JSON.parse(localStorage.getItem(storageKey));return Array.isArray(items)?items:[];}catch{return [];}
+  });
+  useEffect(()=>{
+    if(storageKey)try{localStorage.setItem(storageKey,JSON.stringify(jobs));}catch{setError('本机无法保存任务，请记下任务编号。');}
+  },[jobs,storageKey]);
+  function open(mode,script='',imageUrl='',video=null){
+    if(working||busy)return;
+    const revision=crypto.randomUUID();
+    const title=(script.split('\n')[0]||video?.title||productionModes[mode]).slice(0,30);
+    setPanel({mode,script,title,video,revision,productionType:mode,source:'videoChat',
+      prompt:{revision,text:script,source:imageUrl?'image-story':'director',imageUrl}});
+  }
+  function created(task){
+    const next={...task,key:crypto.randomUUID(),conversation:id,after:rows.length};
+    setJobs(old=>[next,...old].slice(0,100));setPanel(null);
+    requestAnimationFrame(()=>{if(feed.current)feed.current.scrollTop=feed.current.scrollHeight;});
+  }
   const [rows,setRows]=useState([]);
   const [id,setId]=useState(null);
   const [input,setInput]=useState('');
@@ -56,7 +78,7 @@ export default function DirectorLab({authed,onLogin}){
   }
   async function send(){
     const content=input.trim();
-    if(!content||check||!begin())return;
+    if(!content||check||working||!begin())return;
     const controller=new AbortController();
     abort.current=controller;
     let reply='',meta;
@@ -80,10 +102,14 @@ export default function DirectorLab({authed,onLogin}){
   if(!authed)return <section className="kdl"><div className="kdl-intro">
     <h2>AI 导演实验室</h2><button onClick={onLogin}>登录后开始创作</button>
   </div></section>;
-  return <section className="kdl">
+  function results(after){
+    return jobs.filter(j=>j.conversation===id&&Math.min(j.after,rows.length)===after).slice().reverse().map(j=>
+      <Job key={j.key} job={j} tools={tools} open={open} update={next=>setJobs(old=>old.map(x=>x.key===next.key?next:x))}/>);
+  }
+  return <><section className="kdl">
     <header><Clapperboard size={21}/> AI 导演实验室
-      <button disabled={busy} onClick={()=>list?setList(null):history()}>{list?'返回对话':'历史对话'}</button>
-      <button disabled={busy} onClick={reset}>新对话</button>
+      <button disabled={busy||working} onClick={()=>list?setList(null):history()}>{list?'返回对话':'历史对话'}</button>
+      <button disabled={busy||working} onClick={reset}>新对话</button>
     </header>
     {list?<div className="kdl-feed kdl-history">
       <small>最近对话 · 含文案助手记录</small>
@@ -98,23 +124,38 @@ export default function DirectorLab({authed,onLogin}){
     </div>:<div ref={feed} className="kdl-feed" aria-live="polite">
       {!rows.length&&<div className="kdl-intro"><small>KALI / DIRECTOR LAB</small>
         <h2>今天想拍什么？</h2><p>说说你想拍给谁看，或者从一个例子开始。</p>
-        {Object.entries(examples).map(([k,v])=><button disabled={busy} key={k} onClick={()=>setInput(v)}>{k}</button>)}
+        {Object.entries(examples).map(([k,v])=><button disabled={busy||working} key={k} onClick={()=>setInput(v)}>{k}</button>)}
       </div>}
-      {rows.map((r,i)=>r.role==='user'?<p className="kdl-user" key={i}>{r.content}</p>:
-        <article key={i}>{r.content||(busy?'正在构思…':'')}
+      {results(0)}
+      {rows.map((r,i)=>{
+        const {suggested,script,display}=productionPlan(r.content,rows[i-1]?.content);
+        return <React.Fragment key={i}>{r.role==='user'?<p className="kdl-user">{r.content}</p>:
+        <article>{display||(busy?'正在构思…':'')}
           {r.incomplete&&<small>回复未完成，保存状态未确认</small>}
           {r.meta&&<small>第 {r.meta.round_no} 轮 · 消耗 {r.meta.credits_used} 积分 · 剩余 {r.meta.credits_remaining} 积分</small>}
-        </article>)}
+          {!busy&&!r.incomplete&&script&&<div className="kdl-actions">
+            <button disabled={working} className="kdl-make" onClick={()=>open(suggested,script)}>制作 · {productionModes[suggested]}</button>
+            <select disabled={working} aria-label="其他制作方式" value="" onChange={e=>open(e.target.value,script)}>
+              <option value="" disabled>其他制作方式</option>
+              {Object.entries(productionModes).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+            </select></div>}
+          {!busy&&!r.incomplete&&script&&i===rows.length-1&&<QuickClip key={id+':'+i} script={script} created={created} working={setWorking}/>}
+        </article>}{results(i+1)}</React.Fragment>;
+      })}
     </div>}
     {check&&!list&&<div>
-      <button disabled={busy} onClick={()=>history(1,id)}>{id?'重新读取当前会话':'核对最近对话'}</button>
-      {input&&<button disabled={busy} onClick={()=>{if(confirm('请先核对后台历史。若已保存，再发会再次扣分。确认恢复编辑？')){setCheck(false);setError('');}}}>恢复编辑</button>}
+      <button disabled={busy||working} onClick={()=>history(1,id)}>{id?'重新读取当前会话':'核对最近对话'}</button>
+      {input&&<button disabled={busy||working} onClick={()=>{if(confirm('请先核对后台历史。若已保存，再发会再次扣分。确认恢复编辑？')){setCheck(false);setError('');}}}>恢复编辑</button>}
     </div>}
     {error&&<p role="alert">{error}</p>}
-    {!list&&<footer><textarea disabled={busy||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
+    {!list&&<footer><textarea disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
       placeholder={id?'继续修改这条方案…':'描述你的想法…'}
       onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();send();}}}/>
-      <button disabled={busy||check||!input.trim()} aria-label="发送" onClick={send}><ArrowUp/></button></footer>}
-    <small>每轮成功消耗 1 积分，发送前至少需 2 积分。当前仅生成文字方案。</small>
-  </section>;
+      <button disabled={busy||working||check||!input.trim()} aria-label="发送" onClick={send}><ArrowUp/></button></footer>}
+    <small>每轮成功消耗 1 积分，发送前至少需 2 积分。视频、图片和音乐另计积分。</small>
+  </section>
+    {panel&&<ProductionPanel key={panel.revision} draft={panel} tools={tools} language={language} authVersion={authVersion}
+      onLogin={onLogin} open={open} close={()=>setPanel(null)} created={created}
+      ask={text=>{setPanel(null);setInput(text);}}/>}
+  </>;
 }

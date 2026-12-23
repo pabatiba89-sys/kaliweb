@@ -61,3 +61,31 @@ test('drafts stay isolated and a committed interrupted turn is not queued again'
   assert(!drafts.has(123));
   assert.equal(restoreDraft(drafts,456,messages),'白茶');
 });
+
+import {productionPlan,matchRecord,quoteClip} from '../src/directorLab.js';
+test('route only known production modes and pass the clean script',()=>{
+  const p=productionPlan('适合口播。<制作稿 类型="oral">茶山的早晨</制作稿>');
+  assert.equal(p.suggested,'oral');
+  assert.equal(p.script,'茶山的早晨');
+  assert.equal(productionPlan('<制作稿 类型="bogus">正文</制作稿>','做混剪').suggested,'mix');
+  assert.equal(productionPlan('歌词','音乐MV').suggested,'music');
+});
+test('record lookup never substitutes the newest video for an unknown task',()=>{
+  const records=[{taskId:'wrong',id:10},{taskId:'right',id:9}];
+  assert.equal(matchRecord(records,{taskId:'right'}).id,9);
+  assert.equal(matchRecord(records,{taskId:'missing',recordId:10}),undefined);
+  assert.equal(matchRecord(records,{}),undefined);
+});
+test('only confirmed affordable quotes create a task, never twice',async()=>{
+  const calls=[],payload={prompt:'山间云雾'};
+  const request=async(path,options)=>{
+    calls.push(path);assert.deepEqual(options.body,payload);
+    return {ok:true,data:{charged_credits:7,task_id:'test-1'}};
+  };
+  const quote=await quoteClip(request,payload);
+  assert.deepEqual(calls,['/api/ai-video/quote']);
+  assert.equal((await quote.submit()).task_id,'test-1');
+  await assert.rejects(quote.submit());
+  assert.equal(calls.length,2);
+  await assert.rejects(quoteClip(async()=>({ok:true,data:{charged_credits:6,affordable:false}}),payload));
+});

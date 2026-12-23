@@ -1,3 +1,4 @@
+import { matchRecord } from './directorLab.js';
 import DirectorLab from './DirectorLab.jsx';
 import { trainingAuthText } from './trainingAuth.js';
 import { MUSE, museModel, museError } from './museVideo';
@@ -2294,8 +2295,8 @@ const getMusicRemaining = (result = {}) => {
 const lifeMusicService = lifeService({apiFetch, getMusicList, normalizeMusicItem, normalizeMusicVideo,
   getMusicVoiceList, normalizeMusicVoice, requestGeneratedCopy});
 
-function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) {
-  const [prefill] = useState(takeMusicPrefill);
+function MusicStudioPage({ directorDraft, onDirectorTask, authVersion, onLogin, onOpenLyrics, onOpenBilling }) {
+  const [prefill] = useState(() => directorDraft ? {inputType:"lyrics",form:{...EMPTY_MUSIC_FORM,title:directorDraft.title,lyrics:directorDraft.script}} : takeMusicPrefill());
   const [view, setView] = useState(prefill ? 'create' : 'list');
   const [items, setItems] = useState([]);
   const [page, setPage] = useState(1);
@@ -2501,6 +2502,7 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
       setMusicVideoFormMessage('请填写作者姓名。');
       return;
     }
+    if(onDirectorTask && !window.confirm('制作 MV 将按现有规则扣费，确认提交？'))return;
     const { music, target, audioId, raw } = musicVideoDraft;
     setCreatingVideoId(target.id);
     setDetailMessage('');
@@ -2510,6 +2512,11 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
       timeoutMs: 30000,
     });
     if (result.ok) {
+      if(onDirectorTask){
+        const data=getFirstMusicResult(result)||{};
+        onDirectorTask({mode:'music',title,taskId:data.task_id||data.taskId,track:{taskId:music.taskId,audioId}});
+        return;
+      }
       setDetailMessage('音乐视频已提交后台制作。');
       setLastMusicVideoAuthor(author);
       setMusicVideoDraft(null);
@@ -2727,7 +2734,7 @@ function MusicStudioPage({ authVersion, onLogin, onOpenLyrics, onOpenBilling }) 
   );
 }
 
-function ImageStudioPage({ authVersion, onLogin, onUseForDigitalHuman, onOpenBilling, onOpenInfo, initialPrompt = '' }) {
+function ImageStudioPage({ directorMode, authVersion, onLogin, onUseForDigitalHuman, onOpenBilling, onOpenInfo, initialPrompt = '' }) {
   const [view, setView] = useState(initialPrompt ? 'create' : 'list');
   const [images, setImages] = useState([]);
   const [page, setPage] = useState(1);
@@ -3001,14 +3008,14 @@ function ImageStudioPage({ authVersion, onLogin, onUseForDigitalHuman, onOpenBil
                   <em className={`state-chip--${image.status.key}`}>{image.status.label}</em>
                 </button>
                 <div className="generated-image-body"><strong>{image.title}</strong>{image.prompt && <p>{image.prompt}</p>}<small>{formatImageDate(image.createdAt) || 'AI 形象图'}</small></div>
-                <button className="generated-image-action" disabled={image.status.key !== 'success' || usingImageId === image.id} onClick={() => useForDigitalHuman(image)}>{usingImageId === image.id ? '读取中…' : '制作数字人'}<ChevronRight size={15} /></button>
+                <button className="generated-image-action" disabled={image.status.key !== 'success' || usingImageId === image.id} onClick={() => useForDigitalHuman(image)}>{usingImageId === image.id ? '读取中…' : directorMode ? '用作视频首帧' : '制作数字人'}<ChevronRight size={15} /></button>
               </article>
             ))}
           </div>
         ) : <div className="generated-image-state"><Image size={34} /><strong>{authed ? '暂无生成图片' : '登录后查看生成图片'}</strong><span>{authed ? '制作第一张 AI 场景形象图' : '你的图片和生成任务会显示在这里'}</span><button className="primary-button" onClick={authed ? () => setView('create') : onLogin}><Plus size={16} /><span>{authed ? '制作图片' : '登录'}</span></button></div>}
         {hasMore && <button className="load-more-button image-load-more" onClick={() => loadImages({ nextPage: page + 1, append: true })} disabled={loadingMore}>{loadingMore ? '加载中…' : '加载更多'}</button>}
       </section>
-      {preview && <div className="image-preview-layer" role="dialog" aria-modal="true" aria-label="生成图片预览" onClick={() => setPreview(null)}><div className="image-preview-card" onClick={(event) => event.stopPropagation()}><button className="image-preview-close" onClick={() => setPreview(null)} aria-label="关闭"><X size={18} /></button><img src={preview.url} alt={preview.title} /><div><strong>{preview.title}</strong>{preview.prompt && <p>{preview.prompt}</p>}<button className="primary-button" onClick={() => useForDigitalHuman(preview)}><Sparkles size={16} /><span>制作数字人</span></button></div></div></div>}
+      {preview && <div className="image-preview-layer" role="dialog" aria-modal="true" aria-label="生成图片预览" onClick={() => setPreview(null)}><div className="image-preview-card" onClick={(event) => event.stopPropagation()}><button className="image-preview-close" onClick={() => setPreview(null)} aria-label="关闭"><X size={18} /></button><img src={preview.url} alt={preview.title} /><div><strong>{preview.title}</strong>{preview.prompt && <p>{preview.prompt}</p>}<button className="primary-button" onClick={() => useForDigitalHuman(preview)}><Sparkles size={16} /><span>{directorMode?"用作视频首帧":"制作数字人"}</span></button></div></div></div>}
     </div>
   );
 }
@@ -4176,7 +4183,7 @@ async function loadLifeStoryVoices() {
   return getVoiceItems(response).map(normalizeVoiceAsset).filter(voice => voice.speakerId && voice.status.key === 'success');
 }
 
-function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenPromptAssistant, onOpenPackaging, promptDraft, imageEntry }) {
+function AIVideoLabPage({ onDirectorTask, authVersion, language, onLogin, onOpenBilling, onOpenPromptAssistant, onOpenPackaging, promptDraft, imageEntry }) {
   const preferredMode = (model) => {
     const supported = getAIVideoModes(model);
     const preferred = imageEntry ? ['first-last-frame', 'image-to-video', 'reference-to-video'] : ['text-to-video'];
@@ -4665,6 +4672,7 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
       setNotice(`${tr('当前余额不足，需要')} ${nextQuote.charged_credits} ${tr('积分。')}`, true);
       return;
     }
+    if(onDirectorTask && !window.confirm('本次预计预扣 '+nextQuote.charged_credits+' 积分，确认生成视频？')){setBusy('');return;}
     const result = await apiFetch('/api/ai-video/create', { method: 'POST', body: payload, timeoutMs: 90000 });
     setBusy('');
     if (!result.ok) {
@@ -4672,6 +4680,10 @@ function AIVideoLabPage({ authVersion, language, onLogin, onOpenBilling, onOpenP
       return;
     }
     const created = normalizeAIVideoRecord({ ...payload, input: payload, ...result.data, mode: result.data?.mode || form.mode });
+    if(onDirectorTask){
+      onDirectorTask({mode:imageEntry?'frame':'ai',taskId:created.taskId,url:created.videoUrl,title:created.prompt.slice(0,42)});
+      return;
+    }
     setTasks((current) => [created, ...current.filter((item) => item.taskId !== created.taskId)]);
     setTaskMeta((current) => ({ ...current, total: current.total + 1 }));
     setNotice(`${tr('任务已创建，已预扣')} ${created.credits || nextQuote.charged_credits} ${tr('积分。')}`);
@@ -6232,7 +6244,7 @@ function VideoWatermarkToggle({ enabled, onToggle }) {
   );
 }
 
-function AIVideoPackagingPage({ sourceVideo, authVersion, language, onBack, onLogin, onCreated }) {
+function AIVideoPackagingPage({ onDirectorTask, sourceVideo, authVersion, language, onBack, onLogin, onCreated }) {
   const [activeSourceVideo, setActiveSourceVideo] = useState(() => (sourceVideo?.videoUrl || sourceVideo?.video_url || sourceVideo?.url) ? sourceVideo : null);
   const sourceUrl = activeSourceVideo?.videoUrl || activeSourceVideo?.video_url || activeSourceVideo?.url || '';
   const sourcePreviewUrl = activeSourceVideo?.previewUrl || sourceUrl;
@@ -6407,6 +6419,7 @@ function AIVideoPackagingPage({ sourceVideo, authVersion, language, onBack, onLo
       setMessage('请保留至少一条字幕，或选择使用自动字幕。');
       return;
     }
+    if(onDirectorTask && !window.confirm('视频包装将按现有规则扣费，确认提交？'))return;
     setBusy(true);
     setMessage('');
     setUploadProgress('');
@@ -6455,6 +6468,7 @@ function AIVideoPackagingPage({ sourceVideo, authVersion, language, onBack, onLo
         if (result.ok || result.authMissing || ![404, 405].includes(result.status)) break;
       }
       if (!result?.ok) throw new Error(getResultMessage(result || {}, '真人视频包装任务提交失败'));
+      if(onDirectorTask){onDirectorTask(directorReceipt(result,'realman',payload.title));return;}
       setMessage('真人视频包装任务已提交');
       window.setTimeout(onCreated, 650);
     } catch (error) {
@@ -7320,6 +7334,7 @@ const getCreatorPayloadList = (result = {}) => {
 };
 
 const getCreatorRawDraft = (usePrefill) => {
+  if (typeof usePrefill==='object' && usePrefill) return usePrefill;
   if (!usePrefill) return {};
   try {
     return videoObject(JSON.parse(window.localStorage.getItem(VIDEO_PREFILL_KEY) || '{}'));
@@ -8205,7 +8220,7 @@ const mergeCreatorMaterials = (...groups) => {
   });
 };
 
-function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', backLabel = '返回视频管理', onBack, onLogin, onCreated, onChangeProductionType }) {
+function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionType = 'oral', backLabel = '返回视频管理', onBack, onLogin, onCreated, onChangeProductionType }) {
   const [currentProductionType, setCurrentProductionType] = useState(VIDEO_PRODUCTION_TYPES[productionType] ? productionType : 'oral');
   const currentProductionTypeRef = useRef(currentProductionType);
   const getProductionModeSnapshot = useCallback((mode = currentProductionTypeRef.current) => {
@@ -8720,6 +8735,7 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
     const activeDraftId = draftIdRef.current;
     const validation = validate(isDraft, submitProductionType);
     if (validation) { setMessage(validation); return; }
+    if(onDirectorTask && !isDraft && !window.confirm('将按所选视频制作规则扣费，确认提交？')) return;
     setBusy(isDraft ? 'draft' : 'submit');
     setMessage('');
     let savedUploadCount = 0;
@@ -8935,6 +8951,10 @@ function VideoCreatorPage({ authVersion, usePrefill, productionType = 'oral', ba
         setDraftId(nextDraftId);
         setMessage('已暂存，可继续编辑');
       } else {
+        if(onDirectorTask){
+          onDirectorTask(directorReceipt(result,submitProductionType,form.title));
+          return;
+        }
         window.localStorage.removeItem(VIDEO_PREFILL_KEY);
         setMessage(isCustomMixcut ? `${creatorConfig.label}任务已提交` : isMixed ? '混剪视频任务已提交' : '数字人视频任务已提交');
         window.setTimeout(onCreated, 650);
@@ -15109,7 +15129,7 @@ export default function App() {
                 onOpenGenerator={(agent) => setGeneratorAgent(agent)}
               />
             ) : active === 'director-lab' && showTrends ? (
-              <DirectorLab authed={authed} onLogin={() => setLoginOpen(true)} key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
+              <DirectorLab tools={directorTools} authVersion={authVersion} language={language} authed={authed} onLogin={() => setLoginOpen(true)} key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
             ) : active === 'life-story' && showTrends ? (
               <LifeStoryPage key={authVersion + ":" + lifeScope()} service={lifeMusicService} scope={lifeScope()}
                 onLogin={() => setLoginOpen(true)} getUploadedUrl={getUploadedUrl}
@@ -15339,3 +15359,28 @@ export default function App() {
     </div>
   );
 }
+
+function directorReceipt(result,mode,title){
+  const detail=getVideoDetailRecord(result);
+  const taskId=videoText(detail.task_id,detail.taskId,detail.videoTaskId,detail.video_task_id,result.data?.task_id,result.data?.taskId);
+  const recordId=videoText(detail.id,detail.recordId,detail.videoId,detail.video_id);
+  return {mode,title,taskId,recordId,url:normalizeVideoRecord(detail).videoUrl};
+}
+
+const directorTools={
+  VideoCreatorPage,AIVideoLabPage,MusicStudioPage,ImageStudioPage,AIVideoPackagingPage,PublicInfoPage,
+  async inspect(job){
+    if(job.mode==='music')return lifeMusicService.lookup(job.track,job.taskId);
+    if(['ai','frame'].includes(job.mode)){
+      const res=await apiFetch('/api/ai-video/tasks/'+encodeURIComponent(job.taskId),{params:{refresh:1},timeoutMs:50000});
+      if(!res.ok)throw Error('暂时无法查询 AI 视频');
+      return normalizeAIVideoRecord(res.data);
+    }
+    const cfg=job.mode==='realman'?REALMAN_VIDEO_STUDIO_TYPE:VIDEO_PRODUCTION_TYPES[job.mode];
+    const res=await apiFetch(cfg.listPath,{params:{page:1,page_size:50,pageSize:50,
+      ...(job.mode==='mix'?{}:{scene:cfg.productionScene}),
+      ...(cfg.endpoint?{endpoint:cfg.endpoint,productionType:cfg.key,production_type:cfg.key,templateScene:cfg.templateScene}:{})},timeoutMs:15000});
+    if(!res.ok)throw Error('暂时无法查询制作记录');
+    return matchRecord(getVideoRecords(res.data).map(normalizeVideoRecord),job);
+  }
+};
