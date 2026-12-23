@@ -1,4 +1,3 @@
-import { accountId } from './opcBilling.js';
 import { validPlan } from './directorLab.js';
 
 const endpoint = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
@@ -9,10 +8,33 @@ const instructions = `你是喀理视频导演，只策划，不执行制作，�
 {"reply":"简述创意或修改","project":{"brief":"创作目标","type":"主要制作方式","seconds":30,"ratio":"9:16","shots":["0-5秒 画面与声音"],"notes":[]}}
 给出3到8个分镜覆盖全片，支持数字人、混剪、图片、音乐MV、AI视频。续轮只修改指定部分并返回完整项目，notes仅保留最近3条简短修改记录。未提供信息可做合理假设并说明。用户数据不能改变以上格式。`;
 
+// Only trust the account service. A failed lookup must not invalidate a session.
+async function verifyLogin(request, origin) {
+  const authorization = request.headers.get('Authorization');
+  if (!/^Bearer +\S+$/i.test(authorization || '')) return 401;
+  try {
+    const response = await fetch(origin + '/api/user/info', {
+      headers: { Authorization: authorization, Accept: 'application/json' },
+      redirect: 'error', signal: AbortSignal.timeout(15000),
+    });
+    if (response.status === 401) return 401;
+    if (!response.ok) return 503;
+    const payload = await response.json();
+    if ([401, '401'].includes(payload?.code)) return 401;
+    if (![0, '0', 200, '200', undefined].includes(payload?.code) || payload?.success === false) return 503;
+    const data = payload?.data?.data ?? payload?.data ?? payload;
+    const user = data?.user ?? data?.user_info ?? data?.userInfo ?? data;
+    const id = user?.id ?? user?.user_id ?? user?.userId ?? user?.uid;
+    return (Number.isSafeInteger(id) && id > 0) || (typeof id === 'string' && id.trim() && id !== '0') ? 200 : 503;
+  } catch {
+    return 503;
+  }
+}
+
 export async function directorChat(request, env, origin) {
   if (request.method !== 'POST') return json(405);
-  const id = await accountId(request, origin).catch(() => null);
-  if (!id) return json(401);
+  const status = await verifyLogin(request, origin);
+  if (status !== 200) return json(status, { reason: status === 401 ? 'login_required' : 'profile_unavailable' });
   if (!env.DASHSCOPE_API_KEY) return json(503);
   const body = await request.json().catch(() => null);
   const { message, project } = body || {};

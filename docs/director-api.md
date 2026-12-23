@@ -6,7 +6,7 @@
 npx wrangler secret put DASHSCOPE_API_KEY
 ```
 
-所有登录用户可用，无账号白名单。服务端通过 /api/user/info 验证 Bearer 令牌，未通过时返回 401，不调用百炼。推送 main 由 Workers Builds: kaliweb 自动部署。仅本地运行时用 .dev.vars 配合 Wrangler，Astro 单独启动不运行 Worker。服务端默认 qwen-flash，可通过 DIRECTOR_MODEL 修改。百炼北京 OpenAI 兼容地址 https://dashscope.aliyuncs.com/compatible-mode/v1 。只提交本轮需求和当前方案，不传登录令牌给百炼。
+所有登录用户可用，无账号白名单。服务端通过 /api/user/info 验证 Bearer 令牌，缺少令牌或明确失效时返回 401，账号服务异常或缺少有效身份时返回 503 和 profile_unavailable，均不调用百炼。推送 main 由 Workers Builds: kaliweb 自动部署。仅本地运行时用 .dev.vars 配合 Wrangler，Astro 单独启动不运行 Worker。服务端默认 qwen-flash，可通过 DIRECTOR_MODEL 修改。百炼北京 OpenAI 兼容地址 https://dashscope.aliyuncs.com/compatible-mode/v1 。只提交本轮需求和当前方案，不传登录令牌给百炼。
 ## POST /api/director/chat
 一次返回 JSON，非 SSE，前端超时 60 秒，无自动重试。首轮示例
 

@@ -18,7 +18,7 @@ export default function DirectorLab({scope,authed,onLogin}) {
   const current=turns.at(-1);
   useEffect(()=>{
     if(scope)try{sessionStorage.setItem(key,JSON.stringify(turns));}catch{setError('草稿未能保存，请保留当前页面。');}
-    feed.current.scrollTop=feed.current.scrollHeight;
+    if(feed.current) feed.current.scrollTop=feed.current.scrollHeight;
   },[turns,busy,scope,key]);
 
   async function send(){
@@ -31,6 +31,7 @@ export default function DirectorLab({scope,authed,onLogin}) {
         const res=await apiFetch(window.location.origin+'/api/director/chat',{method:'POST',timeoutMs:60000,
           body:{request_id:crypto.randomUUID(),message,project:current?.project??null}});
         if(res.authMissing || res.status===401){onLogin();throw Error('请重新登录后再发送。');}
+        if(res.data?.reason==='profile_unavailable')throw Error('暂时无法核验账号，请稍后重试，无需重新登录。');
         if(!res.ok)throw Error(({503:'百炼服务尚未配置',429:'请求过于频繁，请稍后再试'}[res.status]||'百炼请求失败，已保留输入。'));
         data=res.data;
       }else data=demo(message,current?.project);
