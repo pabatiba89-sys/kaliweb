@@ -79,7 +79,7 @@ export function selectionInstruction({mode,assets,picker,hasScript}){
   return '。理解用户任何自然语言、代词、上下文和组合要求，决定是否调用喀理资源。当前状态'+JSON.stringify(context)+
     '。普通聊天、咨询、仅写文案不调用资源。需要操作时，正文简短回应，在所有正文及制作稿之后追加唯一一行<资产选择>JSON对象</资产选择>。不加代码块，禁止声称已执行。'+
     '字段action为select选用、list浏览、review进入确认、undo撤销选择、pick选当前列表序号、more下一页、close收起。资源键human数字人、voice声音、template剪辑模板、music音乐、material空镜。'+
-    'select和review可同时指定多种资源，例如{"action":"select","mode":"oral","human":"名字","voice":"名字","random":true}。mode仅oral口播或mix混剪。名称用原名，同名默认首个，代词引用前文。沿用当前已选形象的名字找声音用"voice":{"from":"human"}，反向用"human":{"from":"voice"}。按属性或编号用{"query":"女","by":"tag","index":1}，by为tag名称标签或name仅名称，index从1开始，无关键词可省略query。单项随机值为"随机"，其余随机设random:true。不要猜测人名。'+
+    'select和review可同时指定多种资源，例如{"action":"select","mode":"oral","human":"名字","voice":"名字","random":true}。数字人出镜混剪用mode=oral，仅无数字人的纯素材混剪用mode=mix。名称用原名，同名默认首个，代词引用前文。沿用当前已选形象的名字找声音用"voice":{"from":"human"}，反向用"human":{"from":"voice"}。按属性或编号用{"query":"女","by":"tag","index":1}，by为tag名称标签或name仅名称，index从1开始，无关键词可省略query。单项随机值为"随机"，其余随机设random:true。不要猜测人名。'+
     '浏览用{"action":"list","kind":"voice","query":"女"}。仅当前列表选序号用{"action":"pick","index":2}。只配置资源时不写制作稿。创作和配置同时出现时同时输出制作稿和操作。用户要直接成片时用review，有定稿就沿用，缺稿先给制作稿。不得输出网址、ID或支付指令。';
 }
 

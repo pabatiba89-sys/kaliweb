@@ -27,8 +27,8 @@ import {flows,buildSettings,flowSteps,missingSteps,flowInstruction} from '../src
 test('five configurable paths preserve mandatory steps, skip selected assets and reject invalid categories',()=>{
   assert.equal(Object.keys(flows).length,5);
   const cfg=buildSettings('oral',{order:['voice','voice','invalid','material'],material:true,music:'pick'});
-  assert.deepEqual(flowSteps(cfg),['voice','material','human','videoTemplate','music']);
-  assert.deepEqual(missingSteps(cfg,{voice:{id:1},material:[{id:2}]}),['human','videoTemplate','music']);
+  assert.deepEqual(flowSteps(cfg),['voice','material','human','videoTemplate']);
+  assert.deepEqual(missingSteps(cfg,{voice:{id:1},material:[{id:2}]}),['human','videoTemplate']);
   assert.deepEqual(flowSteps(buildSettings('mix',{order:['human'],material:false,music:'off'})),['material','voice','mixTemplate']);
   assert.deepEqual(flowSteps(buildSettings('oral')),['human','voice','videoTemplate']);
 });

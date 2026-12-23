@@ -21,7 +21,7 @@ test('multiple selections follow library order, voice on page 2, randomized defa
 test('never substitute a random voice or old voice for missing requested name',async()=>{
   const {next,issues}=await resolveSelection((k,q)=>k==='voice'?{items:[]}:load(k,q),batch,buildSettings('oral',{music:'off'}),{voice:{id:3}});
   assert.equal(next.voice,undefined);
-  assert.equal(next.music,undefined);
+  assert.equal(next.music.audioUrl,'demo');
   assert.equal(issues[0].key,'voice');
 });
 test('model chooses a filtered ordinal using real metadata',async()=>{

@@ -48,7 +48,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   function start(mode,script,picks=assets){
     const prefs=preferences(mode);
     if(prefs?.order.length){
-      const missing=missingSteps(prefs,picks);
+      const missing=missingSteps(prefs,picks).filter(k=>mode!=='oral'||k!=='videoTemplate');
       if(missing.length){
         setGuide({mode,script});showAssets(missing);return;
       }
@@ -103,7 +103,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     const chosen=prefs?.music==='off'?{...picks,music:null}:picks;
     const useCover=prefs?.cover||false;
     setPanel({mode,script,title,video,revision,song:prefs?.song,directorAssets:chosen,useBackgroundMusic:prefs?.music!=='off',useCover,
-      compact:!useCover&&mode===readyMode(chosen),materials:chosen.material||[],productionType:mode,source:'videoChat',
+      compact:mode==='oral'||(!useCover&&mode===readyMode(chosen)),materials:chosen.material||[],productionType:mode,source:'videoChat',
       prompt:{revision,text:script,ratio:prefs?.ratio,source:imageUrl?'image-story':'director',imageUrl}});
   }
   function created(task){
@@ -277,7 +277,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
 
   const plan=currentPlan(rows);
   const activeMode=modeForFlow||plan?.suggested||brief?.mode;
-  const pending=flows[activeMode]?missingSteps(preferences(activeMode),assets):[];
+  const pending=flows[activeMode]?missingSteps(preferences(activeMode),assets).filter(k=>activeMode!=='oral'||k!=='videoTemplate'):[];
   const suggestions=Object.entries(brief?.hints||{}).filter(([k])=>activeMode===brief.mode&&!(k==='material'?assets.material?.length:assets[k]));
   const directMode=readyMode(assets)||(assets.human?'oral':assets.mixTemplate||assets.material?.length?'mix':'oral');
   const directScript=input.trim()||plan?.script;
@@ -374,7 +374,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
           })}
         </select>}
         <span className="kdl-spacer"/>
-        {!guide&&directScript&&!check&&!busy&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'原稿口播'}</button>}
+        {!guide&&directScript&&!check&&!busy&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
         <button disabled={busy||working||check||!input.trim()} aria-label="发送" title="发送" onClick={()=>send()}>{cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
       </div></footer>}
     <small>手动选资产免费 · 发给 AI 每轮 1 分，需至少 2 分 · 制作另计</small></>}

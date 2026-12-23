@@ -7,7 +7,7 @@ export default function FlowSettings({initial,settings,save,cancel}){
   const [values,setValues]=useState(settings);
   const cfg=buildSettings(key,values[key]);
   const change=patch=>setValues({...values,[key]:{...cfg,...patch}});
-  const order=flowSteps(cfg);
+  const order=flowSteps(cfg).filter(k=>key!=='oral'||k!=='videoTemplate');
   function move(k,n){
     const next=cfg.order.slice(),i=next.indexOf(k),j=next.indexOf(order[order.indexOf(k)+n]);
     if(j<0)return;
@@ -29,9 +29,9 @@ export default function FlowSettings({initial,settings,save,cancel}){
       {select('默认画幅','ratio',{'9:16':'竖屏 9:16','16:9':'横屏 16:9','1:1':'方形 1:1'})}
     </>}
     {!!order.length&&<>
-      {select('背景音乐','music',{auto:'自动配乐或使用已选音乐',pick:'手动选择',off:'关闭音乐'})}
-      {key==='oral'?<label><input type="checkbox" checked={cfg.material} onChange={e=>change({material:e.target.checked})}/> 选取空镜素材</label>:<p>画面仅使用所选素材，当前混剪接口需要旁白声音。</p>}
-      <label><input type="checkbox" checked={cfg.cover} onChange={e=>change({cover:e.target.checked})}/> 制作时配置自定义封面</label>
+      {key==='oral'?<p>数字人出镜，搭配混剪素材。封面、包装和声音必填，未指定配乐时随机选取。</p>:select('背景音乐','music',{auto:'自动配乐或使用已选音乐',pick:'手动选择',off:'关闭音乐'})}
+      {key==='oral'?<label><input type="checkbox" checked={cfg.material} onChange={e=>change({material:e.target.checked})}/> 制作前手选空镜（默认按文案匹配）</label>:<p>画面仅使用所选素材，当前混剪接口需要旁白声音。</p>}
+      {key!=='oral'&&<label><input type="checkbox" checked={cfg.cover} onChange={e=>change({cover:e.target.checked})}/> 制作时配置自定义封面</label>}
       <h3>选取顺序</h3>
       {order.map((k,i)=><div className="kdl-step" key={k}><span>{i+1}　{labels[k]}</span>
         <button aria-label={'上移'+labels[k]} disabled={!i} onClick={()=>move(k,-1)}>↑</button>

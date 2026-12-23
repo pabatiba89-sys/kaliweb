@@ -16,7 +16,7 @@ test('check real asset categories without replacing picks or sending names and U
     if(key==='videoTemplate')throw Error('offline');
     return {items:key==='material'?[{title:'海边'},{title:'白茶茶园私有',url:'private'}]:[{title:'unique',id:8}],more:false};
   },buildSettings('oral',{music:'off'}),{voice:{id:22}},'白茶带货视频');
-  assert.deepEqual(seen.sort(),['human','material','videoTemplate']);
+  assert.deepEqual(seen.sort(),['human','material','music','videoTemplate']);
   assert.equal(report.hints.material[0].url,'private');
   assert.equal(report.hints.human.id,8);
   assert.match(report.summary,/查询未完成/);

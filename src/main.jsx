@@ -1,3 +1,4 @@
+import {humanDefaults,fillHumanDefaults,humanRequirements} from './directorHuman.js';
 import {applyAssets} from './directorAssets.js';
 import { matchRecord } from './directorLab.js';
 import DirectorLab from './DirectorLab.jsx';
@@ -8251,6 +8252,7 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
   }, [productionType]);
   useEffect(() => { currentProductionTypeRef.current = currentProductionType; }, [currentProductionType]);
   const isMixed = currentProductionType === 'mix';
+  const directorHuman=Boolean(onDirectorTask&&currentProductionType==='oral');
   const isProfessional = currentProductionType === 'professional';
   const isMaterialPackage = currentProductionType === 'materialPackage';
   const creatorConfig = VIDEO_PRODUCTION_TYPES[isProfessional ? 'professional' : isMaterialPackage ? 'materialPackage' : isMixed ? 'mix' : 'oral'];
@@ -8291,7 +8293,7 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
     aiVideoMaterial: { page: 1, cursor: '', hasMore: false, loadingMore: false, message: '' },
     aiImageMaterial: { page: 1, cursor: '', hasMore: false, loadingMore: false, message: '' },
   });
-  const [loadingResources, setLoadingResources] = useState(false);
+  const [loadingResources, setLoadingResources] = useState(directorHuman);
   const [dialogType, setDialogType] = useState('');
   const [materialSource, setMaterialSource] = useState('library');
   const [message, setMessage] = useState('');
@@ -8304,8 +8306,8 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
   const resourceLoadingRef = useRef({ videoTemplate: false, coverTemplate: false, material: false, aiVideoMaterial: false, aiImageMaterial: false });
   const token = getAccessToken();
   const { refreshState, refreshResource } = useCreatorResourceRefresh({ scope: `${authVersion}:${token}:${currentProductionType}`, templateScene, resources, setResources, setResourcePaging, resourceLoadingRef });
-  const useBackgroundMusic = optionalMedia.useBackgroundMusic;
-  const useCover = optionalMedia.useCover;
+  const useBackgroundMusic = directorHuman||optionalMedia.useBackgroundMusic;
+  const useCover = directorHuman||optionalMedia.useCover;
 
   const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const toggleOptionalMedia = (key) => {
@@ -8383,6 +8385,12 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
         music,
         preset: presets,
       };
+      const defaults=directorHuman?humanDefaults(next,form.script):null;
+      if(defaults){
+        setMaterials(current=>current.length?current:defaults.footage);
+        const face=humans.find(x=>String(x.id)===String(selected.human.id))||selected.human;
+        if(face?.cover)setCover(current=>current||{title:face.title+'封面',url:face.cover,previewUrl:face.cover,origin:'human',humanId:face.id});
+      }
       setResources(next);
       setResourcePaging({
         videoTemplate: {
@@ -8429,11 +8437,11 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
         if (!result.human.id && !result.voice.id && !result.videoTemplate.id && !result.coverTemplate.id && defaultPreset.length === 1) {
           Object.assign(result, { human: defaultPreset[0].human, voice: defaultPreset[0].voice, videoTemplate: defaultPreset[0].videoTemplate, coverTemplate: defaultPreset[0].coverTemplate });
           if (!cover && defaultPreset[0].human.cover) setCover({ title: `${defaultPreset[0].human.title || '数字人'}封面`, url: defaultPreset[0].human.cover, previewUrl: defaultPreset[0].human.cover, origin: 'human', humanId: defaultPreset[0].human.id });
-          return result;
+          return defaults?fillHumanDefaults(result,defaults):result;
         }
         if (!result.human.id && humans.length === 1) result.human = humans[0];
         if (!result.voice.id && voices.length === 1) result.voice = { ...voices[0], speed: Number(voices[0].speed) || 1 };
-        return result;
+        return defaults?fillHumanDefaults(result,defaults):result;
       });
       setLoadingResources(false);
     };
@@ -8695,13 +8703,17 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
   const hasDraftContent = () => Boolean(form.title || form.topic || form.script || scenes.some((scene) => scene.content || scene.materials?.length) || Object.values(selected).some((item) => item?.id || item?.audioUrl) || cover || materials.length);
   const validate = (isDraft, mode = currentProductionTypeRef.current) => {
     const modeSnapshot = getProductionModeSnapshot(mode);
-    const validationUseCover = optionalMedia.useCover;
+    const validationUseCover = useCover;
     const validationMaterials = modeSnapshot.isCustomMixcut ? getCreatorSceneMaterials(scenes) : materials;
     const validationDuration = validationMaterials.reduce((total, item) => total + getCreatorMaterialDuration(item), 0);
     if (!token) { onLogin(); return '请先登录'; }
     if (isDraft) {
       if (!hasDraftContent()) return '请先填写或选择内容';
       return validationDuration > 300 ? '素材总时长不能超过 5 分钟' : '';
+    }
+    if (onDirectorTask&&modeSnapshot.key==='oral'){
+      const missing=humanRequirements(selected,cover,materials);
+      if(missing)return missing;
     }
     if (!form.title.trim()) return '请填写标题';
     if (modeSnapshot.needsHuman && !selected.human.id) return '请选择数字人形象';
@@ -8733,8 +8745,8 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
       templateScene,
       productionScene,
     } = getProductionModeSnapshot();
-    const submitUseBackgroundMusic = optionalMedia.useBackgroundMusic;
-    const submitUseCover = optionalMedia.useCover;
+    const submitUseBackgroundMusic = Boolean(onDirectorTask&&submitProductionType==='oral')||optionalMedia.useBackgroundMusic;
+    const submitUseCover = Boolean(onDirectorTask&&submitProductionType==='oral')||optionalMedia.useCover;
     const activeDraftId = draftIdRef.current;
     const validation = validate(isDraft, submitProductionType);
     if (validation) { setMessage(validation); return; }
@@ -9016,14 +9028,14 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
       <article>
         <span><Music2 size={19} /></span>
         <div><strong>背景音乐</strong><small>{useBackgroundMusic ? (selected.music.title || '自动匹配背景音乐') : '关闭'}</small></div>
-        <button className={useBackgroundMusic ? 'is-on' : ''} type="button" role="switch" aria-checked={useBackgroundMusic} aria-label="是否开启背景音乐" onClick={() => toggleOptionalMedia('useBackgroundMusic')}>
+        <button className={useBackgroundMusic ? 'is-on' : ''} type="button" role="switch" disabled={directorHuman} aria-checked={useBackgroundMusic} aria-label="是否开启背景音乐" onClick={() => toggleOptionalMedia('useBackgroundMusic')}>
           <i /><em>{useBackgroundMusic ? '开启' : '关闭'}</em>
         </button>
       </article>
       <article>
         <span><Image size={19} /></span>
         <div><strong>封面</strong><small>{useCover ? (selected.coverTemplate.title || '封面图片') : '关闭'}</small></div>
-        <button className={useCover ? 'is-on' : ''} type="button" role="switch" aria-checked={useCover} aria-label="是否使用封面" onClick={() => toggleOptionalMedia('useCover')}>
+        <button className={useCover ? 'is-on' : ''} type="button" role="switch" disabled={directorHuman} aria-checked={useCover} aria-label="是否使用封面" onClick={() => toggleOptionalMedia('useCover')}>
           <i /><em>{useCover ? '开启' : '关闭'}</em>
         </button>
       </article>
@@ -9054,14 +9066,16 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
     </div>
   );
 
+  const missingHuman=directorHuman?humanRequirements(selected,cover,materials):'';
   if(compact)return <section className="kdl-confirm">
-    <small>确认制作 · {creatorConfig.label}</small>
+    <small>确认制作 · {directorHuman?'数字人混剪':creatorConfig.label}</small>
     <h2>{form.title}</h2>
-    <div>{[needsHuman&&selected.human.title,selected.voice.title,selected.videoTemplate.title,optionalMedia.useBackgroundMusic?(selected.music.title||'自动配乐'):'无配乐',materials.length+' 段素材','自定义封面关闭'].filter(Boolean).map((v,i)=><span key={i}>{v}</span>)}</div>
-    <textarea aria-label="确认制作文案" value={form.script} disabled={!!busy} onChange={e=>updateForm('script',e.target.value)}/>
-    <p>{message||uploadProgress||'按当前视频制作规则扣费，实际消耗以后台结算为准。'}</p>
-    <button className="outline-button" disabled={!!busy} onClick={()=>setCompact(false)}>高级设置</button>
-    <button className="primary-button" disabled={!!busy||!form.script.trim()} onClick={()=>submit(false)}>{busy?'提交中…':'确认扣费并制作'}</button>
+    <div>{[needsHuman&&selected.human.title,selected.voice.title,selected.videoTemplate.title,optionalMedia.useBackgroundMusic?(selected.music.title||'自动配乐'):'无配乐',materials.length+' 段素材',useCover?'封面 · '+(selected.coverTemplate.title||'待选'):'自定义封面关闭'].filter(Boolean).map((v,i)=><span key={i}>{v}</span>)}</div>
+    {directorHuman&&<small>{materials.map(x=>x.title).filter(Boolean).join('、')}</small>}
+    <textarea aria-label="确认制作文案"  value={form.script} disabled={!!busy} onChange={e=>updateForm('script',e.target.value)}/>
+    <p>{(directorHuman&&loadingResources?'正在匹配包装、素材和音乐…':missingHuman)||message||uploadProgress||'按当前视频制作规则扣费，实际消耗以后台结算为准。'}</p>
+    <button className="outline-button" disabled={!!busy} onClick={()=>setCompact(false)}>{missingHuman?'补充制作配置':'高级设置'}</button>
+    <button className="primary-button" disabled={!!busy||!form.script.trim()||!!missingHuman||(directorHuman&&loadingResources)} onClick={()=>submit(false)}>{busy?'提交中…':'确认扣费并制作'}</button>
   </section>;
   return (
     <div className="video-creator-page">
