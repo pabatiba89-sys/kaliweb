@@ -1,3 +1,4 @@
+import { directorChat } from './directorChat.js';
 import { opcBilling } from './opcBilling.js';
 export { OpcPurchase } from './opcBilling.js';
 const API_ORIGIN = 'https://yixiuapi.xyaip.fun';
@@ -89,6 +90,7 @@ export default {
       });
     }
 
+    if (url.pathname === '/api/director/chat') return directorChat(request, env, API_ORIGIN);
     if (url.pathname.startsWith('/api/opcpay/')) return opcBilling(request, env, API_ORIGIN);
 
     if (!isApiRequest(url.pathname)) {

@@ -1,0 +1,18 @@
+.kdl{width:min(820px,96%);margin:auto;height:calc(100dvh - 140px);min-height:390px;display:flex;flex-direction:column;gap:14px;line-height:1.65;overflow-wrap:anywhere}
+.kdl header,.kdl footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kdl header{font-weight:650}
+.kdl header button{margin-left:auto}
+.kdl small{color:var(--green-dark);font-size:13px;font-weight:500}
+.kdl button{background:var(--paper);color:inherit;border:1px solid var(--line);border-radius:18px;padding:7px 14px;cursor:pointer}
+.kdl button:hover{border-color:#27ad88}
+.kdl button:disabled{opacity:.5;cursor:default}
+.kdl-feed{overflow:auto;flex:1;padding:0 8px}
+.kdl-intro{text-align:center;margin:clamp(30px,15vh,170px) auto 0}
+.kdl-intro h2{font-size:clamp(26px,4vw,38px);margin:10px 0}
+.kdl-intro button{margin:5px}
+.kdl article,.kdl footer{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px}
+.kdl article div{border-top:1px solid var(--line);padding:10px 0}
+.kdl-user{margin:24px 0 18px auto;background:#13755f;color:white;width:fit-content;max-width:85%;border-radius:18px 18px 4px 18px;padding:10px 16px;white-space:pre-wrap}
+.kdl footer textarea{flex:1;min-width:0;background:transparent;color:inherit;resize:none;border:none;font:inherit}
+.kdl footer button{background:#13755f;color:white;display:flex;padding:10px}
+.kdl>small{text-align:center}

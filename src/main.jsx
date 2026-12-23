@@ -1,3 +1,4 @@
+import DirectorLab from './DirectorLab.jsx';
 import { trainingAuthText } from './trainingAuth.js';
 import { MUSE, museModel, museError } from './museVideo';
 import VideoScenes from './VideoScenes';
@@ -264,6 +265,7 @@ const getCopy = (locale) => copy[sourceCopyLocales[locale] || 'en'];
 const primaryNavItems = [
   { id: 'home', label: 'Home', zh: '首页', en: 'Home', icon: Home },
   { id: 'trends', label: 'Hot Trends', zh: '热点', en: 'Trending', icon: TrendingUp },
+  { id: 'director-lab', label: 'Director Lab', zh: 'AI 导演实验室', en: 'Director Lab', icon: Clapperboard, ai: true },
   { id: 'assistant', label: 'AI Agents', zh: 'AI 智能体', en: 'AI Agents', icon: Bot, ai: true },
   { id: 'video-remix', label: 'Viral Remix', zh: '爆款复刻', en: 'Viral Remix', icon: CopyPlus, ai: true },
   { id: 'video', label: 'Avatar Talking Videos', zh: '数字人口播', en: 'Avatar', icon: ScanFace, ai: true },
@@ -542,7 +544,7 @@ function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, language }
         </span>
       </button>
       <nav className="sidebar__nav" aria-label="Primary navigation">
-        {primaryNavItems.filter((item) => showTrends || !['trends','life-story'].includes(item.id)).map((item) => {
+        {primaryNavItems.filter((item) => showTrends || !['trends','life-story','director-lab'].includes(item.id)).map((item) => {
           const Icon = item.icon;
           const label = localize(item);
           return (
@@ -14807,7 +14809,7 @@ export default function App() {
     if (!showTrends) {
       window.localStorage.removeItem(HOT_TOPIC_FLOW_KEY);
       setAssistantUsesHotTopic(false);
-      if (['trends','life-story'].includes(active)) {
+      if (['trends','life-story','director-lab'].includes(active)) {
         setActive('home');
         const url = new URL(window.location.href);
         url.searchParams.delete('page');
@@ -15106,6 +15108,8 @@ export default function App() {
                 onCreateAgent={(agent) => setEditorSeed(agent || {})}
                 onOpenGenerator={(agent) => setGeneratorAgent(agent)}
               />
+            ) : active === 'director-lab' && showTrends ? (
+              <DirectorLab key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
             ) : active === 'life-story' && showTrends ? (
               <LifeStoryPage key={authVersion + ":" + lifeScope()} service={lifeMusicService} scope={lifeScope()}
                 onLogin={() => setLoginOpen(true)} getUploadedUrl={getUploadedUrl}

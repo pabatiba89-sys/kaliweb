@@ -4,6 +4,8 @@
   "compatibility_date": "2026-07-11",
   "compatibility_flags": ["nodejs_compat"],
   "main": "src/worker.js",
+  "keep_vars": true,
+  "vars": { "DIRECTOR_USER_IDS": "67" },
   "durable_objects": {
     "bindings": [{ "name": "OPC_PURCHASES", "class_name": "OpcPurchase" }]
   },

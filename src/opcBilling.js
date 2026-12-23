@@ -3,7 +3,7 @@ const json = (body, status = 200) => Response.json(body, {
   status, headers: { 'Cache-Control': 'private, no-store' },
 });
 
-async function accountId(request, origin) {
+export async function accountId(request, origin) {
   const authorization = request.headers.get('Authorization');
   if (!authorization?.startsWith('Bearer ')) return null;
   const res = await fetch(origin + '/api/user/info', {
