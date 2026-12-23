@@ -12296,7 +12296,7 @@ function VideoPromptAssistantPicker({ onSelect }) {
 }
 
 const normalizeAgentName = (value) => textOf(value).replace(/\s+/g, '');
-const loadAgentByExactName = async (targetName, errorMessage = '双人对话指令集加载失败，请重试。') => {
+const loadAgentByExactName = async (targetName, errorMessage = '双人对话指令集加载失败，请重试。', catalog = null) => {
   const normalizedTarget = normalizeAgentName(targetName);
   const pageSize = 100;
   const seenIds = new Set();
@@ -12310,10 +12310,11 @@ const loadAgentByExactName = async (targetName, errorMessage = '双人对话指�
 
     const received = getAgentList(result).map((item, index) => mapAgent(item, (page - 1) * pageSize + index));
     const matched = received.find((agent) => normalizeAgentName(agent.name) === normalizedTarget);
-    if (matched) return matched;
+    if (!catalog && matched) return matched;
 
     const unique = received.filter((agent) => !seenIds.has(agent.id));
     unique.forEach((agent) => seenIds.add(agent.id));
+    if (catalog) catalog.push(...unique.map(({id,name,instructions})=>({id,name,instructions})));
     loadedCount += unique.length;
     const nextCursor = getAgentNextCursor(result);
     const hasMore = getAgentHasMore({
@@ -15380,6 +15381,23 @@ function directorReceipt(result,mode,title){
 }
 
 const directorTools={
+  async instructionSets(){
+    const token=getAccessToken(),items=[];
+    await loadAgentByExactName('', '指令集列表加载失败，请重试。',items);
+    if(token!==getAccessToken())throw Error('账号已切换，请重试');
+    return items;
+  },
+  async instructionText(item){
+    if(item.instructions?.trim())return item.instructions;
+    const token=getAccessToken();
+    const result=await apiFetch('/api/instruction_sets/detail',{
+      method:'POST',body:{set_id:item.id},timeoutMs:10000
+    });
+    if(token!==getAccessToken())throw Error('账号已切换，请重试');
+    const detail=result.data?.instruction_set||result.data;
+    const saved=result.ok&&detail?mapAgent(detail):null;
+    return saved?.id===item.id?saved.instructions:'';
+  },
   async assets(kind,{page,cursor}){
     const paths={human:'/api/aihuman/list',voice:'/api/ai-voice/list',music:'/api/music/generated',
       material:'/api/material/list',videoTemplate:'/api/shanjian/video-templates',mixTemplate:'/api/shanjian/video-templates'};

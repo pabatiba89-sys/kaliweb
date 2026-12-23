@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareInstructions,instructionMatches} from '../src/directorInstructions.js';
+import {sendDirector} from '../src/directorLab.js';
+const request='调用老陆的指令集，进行创作';
+const list=[{id:'1',name:'老陆·平民商学院',instructions:'从真实案例切入，算一笔账'},{id:'2',name:'别的创作助手',instructions:'无关内容'}];
+const tools={instructionSets:async()=>list,instructionText:async item=>item.instructions};
+test('abbreviated reference loads actual instructions into the current chat request',async()=>{
+  const result=await prepareInstructions(tools,request);
+  assert.deepEqual(result.item,{id:'1',name:list[0].name});
+  const old=global.fetch;
+  try{
+    global.fetch=async(url,req)=>{
+      assert.equal(url,'/api/chat');
+      const body=JSON.parse(req.body);
+      assert.equal(body.conversation_id,12);
+      assert.match(body.messages[0].content,/算一笔账/);
+      assert.doesNotMatch(body.messages[0].content,/无关内容/);
+      assert.equal(body.messages[1].content,request);
+      return new Response('data: {"type":"metadata","conversation_id":12}\n\ndata: [DONE]\n\n',{headers:{'content-type':'text/event-stream'}});
+    };
+    await sendDirector({id:12,token:'mock',content:request,instruction:result.instruction,onSaved:()=>{}});
+  }finally{global.fetch=old;}
+});
+test('ambiguous and missing references do not invent a persona',async()=>{
+  const second={id:'3',name:'老陆商业评论'};
+  assert.equal(instructionMatches(request,[...list,second]).length,2);
+  assert.equal(instructionMatches(request,[...list,{id:'4',name:'老陆'}])[0].id,'4');
+  assert.equal((await prepareInstructions(tools,'调用小许的指令集，进行创作')).options.length,2);
+  await assert.rejects(prepareInstructions({...tools,instructionText:async()=>''},request),/未发送/);
+});
+test('follow-ups refresh the selected resource and fresh chats are isolated',async()=>{
+  const {item}=await prepareInstructions(tools,request);
+  assert.match((await prepareInstructions(tools,'改短',item)).instruction,/算一笔账/);
+  assert.equal((await prepareInstructions({},'改短')).instruction,'');
+  assert.equal((await prepareInstructions({},'取消指令集',item)).clear,true);
+  await assert.rejects(prepareInstructions({...tools,instructionSets:async()=>[]},'改短',item),/不可用/);
+});

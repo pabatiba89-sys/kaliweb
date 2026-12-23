@@ -1,3 +1,4 @@
+import {prepareInstructions} from './directorInstructions.js';
 import {resolveSelection,modelSelection,selectionInstruction} from './directorSelection.js';
 import {inspectAssets,currentPlan} from './directorAgent.js';
 import DirectorReply from './DirectorReply.jsx';
@@ -63,6 +64,8 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   const composer=useRef(null);
   const [picker,setPicker]=useState(null);
   const [assets,setAssets]=useState({});
+  const [assistant,setAssistant]=useState(null);
+  const [choices,setChoices]=useState([]);
   const savedAssets=useRef(new Map());
   function showAssets(kinds=['human'],keyword=''){
     setPicker({kind:kinds[0],kinds,keyword,key:crypto.randomUUID()});
@@ -72,12 +75,14 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     setNotice('');
     setGuide(null);
     if(target!==id){
-      if(id)savedAssets.current.set(id,{assets,brief,flow});
+      if(id)savedAssets.current.set(id,{assets,brief,flow,assistant});
       const saved=savedAssets.current.get(target);
       setAssets(saved?.assets||{});
       setFlow(saved?.flow||'');
       setBrief(saved?.brief||null);
     }else if(!id){setAssets({});setBrief(null);}
+    setChoices([]);
+    setAssistant(target?savedAssets.current.get(target)?.assistant||null:null);
     previous.current=null;
     setPicker(null);
   }
@@ -204,7 +209,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       start(batchMode,script,next);
     }
   }
-  async function send(message=input){
+  async function send(message=input,chosen=null){
     const content=message.trim();
     if(!content||check||working||!begin())return;
     setNotice('');
@@ -214,14 +219,22 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     const render=()=>setRows([...rows,{role:'user',content},{role:'assistant',content:reply,meta}]);
     setInput('');render();
     try{
+      setChoices([]);
+      const prepared=await prepareInstructions(tools,content,assistant,chosen);
+      if(controller.signal.aborted)return;
+      if(prepared.clear){setAssistant(null);setNotice('已停用本次对话的指令集');return;}
+      if(prepared.options){
+        setChoices(prepared.options);setInput(content);setNotice(prepared.notice);
+        return;
+      }
       const prior=currentPlan(rows);
       const mode=flow||prior?.suggested||brief?.mode;
-      const instruction=(flow?flowInstruction(flow,cfg):'')+
+      const instruction=prepared.instruction+(flow?flowInstruction(flow,cfg):'')+
         selectionInstruction({mode,assets,picker,hasScript:!!(prior||guide)});
       submitted=true;
       await sendDirector({instruction,token:getAccessToken(),id,content,signal:controller.signal,
         onText:part=>{reply+=part;render();},
-        onSaved:value=>{setBrief(null);drafts.current.delete(id);meta=value;setId(value.conversation_id);render();}});
+        onSaved:value=>{setAssistant(prepared.item);setBrief(null);drafts.current.delete(id);meta=value;setId(value.conversation_id);render();}});
       if(controller.signal.aborted)return;
       const selection=modelSelection(reply);
       const draft=productionPlan(reply,content);
@@ -330,6 +343,9 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       <button disabled={busy||working} onClick={()=>history(1,id)}>{id?'重新读取当前会话':'核对最近对话'}</button>
       {input&&<button disabled={busy||working} onClick={()=>{if(confirm('请先核对后台历史。若已保存，再发会再次扣分。确认恢复编辑？')){setCheck(false);setError('');}}}>恢复编辑</button>}
     </div>}
+    {!list&&choices.length>0&&<div className="kdl-selected" aria-label="选择指令集">
+      {choices.map(item=><button key={item.id} disabled={busy||working||!input.trim()} onClick={()=>send(input,item)}>{item.name} · 创作 1 分</button>)}
+    </div>}
     {!list&&scanning&&<small>正在检查可用资产…</small>}
     {!list&&notice&&<small role="status">{notice}</small>}
     {error&&<p role="alert">{error}</p>}
@@ -337,7 +353,8 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       {picker.kind==='material'&&<button disabled={!assets.material?.length} onClick={()=>start(guide.mode,guide.script)}>选好了，继续</button>}</div>}
     {!list&&picker&&<div style={{display:"contents"}} inert={busy?true:undefined}><DirectorAssets key={picker.key} request={picker} tools={tools} onLogin={onLogin}
       change={kind=>showAssets([kind])} close={()=>{setPicker(null);setGuide(null);}} assets={assets} save={pickAssets}/></div>}
-    {!list&&hasPicks&&<div className="kdl-selected">
+    {!list&&(hasPicks||assistant)&&<div className="kdl-selected">
+      {assistant&&<button disabled={busy||working} title="取消本对话的指令集" onClick={()=>setAssistant(null)}>指令集 · {assistant.name} ×</button>}
       {Object.entries(assets).flatMap(([kind,value])=>(Array.isArray(value)?value:[value]).filter(Boolean).map(x=>
         <button key={kind+':'+(x.audioId||x.id||x.url)} title="点击移除" disabled={busy||working} onClick={()=>remember(chooseAsset(assets,kind,x))}>{labels[kind]} · {x.title} ×</button>))}
     </div>}
