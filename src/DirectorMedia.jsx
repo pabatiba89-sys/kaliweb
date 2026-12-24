@@ -1,3 +1,4 @@
+import {imageReceipt,refreshImage} from './directorImageProgress.js';
 import React,{useRef,useState} from 'react';
 import {apiFetch} from './api.js';
 import {mediaRequest,mediaDetail} from './directorMedia.js';
@@ -22,7 +23,7 @@ export function MakeMedia({mode,script,song,images,submitRef,changePhoto,tools,o
       }
       if(!res.ok)throw Error(res.message||'提交失败');
       setSent(true);
-      created({mode,media:true,title:body.title||script.slice(0,24),...tools.mediaResult(mode,res,source)});
+      created({mode,media:true,title:body.title||script.slice(0,24),...(image?imageReceipt(res.data,source):tools.mediaResult(mode,res))});
     }catch(e){setNotice(e.message);}
     finally{lock.current=false;setWorking(false);}
   }
@@ -48,6 +49,10 @@ export function MediaJob({job,tools,update,records,open}){
     pending.current=true;
     setLoading(true);
     try{
+      if(job.mode==='image'){
+        const next=await refreshImage(apiFetch,job);
+        update(next);setNotice('处理中');return;
+      }
       const res=await apiFetch(...mediaDetail(job.mode,job.taskId));
       if(!res.ok)throw Error('未查到进度，请查看制作记录');
       const result=tools.mediaResult(job.mode,res);
@@ -60,7 +65,7 @@ export function MediaJob({job,tools,update,records,open}){
     {job.url?<><a href={job.url} target="_blank" rel="noreferrer"><img className="kdl-output" src={job.url} alt="生成图片"/></a>
       <button onClick={()=>open('frame',job.title,job.url)}>用图做视频</button></>:
       job.urls?.length?job.urls.map(url=><audio key={url} controls preload="none" src={url}/>):
-      job.failed?<p role="alert">{job.failed}</p>:job.taskId?<><span role="status">{notice||'已提交'}</span> <button disabled={loading} onClick={refresh}>{loading?'查询中…':'刷新进度'}</button></>:<span>已提交，请查看制作记录</span>}
+      job.failed?<p role="alert">{job.failed}</p>:(job.taskId||job.recordId)?<><span role="status">{notice||'已提交'}</span> <button disabled={loading} onClick={refresh}>{loading?'查询中…':'刷新进度'}</button></>:<span>已提交，请查看制作记录</span>}
     <button onClick={records}>{job.mode==='music'?'音乐记录与 MV':'图片记录'}</button>
   </article>;
 }

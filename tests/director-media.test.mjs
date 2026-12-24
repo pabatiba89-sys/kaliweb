@@ -57,7 +57,7 @@ test('music submit and manual media refresh',async()=>{
     assert.equal(calls.length,0);
     await Promise.all([refresh.onClick(),refresh.onClick()]);
     assert.equal(calls.length,1);
-    assert.equal(calls[0][0],mode==='image'?'/api/image-generation/images/123':'/api/music/tasks/123');
+    assert.equal(calls[0][0],mode==='image'?'/api/image-generation/images':'/api/music/tasks/123');
     assert.equal(jobs[0].taskId,'123');
   }
 });
