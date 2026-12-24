@@ -1,3 +1,5 @@
+import DirectorMusic from './DirectorMusic.jsx';
+import {musicBrief,musicMessage,musicFromMessage} from './directorMusic.js';
 import {directMedia,confirmMedia,lastMedia,mediaStatus} from './directorMedia.js';
 import {MakeMedia,MediaJob} from './DirectorMedia.jsx';
 import {latestPhotos} from './directorImages.js';
@@ -40,10 +42,12 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   const [settings,setSettings]=useState(()=>{
     try{return configKey&&JSON.parse(localStorage.getItem(configKey))||{};}catch{return {};}
   });
+  const [music,setMusic]=useState({});
   const [flow,setFlow]=useState('');
   const [editing,setEditing]=useState(false);
   const [guide,setGuide]=useState(null);
   const cfg=flow?buildSettings(flow,settings[flow]):null;
+  const musicOptions={song:settings.music?.song||'lyrics',...music};
   const modeForFlow=flow==='ai'&&cfg.frame?'frame':flow;
   const [brief,setBrief]=useState(null);
   const [notice,setNotice]=useState('');
@@ -66,6 +70,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       setAssistant(values.defaultAssistant||null);
       for(const saved of savedAssets.current.values())saved.assistant=values.defaultAssistant||null;
     }
+    if(key==='music')setMusic(old=>({...old,song:values.music?.song||'lyrics'}));
     setSettings(values);setEditing(false);chooseFlow(!flow&&changed?'':key);
     try{
       if(!configKey)throw Error();
@@ -130,7 +135,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     setError('');
   }
   function switchAssets(target){
-    setPhotos([]);
+    setPhotos([]);setMusic({});
     setNotice('');
     setGuide(null);
     if(target!==id){
@@ -223,6 +228,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         switchAssets(target);
         const recovered=lastMedia(messages);
         if(recovered)setFlow(recovered.mode);
+        if(recovered?.mode==='music')setMusic(musicFromMessage(messages[recovered.index-1]?.content)||{});
         setRows(restoreSpeakers(messages,scope,target,data.rounds));setId(target);setCheck(false);setList(null);
       }else{
         setList(data.list||[]);setPage(n);setMore(n*20<Number(data.total));
@@ -280,9 +286,9 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   }
   async function send(message=input,chosen=null){
     const attached=arguments.length===0||chosen?photos:[];
-    const content=message.trim()||(attached.length?(flow==='image'?'根据本次上传的照片和之前的创作要求，生成完整图片提示词。':'请描述图片内容，并给出适合的创作建议。'):'');
+    let content=message.trim()||(musicChanged?'按新的音乐设置修改上一版，保留原主题。':'')||(attached.length?(flow==='image'?'根据本次上传的照片和之前的创作要求，生成完整图片提示词。':'请描述图片内容，并给出适合的创作建议。'):'');
     if(!content||check||working||busy)return;
-    if(!attached.length&&mediaConfirm&&confirmMedia(content,mediaConfirm.mode)){
+    if(!musicChanged&&!attached.length&&mediaConfirm&&confirmMedia(content,mediaConfirm.mode)){
       const button=mediaButton.current;
       setInput('');setError('');setGuide(null);setPicker(null);setBrief(null);
       setFlow(mediaConfirm.mode);
@@ -294,6 +300,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       }else{setNotice('');button.click();}
       return;
     }
+    if(musicChanged&&confirmMedia(content,'music'))content='按新的音乐设置修改上一版，保留原主题。';
     if(!begin())return;
     setNotice('');
     const controller=new AbortController();
@@ -321,7 +328,13 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       }
       const mode=directMedia(flow,content)||flow||prior?.suggested||brief?.mode;
       const media=['image','music'].includes(mode);
-      const instruction=prepared.instruction+'\n'+(media?flowInstruction(mode,preferences(mode)):
+      if(mode==='music'){
+        content=musicMessage(content,musicOptions);
+        if(content.length>16000)throw Object.assign(Error('音乐设置与需求合计超过16000字，请精简后再试'),{code:400});
+        render();
+      }
+      const config=mode==='music'?{...preferences(mode),song:musicOptions.song}:preferences(mode);
+      const instruction=prepared.instruction+'\n'+(media?flowInstruction(mode,config):
         (flow?flowInstruction(flow,cfg):'')+selectionInstruction({mode,assets,picker,hasScript:!!(prior||guide)}));
       speaker=prepared.item?.name||'系统';
       render();
@@ -414,7 +427,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   function makeMedia(mode,script){
     const images=mode==='image'?latestPhotos(rows):[];
     return <MakeMedia key={JSON.stringify([id,rows.length,mode,images,script])} mode={mode} script={script} images={images}
-      submitRef={mediaButton} song={preferences(mode)?.song} tools={tools} onLogin={onLogin} working={working} setWorking={setWorking}
+      submitRef={mediaButton} song={savedMusic?.song||preferences(mode)?.song} tools={tools} onLogin={onLogin} working={working} setWorking={setWorking}
       changePhoto={()=>{chooseFlow('image');fileInput.current?.click();}}
       records={()=>records(mode)} created={task=>{setNotice('');created(task);}}/>;
   }
@@ -429,14 +442,16 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
 
   const plan=currentPlan(rows);
   const mediaConfirm=lastMedia(rows,flow);
-  const confirming=!photos.length&&mediaConfirm&&confirmMedia(input,mediaConfirm.mode);
+  const savedMusic=mediaConfirm?.mode==='music'?musicFromMessage(rows[mediaConfirm.index-1]?.content):null;
+  const musicChanged=flow==='music'&&mediaConfirm?.mode==='music'&&musicBrief(musicOptions)!==musicBrief(savedMusic||{song:settings.music?.song||'lyrics'});
+  const confirming=!musicChanged&&!photos.length&&mediaConfirm&&confirmMedia(input,mediaConfirm.mode);
   const activeMode=mediaConfirm?.mode||modeForFlow||plan?.suggested||brief?.mode;
   const pending=flows[activeMode]?missingSteps(preferences(activeMode),assets).filter(k=>activeMode!=='oral'||k!=='videoTemplate'):[];
   const suggestions=Object.entries(brief?.hints||{}).filter(([k])=>activeMode===brief.mode&&!(k==='material'?assets.material?.length:assets[k]));
   const directMode=readyMode(assets)||(assets.human?'oral':assets.mixTemplate||assets.material?.length?'mix':'oral');
   const directScript=input.trim()||plan?.script;
   const composerMode=!picker&&!guide&&!check&&!busy?directMedia(flow,input.trim()):'';
-  const assetKinds=mediaConfirm?[]:flow?[...new Set([...flowSteps(cfg),...(cfg.music==='auto'?['music']:[]),...(flow==='oral'?['material']:[])])]:Object.keys(labels);
+  const assetKinds=mediaConfirm||flow==='music'?[]:flow?[...new Set([...flowSteps(cfg),...(cfg.music==='auto'?['music']:[]),...(flow==='oral'?['material']:[])])]:Object.keys(labels);
   const hasPicks=Object.values(assets).some(v=>Array.isArray(v)?v.length:v);
   return <><section className={'kdl'+(!rows.length&&!list?' kdl-start':'')}>
     <header><span className="kdl-logo"><Clapperboard size={19}/></span> AI 导演实验室
@@ -486,7 +501,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
             {suggestions.length>1&&<button disabled={working||!!guide} onClick={()=>remember({...assets,...Object.fromEntries(suggestions)})}>采用全部推荐</button>}
           </details>}
           {!busy&&!r.incomplete&&script&&i===rows.length-1&&<div className="kdl-actions">
-            {mediaMode?(!photos.length?makeMedia(mediaMode,script):<small>请先根据新素材生成提示词</small>):
+            {musicChanged?<small>音乐设置已更改，更新提示词后再制作。</small>:mediaMode?(!photos.length?makeMedia(mediaMode,script):<small>请先根据新素材生成提示词</small>):
             <button disabled={working} className="kdl-make" onClick={()=>start(modeForFlow||suggested,script)}>{pending.length?'选择'+labels[pending[0]]+' →':'制作 · '+productionModes[modeForFlow||suggested]}</button>}
             <select disabled={working} aria-label="其他制作方式" value="" onChange={e=>start(e.target.value,script)}>
               <option value="" disabled>其他制作方式</option>
@@ -521,6 +536,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         <img src={photo.preview} alt={photo.file.name}/>
         <button aria-label={'移除 '+photo.file.name} onClick={()=>setPhotos(photos.filter(x=>x!==photo))}><X size={13}/></button>
       </span>)}</div>}
+      {flow==='music'&&!picker&&<DirectorMusic options={musicOptions} change={setMusic} disabled={busy||working||check}/>}
       <textarea onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();attach(e.clipboardData.files);}}} rows={1} ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
       placeholder={picker?'输入「选第2个」或「下一页」':id?'继续修改这条方案…':'输入想法、粘贴原稿，或试试「调取我的数字人」'}
       onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!confirming&&!composerMode&&!photos.length&&cfg?.direct&&!picker&&!reviewShortcut(input,plan)&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
@@ -540,7 +556,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         <span className="kdl-spacer"/>
         {composerMode==='image'&&!photos.length&&!latestPhotos(rows).length&&<button disabled={working} onClick={()=>fileInput.current.click()}>添加本人照片</button>}
         {!confirming&&!composerMode&&!photos.length&&!guide&&directScript&&!check&&!busy&&!reviewShortcut(input,plan)&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
-        <button disabled={busy||working||check||(!photos.length&&!input.trim())} aria-label="发送" title="发送" onClick={()=>send()}>{confirming?'确认制作':composerMode?'生成提示词':cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
+        <button disabled={busy||working||check||(!musicChanged&&!photos.length&&!input.trim())} aria-label="发送" title="发送" onClick={()=>send()}>{musicChanged?'更新提示词':confirming?'确认制作':composerMode?'生成提示词':cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
       </div></footer>}
     <small>限时免费</small></>}
   </section>
