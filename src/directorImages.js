@@ -33,3 +33,20 @@ export function historyMessage(row){
   const content=row.content.filter(x=>x?.type==='text'&&typeof x.text==='string').map(x=>x.text).join('\n');
   return {...row,content,images};
 }
+
+export function latestPhotos(rows){
+  for(let i=rows.length-1;i>=0;i--){
+    const row=rows[i];
+    if(row.role==='user'&&Array.isArray(row.images)&&row.images.length)
+      return row.images.map(imageUrl).filter(Boolean);
+  }
+  return [];
+}
+
+export function imageRequest(source,prompt){
+  const url=imageUrl(source);
+  if(!url||!prompt.trim())throw new Error('请先提供照片和图片描述');
+  return {sourceImageUrl:url,source_image_url:url,imageUrl:url,image_url:url,
+    prompt:prompt.trim(),sceneMode:'template',scene_mode:'template',scene:'custom'};
+}
+

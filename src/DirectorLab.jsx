@@ -1,3 +1,5 @@
+import {MakeMedia,MediaJob} from './DirectorMedia.jsx';
+import {latestPhotos} from './directorImages.js';
 import {imageTypes,uploadedImage,historyMessage} from './directorImages.js';
 import {nickname,saveSpeaker,restoreSpeakers} from './directorSpeakers.js';
 import {prepareInstructions} from './directorInstructions.js';
@@ -48,6 +50,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     return mode===modeForFlow?cfg:flows[mode]?buildSettings(mode,settings[mode]):null;
   }
   function chooseFlow(next){
+    setManual(null);
     setBrief(null);
     setFlow(next);setPicker(null);setGuide(null);setError('');
   }
@@ -63,7 +66,16 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       localStorage.setItem(configKey,JSON.stringify(values));
     }catch{setError('设置仅本次有效，未写入浏览器。');}
   }
+  const [manual,setManual]=useState(null);
+  function records(mode){
+    setPanel({mode,listOnly:true,script:'',revision:crypto.randomUUID()});
+  }
   function start(mode,script,picks=assets,copy=plan?.script===script?plan:null){
+    if(['image','music'].includes(mode)){
+      setManual({mode,script});setPicker(null);setGuide(null);
+      requestAnimationFrame(()=>{if(feed.current)feed.current.scrollTop=feed.current.scrollHeight;});
+      return;
+    }
     const prefs=preferences(mode);
     if(prefs?.order.length){
       const missing=missingSteps(prefs,picks).filter(k=>mode!=='oral'||k!=='videoTemplate');
@@ -111,7 +123,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     setError('');
   }
   function switchAssets(target){
-    setPhotos([]);
+    setPhotos([]);setManual(null);
     setNotice('');
     setGuide(null);
     if(target!==id){
@@ -259,7 +271,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     let reply='',speaker='系统',meta,submitted=false;
     let images=attached.map(p=>p.preview);
     const render=()=>setRows([...rows,{role:'user',content,images},{role:'assistant',speaker,content:reply,meta}]);
-    setInput('');
+    setInput('');setManual(null);
     try{
       setChoices([]);
       const prior=currentPlan(rows);
@@ -340,7 +352,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     if(!authed)return onLogin();
     composer.current?.focus();
   }
-  const welcome=!rows.length&&!picker&&!list&&<div className="kdl-welcome">
+  const welcome=!manual&&!rows.length&&!picker&&!list&&<div className="kdl-welcome">
     <h2>{authed?'今天想创作什么？':'AI 导演实验室'}</h2>
     <p>{!authed?'选择一种创作方式，登录后开始体验。':
       input.trim()&&!Object.values(examples).includes(input)?'选择创作方式会保留你写好的内容。':
@@ -356,8 +368,16 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     {!authed&&<button onClick={onLogin}>登录后开始创作</button>}
   </div>;
   if(!authed)return <section className="kdl">{welcome}</section>;
+  function makeMedia(mode,script){
+    const images=mode==='image'?latestPhotos(rows):[];
+    return <MakeMedia key={JSON.stringify([id,rows.length,mode,images,script])} mode={mode} script={script} images={images}
+      song={preferences(mode)?.song} tools={tools} onLogin={onLogin} working={working} setWorking={setWorking}
+      records={()=>records(mode)} created={created}/>;
+  }
   function results(after){
     return jobs.filter(j=>j.conversation===id&&Math.min(j.after,rows.length)===after).slice().reverse().map(j=>
+      j.media?<MediaJob key={j.key} job={j} tools={tools} open={open} records={()=>records(j.mode)}
+        update={next=>setJobs(old=>old.map(x=>x.key===next.key?next:x))}/>:
       <Job key={j.key} job={j} tools={tools} open={open} update={next=>setJobs(old=>old.map(x=>x.key===next.key?next:x))}/>);
   }
 
@@ -412,8 +432,9 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
               选用{labels[k]} · {(Array.isArray(item)?item[0]:item).title}</button>)}
             {suggestions.length>1&&<button disabled={working||!!guide} onClick={()=>remember({...assets,...Object.fromEntries(suggestions)})}>采用全部推荐</button>}
           </details>}
-          {!busy&&!r.incomplete&&script&&i===rows.length-1&&<div className="kdl-actions">
-            <button disabled={working} className="kdl-make" onClick={()=>start(modeForFlow||suggested,script)}>{pending.length?'选择'+labels[pending[0]]+' →':'制作 · '+productionModes[modeForFlow||suggested]}</button>
+          {!manual&&!busy&&!r.incomplete&&script&&i===rows.length-1&&<div className="kdl-actions">
+            {['image','music'].includes(modeForFlow||suggested)?makeMedia(modeForFlow||suggested,script):
+            <button disabled={working} className="kdl-make" onClick={()=>start(modeForFlow||suggested,script)}>{pending.length?'选择'+labels[pending[0]]+' →':'制作 · '+productionModes[modeForFlow||suggested]}</button>}
             <select disabled={working} aria-label="其他制作方式" value="" onChange={e=>start(e.target.value,script)}>
               <option value="" disabled>其他制作方式</option>
               {Object.entries(productionModes).map(([key,name])=><option key={key} value={key}>{name}</option>)}
@@ -421,6 +442,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
           {activeMode==="ai"&&!busy&&!r.incomplete&&script&&i===rows.length-1&&<QuickClip ratioDefault={cfg?.ratio} key={flow+cfg?.ratio+id+':'+i} script={script} created={created} working={setWorking}/>}
         </article>}{results(i+1)}</React.Fragment>;
       })}
+      {manual&&<div className="kdl-actions"><small>{manual.script.slice(0,36)}</small>{makeMedia(manual.mode,manual.script)}<button disabled={working} onClick={()=>setManual(null)}>取消</button></div>}
     </div>}
     {check&&!list&&<div>
       <button disabled={busy||working} onClick={()=>history(1,id)}>{id?'重新读取当前会话':'核对最近对话'}</button>

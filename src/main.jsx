@@ -2298,7 +2298,7 @@ const lifeMusicService = lifeService({apiFetch, getMusicList, normalizeMusicItem
   getMusicVoiceList, normalizeMusicVoice, requestGeneratedCopy});
 
 function MusicStudioPage({ directorDraft, onDirectorTask, authVersion, onLogin, onOpenLyrics, onOpenBilling }) {
-  const [prefill] = useState(() => directorDraft ? {inputType:directorDraft.song||'lyrics',form:{...EMPTY_MUSIC_FORM,title:directorDraft.title,lyrics:directorDraft.script,prompt:directorDraft.script,customStyle:directorDraft.song==='instrumental'?directorDraft.script:''}} : takeMusicPrefill());
+  const [prefill] = useState(() => directorDraft?.listOnly ? null : directorDraft ? {inputType:directorDraft.song||'lyrics',form:{...EMPTY_MUSIC_FORM,title:directorDraft.title,lyrics:directorDraft.script,prompt:directorDraft.script,customStyle:directorDraft.song==='instrumental'?directorDraft.script:''}} : takeMusicPrefill());
   const [view, setView] = useState(prefill ? 'create' : 'list');
   const [items, setItems] = useState([]);
   const [page, setPage] = useState(1);
@@ -15395,6 +15395,18 @@ function directorReceipt(result,mode,title){
 }
 
 const directorTools={
+  mediaResult(mode,result,source){
+    if(mode==='image'){
+      const item=normalizeGeneratedImage(getImageGenerationItems(result)[0]||result.data||{});
+      return {taskId:item.id==='0'?undefined:item.id,url:item.url===source?'':item.url,
+        failed:item.status.key==='failed'?'图片生成失败':''};
+    }
+    const item=normalizeMusicItem(getFirstMusicResult(result));
+    const urls=[...new Set(item.tracks.map(t=>t.audioUrl).filter(Boolean))];
+    if(!urls.length&&item.audioUrl)urls.push(item.audioUrl);
+    return {taskId:item.taskId||result.data?.task_id||result.data?.taskId,urls,
+      failed:item.status.key==='failed'?item.failReason||'音乐生成失败':''};
+  },
   async instructionSets(){
     const token=getAccessToken(),items=[];
     await loadAgentByExactName('', '指令集列表加载失败，请重试。',items);
