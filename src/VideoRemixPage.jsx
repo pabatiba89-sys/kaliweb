@@ -7,7 +7,7 @@ import { translateStatic, useLocaleCatalog } from './i18n';
 import { remixEnglish } from './videoRemixCopy.js';
 import './videoRemix.css';
 
-export default function VideoRemixPage({ authVersion, language, onLogin, onMakeVideo, onRewrite, getUploadedUrl }) {
+export default function VideoRemixPage({ manualProgress=false, authVersion, language, onLogin, onMakeVideo, onRewrite, getUploadedUrl }) {
   const catalog = useLocaleCatalog(language);
   const surface = useRef(null);
   const [motionPaused, setMotionPaused] = useState(false);
@@ -166,7 +166,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
         stepController.current = controller;
         r = await advanceVideoRemixTask(record.id, { signal: controller.signal });
         if (stepController.current === controller) stepController.current = null;
-      } else r = await apiFetch(path + encodeURIComponent(record.id), { params: n % 5 === 4 ? { refresh: 1 } : {}, timeoutMs: 23000 });
+      } else r = await apiFetch(path + encodeURIComponent(record.id), { params: manualProgress || n % 5 === 4 ? { refresh: 1 } : {}, timeoutMs: 23000 });
       if (generation !== alive.current) return;
       if (!r.ok) throw new Error(r.message || '暂时无法查询，请稍后继续查询。');
       if (record.kind === 'link') {
@@ -182,6 +182,7 @@ export default function VideoRemixPage({ authVersion, language, onLogin, onMakeV
         const next = remixDraftFields({ ...record, text: r.data.edited_text ?? text, original: text, title: r.data.edited_title ?? r.data.title ?? record.title, topic: r.data.edited_topic ?? record.topic, status: 'succeeded' });
         save(next); setDraft({ ...next }); return;
       }
+      if (manualProgress) break;
       await new Promise((resolve) => setTimeout(resolve, 3000));
     }
     if (generation === alive.current) throw new Error('任务仍在处理，稍后可在记录中继续查询。');

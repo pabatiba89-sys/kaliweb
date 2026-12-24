@@ -1,17 +1,22 @@
 import React,{useEffect,useState,useRef} from 'react';
 import {productionModes} from './directorLab.js';
 
-export function ProductionPanel({draft,tools,authVersion,language,onLogin,close,open,created,ask}){
+export function ProductionPanel({draft,tools,authVersion,language,onLogin,close,open,created,ask,remix,rewrite}){
   const {VideoCreatorPage,AIVideoLabPage,MusicStudioPage,ImageStudioPage,AIVideoPackagingPage,PublicInfoPage}=tools;
   const [legal,setLegal]=useState(false);
   const {mode,script}=draft;
+  const [extract,setExtract]=useState(false);
+  const label=draft.prompt?.sceneCode?draft.title:productionModes[mode];
   const common={authVersion,language,onLogin,onDirectorTask:created,onBack:close,
     onOpenBilling:()=>window.open('/app/zh-cn/billing/','_blank','noopener')};
-  return <div className="kdl-panel" role="dialog" aria-label={productionModes[mode]}>
-    <div className="kdl-tools"><button onClick={close}>← 返回对话</button><strong>{productionModes[mode]}</strong>
+  return <div className="kdl-panel" role="dialog" aria-label={label}>
+    <div className="kdl-tools"><button onClick={close}>← 返回对话</button><strong>{label}</strong>
+      {draft.prompt?.sceneCode==='V1001'&&<button onClick={()=>setExtract(!extract)}>{extract?'返回镜头复刻':'提取文案'}</button>}
       </div>
     {legal&&<div><button onClick={()=>setLegal(false)}>返回图片制作</button><PublicInfoPage active="legal-image" onOpen={()=>setLegal(false)}/></div>}
-    <div hidden={legal}>
+    {extract&&<tools.VideoRemixPage manualProgress authVersion={authVersion} language={language} getUploadedUrl={tools.getUploadedUrl}
+      onLogin={onLogin} onMakeVideo={remix} onRewrite={rewrite}/>}
+    <div hidden={legal||extract}>
     {mode==='image'?<ImageStudioPage {...common} directorMode initialPrompt={script} onOpenInfo={()=>setLegal(true)}
       onUseForDigitalHuman={item=>open('frame',script,item.url)}/>:
     mode==='music'?<MusicStudioPage {...common} directorDraft={draft} onOpenLyrics={()=>ask('请根据当前方案写一首歌，只给出歌词。')}/>:

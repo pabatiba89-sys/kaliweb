@@ -6,14 +6,15 @@ const labels={images:'人物照',frame:'产品图',videos:'参考视频',audios:
 const formats={images:'image/*',frame:'image/*',videos:'video/*',audios:'audio/*'};
 const symbols=['▶','◎','♫','↗','◇','◐'];
 
-export default function VideoScenes({imageEntry,videos,scope,upload,apply,more,disabled,onLogin}) {
+export default function VideoScenes({initialCode,imageEntry,videos,scope,upload,apply,more,disabled,onLogin}) {
   const key='kali:video-scenes:'+scope;
   const [saved,setSaved]=useState(()=>{try{return scope && JSON.parse(localStorage.getItem(key)) || [];}catch{return [];}});
   const [limit,setLimit]=useState(3);
   const [mine,setMine]=useState(false);
   const [query,setQuery]=useState('');
-  const [selected,setSelected]=useState('');
-  const [prompt,setPrompt]=useState('');
+  const preset=scenes.find(s=>s.code===initialCode);
+  const [selected,setSelected]=useState(preset?.code||'');
+  const [prompt,setPrompt]=useState(preset?.prompt||'');
   const [assets,setAssets]=useState({});
   const [loading,setLoading]=useState('');
   const [error,setError]=useState('');

@@ -4191,7 +4191,7 @@ function AIVideoLabPage({ onDirectorTask, authVersion, language, onLogin, onOpen
     const preferred = imageEntry ? ['first-last-frame', 'image-to-video', 'reference-to-video'] : ['text-to-video'];
     return preferred.find((mode) => supported.includes(mode)) || supported[0];
   };
-  const [tab, setTab] = useState('create');
+  const [tab, setTab] = useState(promptDraft?.sceneCode ? 'scenes' : 'create');
   const [models, setModels] = useState(AI_VIDEO_FALLBACK_MODELS);
   const [pricingVersion, setPricingVersion] = useState('');
   const [form, setForm] = useState({
@@ -4709,12 +4709,12 @@ function AIVideoLabPage({ onDirectorTask, authVersion, language, onLogin, onOpen
   }, [loadVideos]);
 
   useEffect(() => {
-    if (tab !== 'tasks') return undefined;
+    if (onDirectorTask || tab !== 'tasks') return undefined;
     const pending = tasks.filter((task) => task.status.key === 'processing').slice(0, 3);
     if (!pending.length) return undefined;
     const timer = window.setInterval(() => pending.forEach((task) => refreshTask(task, true)), 30000);
     return () => window.clearInterval(timer);
-  }, [refreshTask, tab, tasks]);
+  }, [refreshTask, tab, tasks, onDirectorTask]);
 
   const openDetail = async (record, kind) => {
     setDetailPromptCopied(false);
@@ -4991,7 +4991,7 @@ function AIVideoLabPage({ onDirectorTask, authVersion, language, onLogin, onOpen
 
       {message.text && <div className={`ai-video-message${message.error ? ' is-error' : ''}`} role="status">{message.error ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}<span>{message.text}</span><button type="button" onClick={() => setNotice('')} aria-label="关闭"><X size={15} /></button></div>}
 
-      {tab === 'scenes' ? <VideoScenes key={authVersion} imageEntry={imageEntry} videos={videos} scope={lifeScope()} onLogin={onLogin}
+      {tab === 'scenes' ? <VideoScenes initialCode={promptDraft?.sceneCode} key={authVersion} imageEntry={imageEntry} videos={videos} scope={lifeScope()} onLogin={onLogin}
         disabled={loading.models || !!busy || !!uploadState.key}
         more={!loading.videos && videos.length < videoMeta.total ? ()=>loadVideos(videoMeta.page+1,true) : null}
         upload={async (file,slot)=>{
@@ -15395,6 +15395,7 @@ function directorReceipt(result,mode,title){
 }
 
 const directorTools={
+  VideoRemixPage,getUploadedUrl,
   mediaResult(mode,result,source){
     if(mode==='image'){
       const item=normalizeGeneratedImage(getImageGenerationItems(result)[0]||result.data||{});
