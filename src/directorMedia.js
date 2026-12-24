@@ -23,3 +23,11 @@ export function mediaDetail(mode,id){
   return mode==='image'?['/api/image-generation/images/'+key,{timeoutMs:10000}]:
     ['/api/music/tasks/'+key,{params:{refresh:1},timeoutMs:12000}];
 }
+
+export function directMedia(flow,text){
+  if(flow)return ['music','image'].includes(flow)?flow:'';
+  if(/视频|混剪|口播|音乐\s*MV/i.test(text))return '';
+  if(/生成图片|画一张|做一张|生成一张|制作图片|帮我画|制作海报|生成海报/.test(text))return 'image';
+  if(/制作音乐|生成音乐|写一首|生成一首|做一首|作曲|生成歌曲|做首歌/.test(text))return 'music';
+  return '';
+}

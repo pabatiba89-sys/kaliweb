@@ -1,3 +1,4 @@
+import {directMedia} from './directorMedia.js';
 import {MakeMedia,MediaJob} from './DirectorMedia.jsx';
 import {latestPhotos} from './directorImages.js';
 import {imageTypes,uploadedImage,historyMessage} from './directorImages.js';
@@ -165,12 +166,14 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       prompt:{revision,text:script,ratio:prefs?.ratio,source:imageUrl?'image-story':'director',imageUrl}});
   }
   function created(task){
-    const next={...task,key:crypto.randomUUID(),conversation:id,after:rows.length};
+    const next={...task,key:crypto.randomUUID(),conversation:taskScope,after:rows.length};
     setJobs(old=>[next,...old].slice(0,100));setPanel(null);
     requestAnimationFrame(()=>{if(feed.current)feed.current.scrollTop=feed.current.scrollHeight;});
   }
   const [rows,setRows]=useState([]);
   const [id,setId]=useState(null);
+  const [localId,setLocalId]=useState(null);
+  const taskScope=id??localId;
   const [input,setInput]=useState('');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -192,6 +195,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     else drafts.current.delete(id);
   }
   function reset(){
+    setLocalId(crypto.randomUUID());
     stash();switchAssets(null);
     const pending=drafts.current.get(null);
     setInput(pending?.text||'');setCheck(!!pending?.uncertain);
@@ -321,6 +325,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         onSaved:value=>{
           if(attached.length)setPhotos([]);
           saveSpeaker(scope,value,prepared.item,rows.filter(r=>r.role==='assistant').length+1);
+          if(!id)setJobs(old=>old.map(j=>j.conversation===taskScope?{...j,conversation:value.conversation_id}:j));
           setAssistant(prepared.item);setBrief(null);drafts.current.delete(id);meta=value;setId(value.conversation_id);render();}});
       if(controller.signal.aborted)return;
       const selection=modelSelection(reply);
@@ -358,7 +363,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     if(!authed)return onLogin();
     composer.current?.focus();
   }
-  const welcome=!manual&&!rows.length&&!picker&&!list&&<div className="kdl-welcome">
+  const welcome=!manual&&!jobs.some(j=>j.conversation===taskScope)&&!rows.length&&!picker&&!list&&<div className="kdl-welcome">
     <h2>{authed?'今天想创作什么？':'AI 导演实验室'}</h2>
     <p>{!authed?'选择一种创作方式，登录后开始体验。':
       input.trim()&&!Object.values(examples).includes(input)?'选择创作方式会保留你写好的内容。':
@@ -384,14 +389,19 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     {!authed&&<button onClick={onLogin}>登录后开始创作</button>}
   </div>;
   if(!authed)return <section className="kdl">{welcome}</section>;
-  function makeMedia(mode,script){
-    const images=mode==='image'?latestPhotos(rows):[];
-    return <MakeMedia key={JSON.stringify([id,rows.length,mode,images,script])} mode={mode} script={script} images={images}
-      song={preferences(mode)?.song} tools={tools} onLogin={onLogin} working={working} setWorking={setWorking}
-      records={()=>records(mode)} created={created}/>;
+  function makeMedia(mode,script,fromInput=false){
+    const attachments=mode==='image'&&fromInput?photos:[];
+    const images=mode==='image'?(attachments.length?attachments.map(x=>x.preview):latestPhotos(rows)):[];
+    const song=fromInput?(settings.music?.song||'prompt'):preferences(mode)?.song;
+    return <MakeMedia key={JSON.stringify([id,rows.length,mode,images,fromInput?song:script])} mode={mode} script={script} images={images}
+      composer={fromInput} attachments={attachments} remove={url=>setPhotos(old=>old.filter(p=>p.preview!==url))} song={song} tools={tools} onLogin={onLogin} working={working} setWorking={setWorking}
+      records={()=>records(mode)} created={task=>{
+        if(fromInput){setInput('');if(mode==='image')setPhotos([]);}
+        created(task);
+      }}/>;
   }
   function results(after){
-    return jobs.filter(j=>j.conversation===id&&Math.min(j.after,rows.length)===after).slice().reverse().map(j=>
+    return jobs.filter(j=>j.conversation===taskScope&&Math.min(j.after,rows.length)===after).slice().reverse().map(j=>
       j.media?<MediaJob key={j.key} job={j} tools={tools} open={open} records={()=>records(j.mode)}
         update={next=>setJobs(old=>old.map(x=>x.key===next.key?next:x))}/>:
       <Job key={j.key} job={j} tools={tools} open={open} update={next=>setJobs(old=>old.map(x=>x.key===next.key?next:x))}/>);
@@ -405,6 +415,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   const suggestions=Object.entries(brief?.hints||{}).filter(([k])=>activeMode===brief.mode&&!(k==='material'?assets.material?.length:assets[k]));
   const directMode=readyMode(assets)||(assets.human?'oral':assets.mixTemplate||assets.material?.length?'mix':'oral');
   const directScript=input.trim()||plan?.script;
+  const composerMode=!picker&&!guide&&!manual&&!check&&!busy&&input.trim()?directMedia(flow,input.trim()):'';
   const assetKinds=flow?[...new Set([...flowSteps(cfg),...(cfg.music==='auto'?['music']:[]),...(flow==='oral'?['material']:[])])]:Object.keys(labels);
   const hasPicks=Object.values(assets).some(v=>Array.isArray(v)?v.length:v);
   return <><section className={'kdl'+(!rows.length&&!list?' kdl-start':'')}>
@@ -428,7 +439,10 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       {welcome}
       {results(0)}
       {rows.map((r,i)=>{
-        const {suggested,script,display}=productionPlan(r.content.split('<资产选择>')[0].trimEnd(),rows[i-1]?.content);
+        const {suggested,script:markedScript,display}=productionPlan(r.content.split('<资产选择>')[0].trimEnd(),rows[i-1]?.content);
+        const mediaMode=directMedia(flow,rows[i-1]?.content||'');
+        const script=markedScript||(mediaMode&&!r.content.includes('<资产选择>')&&!/[？?]$/.test(display)?display:'');
+        const actionMode=modeForFlow||mediaMode||suggested;
         const resume=i===rows.length-1&&!script&&plan&&r.content.includes('<资产选择>');
         return <React.Fragment key={i}>
         <span className="kdl-speaker" data-role={r.role}>
@@ -449,7 +463,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
             {suggestions.length>1&&<button disabled={working||!!guide} onClick={()=>remember({...assets,...Object.fromEntries(suggestions)})}>采用全部推荐</button>}
           </details>}
           {!manual&&!busy&&!r.incomplete&&script&&i===rows.length-1&&<div className="kdl-actions">
-            {['image','music'].includes(modeForFlow||suggested)?makeMedia(modeForFlow||suggested,script):
+            {['image','music'].includes(actionMode)?makeMedia(actionMode,script):
             <button disabled={working} className="kdl-make" onClick={()=>start(modeForFlow||suggested,script)}>{pending.length?'选择'+labels[pending[0]]+' →':'制作 · '+productionModes[modeForFlow||suggested]}</button>}
             <select disabled={working} aria-label="其他制作方式" value="" onChange={e=>start(e.target.value,script)}>
               <option value="" disabled>其他制作方式</option>
@@ -481,13 +495,13 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     </div>}
     {!list&&<footer onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();attach(e.dataTransfer.files);}}>
       <input hidden type="file" ref={fileInput} multiple accept={imageTypes.join(',')} onChange={e=>{attach(e.target.files);e.target.value='';}}/>
-      {!!photos.length&&!busy&&<div className="kdl-pictures">{photos.map(photo=><span key={photo.preview}>
+      {!!photos.length&&!busy&&composerMode!=='image'&&<div className="kdl-pictures">{photos.map(photo=><span key={photo.preview}>
         <img src={photo.preview} alt={photo.file.name}/>
         <button aria-label={'移除 '+photo.file.name} onClick={()=>setPhotos(photos.filter(x=>x!==photo))}><X size={13}/></button>
       </span>)}</div>}
       <textarea onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();attach(e.clipboardData.files);}}} rows={1} ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
       placeholder={picker?'输入「选第2个」或「下一页」':id?'继续修改这条方案…':'输入想法、粘贴原稿，或试试「调取我的数字人」'}
-      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!photos.length&&cfg?.direct&&!picker&&!reviewShortcut(input,plan)&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!composerMode&&!photos.length&&cfg?.direct&&!picker&&!reviewShortcut(input,plan)&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
       <div className="kdl-send">
         <button disabled={busy||working||check} aria-label="上传图片" title="上传图片，也可粘贴或拖入" onClick={()=>fileInput.current.click()}><ImagePlus size={17}/></button>
         <select aria-label="创作流程" disabled={working||busy} value={flow} onChange={e=>chooseFlow(e.target.value)}>
@@ -502,8 +516,10 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
           })}
         </select>}
         <span className="kdl-spacer"/>
-        {!photos.length&&!guide&&directScript&&!check&&!busy&&!reviewShortcut(input,plan)&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
-        <button disabled={busy||working||check||(!photos.length&&!input.trim())} aria-label="发送" title="发送" onClick={()=>send()}>{cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
+        {composerMode==='image'&&!photos.length&&!latestPhotos(rows).length&&<button disabled={working} onClick={()=>fileInput.current.click()}>添加本人照片</button>}
+        {composerMode&&makeMedia(composerMode,input.trim(),true)}
+        {!composerMode&&!photos.length&&!guide&&directScript&&!check&&!busy&&!reviewShortcut(input,plan)&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
+        <button disabled={busy||working||check||(!photos.length&&!input.trim())} aria-label="发送" title="发送" onClick={()=>send()}>{composerMode?'发给 AI 改稿':cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
       </div></footer>}
     <small>限时免费</small></>}
   </section>
