@@ -11,14 +11,13 @@ export default function VideoScenes({initialCode,imageEntry,videos,scope,upload,
   const [saved,setSaved]=useState(()=>{try{return scope && JSON.parse(localStorage.getItem(key)) || [];}catch{return [];}});
   const [limit,setLimit]=useState(3);
   const [mine,setMine]=useState(false);
-  const [query,setQuery]=useState('');
   const preset=scenes.find(s=>s.code===initialCode);
   const [selected,setSelected]=useState(preset?.code||'');
   const [prompt,setPrompt]=useState(preset?.prompt||'');
   const [assets,setAssets]=useState({});
   const [loading,setLoading]=useState('');
   const [error,setError]=useState('');
-  const list=scenes.filter(s=>(!mine || saved.includes(s.code)) && [s.code,s.title,s.prompt].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const list=scenes.filter(s=>!mine || saved.includes(s.code))
     .sort((a,b)=>Number(!b.slots.length===!imageEntry)-Number(!a.slots.length===!imageEntry));
   function favorite(code){
     if(!scope)return onLogin();
@@ -47,7 +46,6 @@ export default function VideoScenes({initialCode,imageEntry,videos,scope,upload,
     <header><div><h2>爆款同款</h2><small>选效果，换素材，确认积分后生成。请仅使用本人或已获授权的素材。</small></div>
       <div>{['全部模板','我的收藏'].map((name,i)=><button key={name} aria-pressed={mine===!!i} onClick={()=>setMine(!!i)}>{name}</button>)}</div>
     </header>
-    <input type="search" placeholder="搜索五位模板码或效果名称" value={query} onChange={e=>setQuery(e.target.value)}/>
     {active && <article className="vs-edit">
       <header><strong>{active.title}</strong><button disabled={!!loading} onClick={()=>setSelected('')}>关闭</button></header>
       <label>同款描述<textarea rows={3} value={prompt} onChange={event=>setPrompt(event.target.value)}/></label>
@@ -65,7 +63,7 @@ export default function VideoScenes({initialCode,imageEntry,videos,scope,upload,
       }}>带入创作并试算积分</button>
     </article>}
     {error && <p role="alert">{error}</p>}
-    {!active && !mine && !query && clips.length>0 && <><h3>从我的成片做同款</h3><div className="vs-grid">{clips.slice(0,limit).map(v=><article key={v.id}>
+    {!active && !mine && clips.length>0 && <><h3>从我的成片做同款</h3><div className="vs-grid">{clips.slice(0,limit).map(v=><article key={v.id}>
       <video controls playsInline preload="metadata" src={v.videoUrl}/><strong>{v.prompt.slice(0,48)}</strong>
       <footer>{scenes.slice(0,2).map(s=><button disabled={!!loading} key={s.code} onClick={()=>{select(s,v);document.querySelector('.video-scenes').scrollIntoView();}}>{s.title}</button>)}</footer>
     </article>)}</div>{(limit<clips.length || more) && <button onClick={()=>{if(limit>=clips.length)more();setLimit(limit+6);}}>加载更多成片</button>}</>}
@@ -76,6 +74,6 @@ export default function VideoScenes({initialCode,imageEntry,videos,scope,upload,
       <footer><button aria-pressed={saved.includes(s.code)} onClick={()=>favorite(s.code)}>{saved.includes(s.code)?'已收藏':'收藏'}</button>
         <button disabled={!!loading} onClick={()=>{select(s);document.querySelector('.video-scenes').scrollIntoView({block:'start'});}}>使用模板 ↗</button></footer>
     </article>)}</div>
-    {!list.length && <p>{mine?'没有匹配的收藏，试试全部模板。':'没有找到匹配模板。'}</p>}
+    {!list.length && <p>{'还没有收藏，试试全部模板。'}</p>}
   </section>;
 }

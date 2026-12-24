@@ -86,7 +86,10 @@ function copyFields(text){
 }
 
 export function productionPlan(text,request=''){
-  const visible=text.split('<资产选择>')[0];
+  const rawText=text.split('<资产选择>')[0];
+  // Some chat responses strip the brackets around the production header.
+  const bare=rawText.match(/^\s*(?:\*\*)?制作稿\s*类型\s*[=：:]\s*["“']?(image|music)["”']?(?:\*\*)?[ \t：:]*\r?\n([\s\S]+)$/i);
+  const visible=bare?'<制作稿 类型="'+bare[1].toLowerCase()+'">'+bare[2].replace(/<\/制作稿>\s*$/,'')+'</制作稿>':rawText;
   const marked=visible.match(/<制作稿[^>]*>([\s\S]*?)<\/制作稿>/);
   const display=visible.replace(/<\/?制作稿[^>]*(?:>|$)/g,'').replace(/<\/?(?:制(?:作)?|资(?:产(?:选)?)?)?$/,'').trim();
   const mode=marked?.[0].match(/类型\s*=\s*["'“]?([a-zA-Z]+)/)?.[1];
@@ -96,11 +99,13 @@ export function productionPlan(text,request=''){
   const suggested=Object.hasOwn(productionModes,mode)?mode:
     /包装|加字幕/.test(request)?'realman':/数字人|口播/.test(request)?'oral':
     /音乐|歌曲|歌词|\bMV\b/i.test(request)?'music':/混剪|素材剪/.test(request)?'mix':
-    /图生视频|照片|图片.*视频/.test(request)?'frame':/生成图片|画一/.test(request)?'image':structured?'oral':'ai';
+    /图生视频|图片.*视频|照片.*视频/.test(request)?'frame':/生成图片|海报|画一/.test(request)?'image':/照片/.test(request)?'frame':structured?'oral':'ai';
   const raw=marked?.[1]?.trim()||'';
   const script=marked?(['oral','mix','professional','materialPackage'].includes(suggested)?copyFields(raw).script:raw)
     :structured?fields.script:'';
-  return {suggested,script,display,title:fields.title,topic:fields.topic};
+  const media=['image','music'].includes(suggested);
+  const clean=value=>suggested==='image'?value.replace(/^(?:海报设计|图片生成|画面|图像)?提示词\s*[:：]\s*/,''):value;
+  return {suggested,script:clean(script),display:clean(display),title:fields.title,topic:fields.topic,media:media&&!!marked};
 }
 
 // A bare production action is equivalent to clicking the corresponding make button.

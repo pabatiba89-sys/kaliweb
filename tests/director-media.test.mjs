@@ -61,25 +61,38 @@ test('music submit and manual media refresh',async()=>{
     assert.equal(jobs[0].taskId,'123');
   }
 });
-test('composer submits a pending photo without chat or script tags',async()=>{
-  const file={name:'user.png',type:'image/png'};
-  const ctx=setup({composer:true,images:['blob:pending'],attachments:[{file,preview:'blob:pending'}]});
-  const submit=ctx.render('image').find(p=>p.children==='同意协议并生成图片');
-  await submit.onClick();
-  assert.equal(ctx.calls[0][0],file);
-  assert.equal(ctx.calls[1][0],'/api/image-generation/create');
-  assert.equal(ctx.calls[1][1].body.sourceImageUrl,images[1]);
-  assert.equal(ctx.calls[1][1].body.prompt,'sample');
-  assert.equal(ctx.jobs.length,1);
+import {flowInstruction} from '../src/directorFlows.js';
+test('AI creates the production prompt before media submission',()=>{
+  for(const mode of ['image','music']){
+    const instruction=flowInstruction(mode,{song:'lyrics',instruction:''});
+    assert.ok(instruction.includes('类型="'+mode+'"'));
+    assert.equal(lastMedia([{role:'user',content:'sample'}],mode),undefined);
+    assert.equal(directMedia(mode,'sample'),mode);
+  }
+  const body=mediaRequest('music','歌名：test\n曲风提示词：style\n歌词：\nsample','lyrics')[1];
+  assert.equal(body.title,'test');assert.equal(body.style,'style');assert.equal(body.prompt,'sample');
 });
-test('composer sends descriptions as prompts, never via chat',async()=>{
-  const ctx=setup({composer:true,song:'prompt'});
-  await ctx.render('music').find(p=>p.children==='生成音乐').onClick();
-  assert.equal(ctx.calls.length,1);
-  assert.equal(ctx.calls[0][0],'/api/music/generate');
-  assert.equal(ctx.calls[0][1].body.customMode,false);
-  assert.equal(directMedia('image','sample'),'image');
-  assert.equal(directMedia('','写一首民谣'),'music');
-  assert.equal(directMedia('','做一张海报'),'image');
-  assert.equal(directMedia('','生成音乐视频'),'');
+import {lastMedia,confirmMedia,mediaStatus} from '../src/directorMedia.js';
+import {productionPlan} from '../src/directorLab.js';
+test('recover the poster and the original photo despite a stale mix selection and false status',()=>{
+  const rows=[
+    {role:'user',images,content:'用我的照片做一张「跳出惯性思维」主题海报'},
+    {role:'assistant',content:'制作稿 类型="image"\n海报设计提示词：基于上传的人物照片进行创作。'},
+    {role:'user',content:'制作吧'},
+    {role:'assistant',content:'好的，正在为您生成海报。<资产选择>{"mode":"mix","action":"review"}</资产选择>'}
+  ];
+  assert.equal(mediaStatus('好的，正在为您生成海报。'),true);
+  assert.deepEqual(lastMedia(rows,'mix'),{mode:'image',script:'基于上传的人物照片进行创作。',index:1});
+  assert.deepEqual(latestPhotos(rows),images);
+  assert.equal(productionPlan(rows[1].content).display,'基于上传的人物照片进行创作。');
+  assert.equal(confirmMedia('制作吧','image'),true);
+  assert.equal(confirmMedia('先改颜色再制作吧','image'),false);
+  assert.equal(confirmMedia('制作音乐','image'),false);
+});
+test('plain music headers and tagged drafts route to music and skip video review',()=>{
+  for(const content of ['制作稿 类型="music"\nsample','<制作稿 类型="music">sample</制作稿>']){
+    assert.equal(lastMedia([{role:'assistant',content}],'mix').mode,'music');
+    assert.equal(confirmMedia('直接生成吧','music'),true);
+  }
+  assert.equal(lastMedia([{role:'assistant',content:'好的，正在为您生成音乐。'}],'music'),undefined);
 });

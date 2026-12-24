@@ -1,41 +1,20 @@
 import React,{useRef,useState} from 'react';
-import {apiFetch,uploadFile} from './api.js';
-import {uploadedImage,imageTypes} from './directorImages.js';
+import {apiFetch} from './api.js';
 import {mediaRequest,mediaDetail} from './directorMedia.js';
 
-export function MakeMedia({mode,script,song,images,attachments=[],remove,composer=false,tools,onLogin,working,setWorking,created,records}){
+export function MakeMedia({mode,script,song,images,submitRef,changePhoto,tools,onLogin,working,setWorking,created,records}){
   const image=mode==='image';
   const [selected,select]=useState(images[0]);
-  const [method,setMethod]=useState(song);
-  const [extra,setExtra]=useState('');
   const [legal,setLegal]=useState(false);
   const [notice,setNotice]=useState('');
   const [sent,setSent]=useState(false);
   const lock=useRef(false);
-  async function run(file){
+  async function run(){
     if(lock.current||working||sent)return;
     lock.current=true;setWorking(true);setNotice('');
     try{
-      if(file){
-        if(!imageTypes.includes(file.type))throw Error('请选择 JPG、PNG 或 WebP 图片');
-        const res=await uploadFile(file,{source:'image-generation-source'});
-        if(res.authMissing||res.status===401)onLogin();
-        const url=res.ok&&uploadedImage(res.data);
-        if(!url)throw Error('照片上传失败，请重试');
-        setExtra(url);select(url);return;
-      }
-      let source=selected;
-      const photo=attachments.find(p=>p.preview===selected);
-      if(image&&photo){
-        if(!photo.url){
-          const upload=await uploadFile(photo.file,{source:'image-generation-source'});
-          if(upload.authMissing||upload.status===401)onLogin();
-          photo.url=upload.ok&&uploadedImage(upload.data);
-          if(!photo.url)throw Error('照片上传失败，请重试');
-        }
-        source=photo.url;
-      }
-      const [path,body]=mediaRequest(mode,script,method,source);
+      const source=selected;
+      const [path,body]=mediaRequest(mode,script,song,source);
       const res=await apiFetch(path,{method:'POST',body,timeoutMs:30000});
       if(res.authMissing||res.status===401){onLogin();return;}
       if(!res.status||res.status>=500||res.status===408){
@@ -50,16 +29,12 @@ export function MakeMedia({mode,script,song,images,attachments=[],remove,compose
   if(sent)return notice?<span>{notice} <button onClick={records}>查看制作记录</button></span>:null;
   return <>
     {image&&<>
-      {[...new Set([...images,extra].filter(Boolean))].map((url,i)=><button className="kdl-source" key={url} aria-label={'本人照片 '+(i+1)} aria-pressed={selected===url} disabled={working} onClick={()=>select(url)}><img src={url} alt="" referrerPolicy="no-referrer"/></button>)}
-      {!!attachments.length&&<button disabled={working} aria-label="移除当前照片" onClick={()=>remove(selected)}>移除</button>}
-      {!composer&&<label className="kdl-upload">{selected?'换照片':'添加本人照片'}<input hidden type="file" disabled={working} accept={imageTypes.join(',')} onChange={e=>{const file=e.target.files[0];e.target.value='';if(file)run(file);}}/></label>}
+      {[...new Set(images)].map((url,i)=><button className="kdl-source" key={url} aria-label={'本人照片 '+(i+1)} aria-pressed={selected===url} disabled={working} onClick={()=>select(url)}><img src={url} alt="" referrerPolicy="no-referrer"/></button>)}
+      <button disabled={working} onClick={changePhoto}>{selected?'换照片':'添加本人照片'}</button>
       <button disabled={working} onClick={()=>setLegal(true)}>《形象信息采集与使用协议》</button>
       {legal&&<div className="kdl-panel" role="dialog" aria-label="形象信息采集与使用协议"><button onClick={()=>setLegal(false)}>返回对话</button><tools.PublicInfoPage active="legal-image" onOpen={()=>setLegal(false)}/></div>}
     </>}
-    {!image&&composer&&<select aria-label="音乐输入方式" value={method} disabled={working} onChange={e=>setMethod(e.target.value)}>
-      <option value="prompt">歌曲描述</option><option value="lyrics">已有歌词</option><option value="instrumental">纯音乐</option>
-    </select>}
-    <button className="kdl-make" disabled={working||!script.trim()||(image&&!selected)} onClick={()=>run()}>{lock.current?'处理中…':image?'同意协议并生成图片':method==='instrumental'?'生成纯音乐':'生成音乐'}</button>
+    <button ref={submitRef} className="kdl-make" disabled={working||!script.trim()||(image&&!selected)} onClick={()=>run()}>{lock.current?'处理中…':image?'同意协议并生成图片':song==='instrumental'?'生成纯音乐':'生成音乐'}</button>
     {notice&&<small role="alert">{notice}</small>}
   </>;
 }
