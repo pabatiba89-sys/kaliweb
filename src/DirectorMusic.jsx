@@ -10,13 +10,13 @@ export default function DirectorMusic({options,change,disabled}){
       {Object.entries(musicModes).map(([key,name])=><option key={key} value={key}>{name}</option>)}
     </select>
     <select {...props('style','曲风')}>
-      <option value="">曲风 · 自动</option>
+      <option value="">{'曲风'}{' · '}{'自动'}</option>
       {genres.map(({category,items})=><optgroup key={category} label={category}>
         {items.map(s=><option key={s.key} value={s.key}>{s.label}</option>)}
       </optgroup>)}
     </select>
     {MUSIC_STYLE_OPTIONS.map(({key,label,choices})=><select key={key} {...props(key,label)}>
-      <option value="">{label} · 自动</option>
+      <option value="">{label}{' · '}{'自动'}</option>
       {choices.map(([value])=><option key={value} value={value}>{value}</option>)}
     </select>)}
   </div>;

@@ -1,3 +1,4 @@
+import {directorCopy} from './directorLocale.js';
 import { useEffect, useState } from 'react';
 import { applyBrandName } from './brand.js';
 
@@ -118,7 +119,9 @@ const translateTextNode = (node, locale, catalog, externalMutation = false) => {
   const lastApplied = lastAppliedText.get(node);
   if (externalMutation && node.nodeValue !== lastApplied) originalText.set(node, node.nodeValue);
   if (!originalText.has(node)) originalText.set(node, node.nodeValue);
-  const translated = translateValue(originalText.get(node), locale, catalog);
+  const original=originalText.get(node);
+  const local=node.parentElement?.closest('.kdl,.kdl-panel')&&directorCopy(locale)[original.trim()];
+  const translated=local?original.replace(original.trim(),local):translateValue(original, locale, catalog);
   lastAppliedText.set(node, translated);
   if (node.nodeValue !== translated) node.nodeValue = translated;
 };
@@ -134,7 +137,7 @@ const translateElementAttributes = (element, locale, catalog) => {
     if (!element.hasAttribute(attribute)) return;
     const current = element.getAttribute(attribute) || '';
     if (!(attribute in originals)) originals[attribute] = current;
-    const translated = translateValue(originals[attribute], locale, catalog);
+    const translated = (element.closest('.kdl,.kdl-panel')&&directorCopy(locale)[originals[attribute]])||translateValue(originals[attribute], locale, catalog);
     if (current !== translated) element.setAttribute(attribute, translated);
   });
 };

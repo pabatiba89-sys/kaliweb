@@ -1,3 +1,4 @@
+import {directorCopy} from '../directorLocale.js';
 import { brandCopy } from './brand-copy.js';
 import { brandName, localeDefinitions, translateText } from './localization.js';
 import { workspacePagesForLocale, workspacePath } from '../workspaceRoutes.js';
@@ -9,7 +10,7 @@ export function getWorkspaceContent(locale, page = 'home') {
   const t = (source) => source === 'Packaging Presets'
     ? `${catalog.Templates || translateText('Templates', locale)} · ${brandCopy[locale].editing[0]}`
     : catalog[source] || translateText(source, locale);
-  const pages = workspacePagesForLocale(locale).map((entry) => ({ ...entry, label: t(entry.label), path: workspacePath(locale, entry.id) }));
+  const pages = workspacePagesForLocale(locale).map((entry) => ({ ...entry, label: entry.id==='director-lab'?(directorCopy(locale)[entry.label]||entry.label):t(entry.label), path: workspacePath(locale, entry.id) }));
   const current = pages.find((entry) => entry.id === page);
   if (!current) throw new Error(`Unknown workspace page ${locale}/${page}`);
   const copy = brandCopy[locale];

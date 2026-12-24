@@ -1,3 +1,4 @@
+import {directorCopy} from './directorLocale.js';
 import {humanDefaults,fillHumanDefaults,humanRequirements} from './directorHuman.js';
 import {applyAssets} from './directorAssets.js';
 import { matchRecord } from './directorLab.js';
@@ -532,6 +533,7 @@ function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, language }
   const catalog = useLocaleCatalog(language);
   const english = language.startsWith('en');
   const localize = (item) => {
+    if(item.id==='director-lab')return directorCopy(language)[item.zh]||item.zh;
     if (english) return item.en;
     const source = language.startsWith('zh') ? item.zh : item.label;
     return translateStatic(source, language, catalog);
@@ -547,7 +549,7 @@ function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, language }
         </span>
       </button>
       <nav className="sidebar__nav" aria-label="Primary navigation">
-        {primaryNavItems.filter((item) => showTrends || !['trends','life-story','director-lab'].includes(item.id)).map((item) => {
+        {primaryNavItems.filter((item) => showTrends || !['trends','life-story'].includes(item.id)).map((item) => {
           const Icon = item.icon;
           const label = localize(item);
           return (
@@ -14859,7 +14861,7 @@ export default function App() {
     if (!showTrends) {
       window.localStorage.removeItem(HOT_TOPIC_FLOW_KEY);
       setAssistantUsesHotTopic(false);
-      if (['trends','life-story','director-lab'].includes(active)) {
+      if (['trends','life-story'].includes(active)) {
         setActive('home');
         const url = new URL(window.location.href);
         url.searchParams.delete('page');
@@ -15158,7 +15160,7 @@ export default function App() {
                 onCreateAgent={(agent) => setEditorSeed(agent || {})}
                 onOpenGenerator={(agent) => setGeneratorAgent(agent)}
               />
-            ) : active === 'director-lab' && showTrends ? (
+            ) : active === 'director-lab' ? (
               <DirectorLab tools={directorTools} authVersion={authVersion} language={language} authed={authed} onLogin={() => setLoginOpen(true)} key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
             ) : active === 'life-story' && showTrends ? (
               <LifeStoryPage key={authVersion + ":" + lifeScope()} service={lifeMusicService} scope={lifeScope()}
