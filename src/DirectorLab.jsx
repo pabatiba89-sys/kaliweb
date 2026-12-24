@@ -15,7 +15,7 @@ import {Job,ProductionPanel,QuickClip} from './DirectorProduction.jsx';
 import React,{useState,useRef,useEffect} from 'react';
 import {CopyPlus as RemixIcon,ScanFace,Disc3,ImagePlus,X,Bot,BookOpen,UserRound,ArrowUp,Clapperboard,Plus,History,Play} from 'lucide-react';
 import {uploadFile,apiFetch,getAccessToken} from './api.js';
-import {examples,sendDirector,restoreDraft,productionPlan,productionModes,reviewShortcut} from './directorLab.js';
+import {humanCopy,examples,sendDirector,restoreDraft,productionPlan,productionModes,reviewShortcut} from './directorLab.js';
 import './directorLab.css';
 
 const studios=[
@@ -156,6 +156,10 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   function open(mode,script='',imageUrl='',video=null,picks=assets,copy=null){
     if(working||busy)return;
     const revision=crypto.randomUUID();
+    if(mode==='oral'){
+      copy=humanCopy(script,copy);
+      script=copy.script;
+    }
     const title=copy?.title?.slice(0,80)||(script.split('\n')[0]||video?.title||productionModes[mode]).slice(0,30);
     setPicker(null);
     const prefs=preferences(mode);

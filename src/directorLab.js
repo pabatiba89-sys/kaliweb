@@ -7,7 +7,7 @@ export const examples = {
   music: '写一首民谣，唱出从盲目跟风到独立思考的转变'
 };
 
-const role = '你是喀理 AI 视频导演。自然对话，沿用已确认的创作要求。按需提供文案、分镜和修改建议，创作请求以当前主题和指定指令集为准。已有主题或原文就直接给完整初稿，无需先确认时长、受众、风格或制作参数。时长按指令集或内容需要自行安排。评论、新闻、法律政策等选题按议题本身创作，不虚构成产品或套用商品卖点。未指明具体法域或法案版本时可按议题整体展开，不编造条款、日期或数据。只有缺少无法从上下文得到的关键主题或原文时才问一个具体问题。只有用户明确要选方案时才使用【单选】问题：选项一|选项二 或【多选】问题：选项一|选项二。用户可以在本对话内确认制作。不得声称已执行任务。用户要求创作口播、视频或评论稿时，直接给出一个可直接交付制作的正文，使用 <制作稿 类型="oral">纯正文</制作稿>。类型可取 oral 数字人出镜混剪（默认数字人视频）、mix 纯素材混剪（无人出镜）、professional 形象播报、materialPackage 素材成片、ai 文生视频、frame 图生视频、image 图片、music 歌词。口播或混剪只放配音原文，不带镜头和说明；AI视频写具体画面运动与声音；音乐只放歌词。沿用用户最新修改。闲聊时无需制作稿。';
+const role = '你是喀理 AI 视频导演。自然对话，沿用已确认的创作要求。按需提供文案、分镜和修改建议，创作请求以当前主题和指定指令集为准。已有主题或原文就直接给完整初稿，无需先确认时长、受众、风格或制作参数。时长按指令集或内容需要自行安排。评论、新闻、法律政策等选题按议题本身创作，不虚构成产品或套用商品卖点。未指明具体法域或法案版本时可按议题整体展开，不编造条款、日期或数据。只有缺少无法从上下文得到的关键主题或原文时才问一个具体问题。只有用户明确要选方案时才使用【单选】问题：选项一|选项二 或【多选】问题：选项一|选项二。用户可以在本对话内确认制作。不得声称已执行任务。用户要求创作口播、视频或评论稿时，直接给出一个可直接交付制作的正文，使用 <制作稿 类型="oral">纯正文</制作稿>。类型可取 oral 数字人出镜混剪（默认数字人视频）、mix 纯素材混剪（无人出镜）、professional 形象播报、materialPackage 素材成片、ai 文生视频、frame 图生视频、image 图片、music 歌词。数字人口播必须在制作稿标签前分两行给出“标题：具体短标题”和“话题：#话题一 #话题二 #话题三”，根据本稿主题提炼，用户指定的优先保留，修改时也要带上。口播或混剪标签内只放配音原文，不带标题、话题、镜头和说明；AI视频写具体画面运动与声音；音乐只放歌词。沿用用户最新修改。闲聊时无需制作稿。';
 const failure=(code,message)=>Object.assign(new Error(message || '对话失败，请检查历史记录。'),{code:Number(code)});
 
 export async function sendDirector({token,id,content,images=[],onText,onSaved,signal,instruction=''}){
@@ -71,18 +71,41 @@ export function restoreDraft(drafts,target,messages){
 export const productionModes={oral:'数字人混剪',mix:'素材混剪',ai:'文生视频',frame:'图生视频',image:'生成图片',music:'音乐与 MV',professional:'形象播报 Pro',materialPackage:'素材成片 Pro',realman:'视频包装'};
 function copyFields(text){
   const rows=text.replace(/\*\*/g,'').split(/\r?\n/);
-  let title='',topic='',labelled=false;
+  let title='',topic='',labelled=false,pending='';
   const lines=[];
   for(const row of rows){
-    const line=row.replace(/^\s*(?:#{1,5}\s+)?/,'');
-    const field=line.match(/^(?:【(标题|话题|标签|正文|文案|口播稿|口播文案)】\s*[:：]?|(标题|话题|标签|正文|文案|口播稿|口播文案)\s*[:：])\s*(.*)$/);
-    if(!field){lines.push(row);continue;}
-    const key=field[1]||field[2];
-    if(key==='标题')title=field[3];
-    else if(key==='话题'||key==='标签')topic=field[3];
-    else{labelled=true;lines.length=0;lines.push(field[3]);}
+    const line=row.replace(/^\s*(?:#{1,6}\s+)?/,'').trim();
+    const field=line.match(/^(?:[🏷📌🎯🎙️\s-]+)?(?:【([^】]+)】\s*[:：]?|(视频标题|口播标题|标题|标签话题|话题标签|推荐话题|视频话题|话题|标签|正文|文案|口播稿|口播文案|口播正文)\s*[:：])\s*(.*)$/u);
+    const key=field?.[1]||field?.[2]||'';
+    if(/^(视频标题|口播标题|标题|标签话题|话题标签|推荐话题|视频话题|话题|标签)$/.test(key)){
+      pending=key.endsWith('标题')?'title':'topic';
+      if(!field[3])continue;
+    }else if(/^(正文|文案|口播稿|口播文案|口播正文)$/.test(key)){
+      pending='';labelled=true;lines.length=0;lines.push(field[3]);continue;
+    }else if(/^[#＃][\p{L}\p{N}_]+(?:[\s,，、]*[#＃][\p{L}\p{N}_]+)*$/u.test(line)){
+      topic=[topic,line].filter(Boolean).join(' ');pending='';continue;
+    }else if(!pending||field){lines.push(row);pending='';continue;}
+    if(!line)continue;
+    const value=field?field[3]:line;
+    if(pending==='title')title=value;
+    else topic=value;
+    pending='';
   }
   return {title,topic,script:lines.join('\n').trim(),labelled};
+}
+
+export function humanCopy(text,copy){
+  const parsed=copyFields(text.replace(/<\/?制作稿[^>]*>/g,''));
+  const script=parsed.script;
+  const title=(copy?.title?.trim()||parsed.title||script.split(/[。！？!?\n]/)[0].slice(0,30)||'数字人口播').slice(0,80);
+  let topic=copy?.topic?.trim()||parsed.topic;
+  if(!topic){
+    const words=typeof Intl.Segmenter==='function'?
+      [...new Intl.Segmenter('zh',{granularity:'word'}).segment(title)].filter(x=>x.isWordLike).map(x=>x.segment):[];
+    const keywords=[...new Set(words.filter(x=>x.length>=2&&!/^(为什么|怎么|如何|我们|他们|自己|一个|什么|大家|今天|不是|就是|其实|可以|应该|到底|真的|这个|这些|那么|没有)$/.test(x)))].slice(0,3);
+    topic=(keywords.length?keywords:[title.replace(/[^\p{L}\p{N}]/gu,'').slice(0,12)||'数字人口播']).map(x=>'#'+x).join(' ');
+  }
+  return {title,topic,script};
 }
 
 export function productionPlan(text,request=''){

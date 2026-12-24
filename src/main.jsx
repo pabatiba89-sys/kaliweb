@@ -9069,7 +9069,10 @@ function VideoCreatorPage({ onDirectorTask, authVersion, usePrefill, productionT
   const missingHuman=directorHuman?humanRequirements(selected,cover,materials):'';
   if(compact)return <section className="kdl-confirm">
     <small>确认制作 · {directorHuman?'数字人混剪':creatorConfig.label}</small>
-    <h2>{form.title}</h2>
+    {directorHuman?<div className="kdl-copy-fields">
+      <label>标题<input maxLength={80} value={form.title} disabled={!!busy} onChange={e=>updateForm('title',e.target.value)}/></label>
+      <label>话题<input value={form.topic} disabled={!!busy} onChange={e=>updateForm('topic',e.target.value)}/></label>
+    </div>:<h2>{form.title}</h2>}
     <div>{[needsHuman&&selected.human.title,selected.voice.title,selected.videoTemplate.title,optionalMedia.useBackgroundMusic?(selected.music.title||'自动配乐'):'无配乐',materials.length+' 段素材',useCover?'封面 · '+(selected.coverTemplate.title||'待选'):'自定义封面关闭'].filter(Boolean).map((v,i)=><span key={i}>{v}</span>)}</div>
     {directorHuman&&<small>{materials.map(x=>x.title).filter(Boolean).join('、')}</small>}
     <textarea aria-label="确认制作文案"  value={form.script} disabled={!!busy} onChange={e=>updateForm('script',e.target.value)}/>

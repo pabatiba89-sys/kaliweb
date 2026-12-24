@@ -2,7 +2,7 @@ export const flows={
   music:{name:'音乐',hint:'写下想要的曲风和情绪，或粘贴歌词',goal:'歌曲创作',steps:[]},
   image:{name:'AI 图片',hint:'描述人物的场景、服装和光线，可一并上传参考照',goal:'人物图片提示词',steps:[]},
   ai:{name:'AI 视频',hint:'描述主体、动作和镜头，或用图片作为首帧',goal:'视频画面提示词',steps:[]},
-  oral:{name:'数字人混剪',hint:'说说主题，或贴入数字人要说的话',goal:'数字人出镜的混剪视频，建议匹配空镜，制作稿只放口播正文',steps:['human','voice','videoTemplate','material','music']},
+  oral:{name:'数字人混剪',hint:'说说主题，或贴入数字人要说的话',goal:'数字人出镜的混剪视频，建议匹配空镜，在制作稿标签前单独列出标题和三个相关话题，标签内只放口播正文',steps:['human','voice','videoTemplate','material','music']},
   mix:{name:'纯素材混剪',hint:'使用素材配旁白，不出镜。粘贴旁白或说说主题',goal:'纯素材混剪旁白稿，不使用数字人',steps:['material','voice','mixTemplate','music']}
 };
 export function buildSettings(key,saved={}){

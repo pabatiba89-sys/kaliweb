@@ -161,3 +161,6 @@
 .kdl-upload{font-size:13px;cursor:pointer;color:var(--green-dark)}
 .kdl-upload input[hidden]{display:none}
 .kdl-result audio,.kdl-output{display:block;max-width:100%;max-height:44vh;margin:10px 0;border-radius:10px}
+.kdl-copy-fields{display:grid;gap:8px;margin:12px 0}
+.kdl-copy-fields label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;font-size:14px}
+.kdl-copy-fields input{border:1px solid var(--line);border-radius:9px;background:transparent;color:inherit;font:inherit;padding:8px 10px;min-width:0}

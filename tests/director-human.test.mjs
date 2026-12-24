@@ -41,3 +41,20 @@ test('missing required components block submission',()=>{
   assert.ok(humanRequirements(selected,cover,[]));
   assert.equal(humanDefaults(resources,'海边').footage.length,0);
 });
+
+import {humanCopy,productionPlan} from '../src/directorLab.js';
+test('avatar title and topics survive markup outside the narrated draft',()=>{
+  const plan=productionPlan('**标题：** 独立思考\n🏷️ 标签话题：\n#认知提升 #独立思考\n<制作稿 类型="oral">先听听不同的声音。</制作稿>');
+  assert.deepEqual(humanCopy(plan.script,plan),{title:'独立思考',topic:'#认知提升 #独立思考',script:'先听听不同的声音。'});
+});
+test('raw scripts with multiline fields exclude publishing metadata from narration',()=>{
+  const text='【标题】\n独立思考\n【口播正文】\n先听听不同的声音。\n话题标签：\n#认知 #成长';
+  assert.deepEqual(humanCopy(text),{title:'独立思考',topic:'#认知 #成长',script:'先听听不同的声音。'});
+  assert.equal(humanCopy('正文：先听听不同的声音。\n#认知 #成长').script,'先听听不同的声音。');
+});
+test('plain avatar scripts get editable defaults without another model request',()=>{
+  const draft=humanCopy('独立思考为什么重要？\n先听听不同的声音。');
+  assert.equal(draft.title,'独立思考为什么重要');
+  assert.match(draft.topic,/#/);
+  assert.equal(draft.script,'独立思考为什么重要？\n先听听不同的声音。');
+});
