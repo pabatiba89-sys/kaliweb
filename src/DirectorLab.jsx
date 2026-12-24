@@ -1,3 +1,4 @@
+import {CONTACT_EMAIL} from './contact.js';
 import DirectorMusic from './DirectorMusic.jsx';
 import {musicBrief,musicMessage,musicFromMessage} from './directorMusic.js';
 import {directMedia,confirmMedia,lastMedia,mediaStatus} from './directorMedia.js';
@@ -15,7 +16,7 @@ import DirectorAssets from './DirectorAssets.jsx';
 import {labels,chooseAsset,readyMode} from './directorAssets.js';
 import {Job,ProductionPanel,QuickClip} from './DirectorProduction.jsx';
 import React,{useState,useRef,useEffect} from 'react';
-import {CopyPlus as RemixIcon,ScanFace,Disc3,ImagePlus,X,Bot,BookOpen,UserRound,ArrowUp,Clapperboard,Plus,History,Play} from 'lucide-react';
+import {MessagesSquare,MicVocal,Radio,CopyPlus as RemixIcon,ScanFace,Disc3,ImagePlus,X,Bot,BookOpen,UserRound,ArrowUp,Clapperboard,Plus,History,Play} from 'lucide-react';
 import {uploadFile,apiFetch,getAccessToken} from './api.js';
 import {humanCopy,examples,sendDirector,restoreDraft,productionPlan,productionModes,reviewShortcut} from './directorLab.js';
 import './directorLab.css';
@@ -48,7 +49,9 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   const [guide,setGuide]=useState(null);
   const cfg=flow?buildSettings(flow,settings[flow]):null;
   const musicOptions={song:settings.music?.song||'lyrics',...music};
-  const modeForFlow=flow==='ai'&&cfg.frame?'frame':flow;
+  const liveContact=useRef(null);
+  const speaking=flow==='dialogue'||flow==='solo';
+  const modeForFlow=speaking?'ai':flow==='ai'&&cfg.frame?'frame':flow;
   const [brief,setBrief]=useState(null);
   const [notice,setNotice]=useState('');
   const [scanning,setScanning]=useState(false);
@@ -327,13 +330,13 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         return;
       }
       const mode=directMedia(flow,content)||flow||prior?.suggested||brief?.mode;
-      const media=['image','music'].includes(mode);
+      const media=speaking||['image','music'].includes(mode);
       if(mode==='music'){
         content=musicMessage(content,musicOptions);
         if(content.length>16000)throw Object.assign(Error('音乐设置与需求合计超过16000字，请精简后再试'),{code:400});
         render();
       }
-      const config=mode==='music'?{...preferences(mode),song:musicOptions.song}:preferences(mode);
+      const config=speaking?cfg:mode==='music'?{...preferences(mode),song:musicOptions.song}:preferences(mode);
       const instruction=prepared.instruction+'\n'+(media?flowInstruction(mode,config):
         (flow?flowInstruction(flow,cfg):'')+selectionInstruction({mode,assets,picker,hasScript:!!(prior||guide)}));
       speaker=prepared.item?.name||'系统';
@@ -364,7 +367,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       if(controller.signal.aborted)return;
       const draft=productionPlan(reply,content);
       const selection=media||draft.media||mediaStatus(draft.display)?null:modelSelection(reply);
-      if(media||draft.media){setFlow(draft.media?draft.suggested:mode);setGuide(null);setPicker(null);setBrief(null);}
+      if(!speaking&&(media||draft.media)){setFlow(draft.media?draft.suggested:mode);setGuide(null);setPicker(null);setBrief(null);}
       if(selection){
         try{await applySelection(selection,draft.script?draft:prior);}
         catch(e){setNotice('对话已保存，资产选择失败，请重试选择。');if(Number(e.code)===401)onLogin();}
@@ -406,7 +409,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     <div className="kdl-cards">{Object.entries(examples).map(([key,text])=>{
       const icon={oral:'digital-human',mix:'smart-video',ai:'ai-video',image:'ai-image',music:'voice-clone'}[key];
       return <button type="button" key={key} disabled={busy||working||check} aria-pressed={flow===key} onClick={()=>quickStart(key)}>
-        <img src={'/yixiu-assets/'+icon+'.png'} alt=""/>
+        {key==='dialogue'?<MessagesSquare className="kdl-talk" aria-hidden="true"/>:key==='solo'?<MicVocal className="kdl-talk" aria-hidden="true"/>:<img src={'/yixiu-assets/'+icon+'.png'} alt=""/>}
         <strong>{flows[key].name}</strong>
         <span>{text}</span>
       </button>;
@@ -420,7 +423,17 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         <Icon aria-hidden="true" strokeWidth={1.7}/>
         <strong>{name}{!code&&<em>即将上线</em>}</strong>
         <span>{text}</span>
-      </button>)}</div>
+      </button>)}
+      <button type="button" className="kdl-live" onClick={()=>liveContact.current.showModal()}>
+        <Radio className="kdl-talk" aria-hidden="true"/><strong>无人直播</strong><span>联系我们</span>
+      </button>
+    </div>
+    <dialog className="kdl-contact" ref={liveContact} aria-label="无人直播咨询">
+      <strong>无人直播 · 联系我们</strong>
+      <p>请告诉我们直播平台、产品和计划开播的时间。</p>
+      <a href={'mailto:'+CONTACT_EMAIL+'?subject='+encodeURIComponent('无人直播咨询')}>{CONTACT_EMAIL}</a>
+      <form method="dialog"><button>返回对话</button></form>
+    </dialog>
     {!authed&&<button onClick={onLogin}>登录后开始创作</button>}
   </div>;
   if(!authed)return <section className="kdl">{welcome}</section>;
@@ -451,7 +464,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
   const directMode=readyMode(assets)||(assets.human?'oral':assets.mixTemplate||assets.material?.length?'mix':'oral');
   const directScript=input.trim()||plan?.script;
   const composerMode=!picker&&!guide&&!check&&!busy?directMedia(flow,input.trim()):'';
-  const assetKinds=mediaConfirm||flow==='music'?[]:flow?[...new Set([...flowSteps(cfg),...(cfg.music==='auto'?['music']:[]),...(flow==='oral'?['material']:[])])]:Object.keys(labels);
+  const assetKinds=mediaConfirm||speaking||flow==='music'?[]:flow?[...new Set([...flowSteps(cfg),...(cfg.music==='auto'?['music']:[]),...(flow==='oral'?['material']:[])])]:Object.keys(labels);
   const hasPicks=Object.values(assets).some(v=>Array.isArray(v)?v.length:v);
   return <><section className={'kdl'+(!rows.length&&!list?' kdl-start':'')}>
     <header><span className="kdl-logo"><Clapperboard size={19}/></span> AI 导演实验室
@@ -539,7 +552,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
       {flow==='music'&&!picker&&<DirectorMusic options={musicOptions} change={setMusic} disabled={busy||working||check}/>}
       <textarea onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();attach(e.clipboardData.files);}}} rows={1} ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
       placeholder={picker?'输入「选第2个」或「下一页」':id?'继续修改这条方案…':'输入想法、粘贴原稿，或试试「调取我的数字人」'}
-      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!confirming&&!composerMode&&!photos.length&&cfg?.direct&&!picker&&!reviewShortcut(input,plan)&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!speaking&&!confirming&&!composerMode&&!photos.length&&cfg?.direct&&!picker&&!reviewShortcut(input,plan)&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
       <div className="kdl-send">
         <button disabled={busy||working||check} aria-label="上传图片" title="上传图片，也可粘贴或拖入" onClick={()=>fileInput.current.click()}><ImagePlus size={17}/></button>
         <select aria-label="创作流程" disabled={working||busy} value={flow} onChange={e=>chooseFlow(e.target.value)}>
@@ -555,8 +568,8 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
         </select>}
         <span className="kdl-spacer"/>
         {composerMode==='image'&&!photos.length&&!latestPhotos(rows).length&&<button disabled={working} onClick={()=>fileInput.current.click()}>添加本人照片</button>}
-        {!confirming&&!composerMode&&!photos.length&&!guide&&directScript&&!check&&!busy&&!reviewShortcut(input,plan)&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
-        <button disabled={busy||working||check||(!musicChanged&&!photos.length&&!input.trim())} aria-label="发送" title="发送" onClick={()=>send()}>{musicChanged?'更新提示词':confirming?'确认制作':composerMode?'生成提示词':cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
+        {!speaking&&!confirming&&!composerMode&&!photos.length&&!guide&&directScript&&!check&&!busy&&!reviewShortcut(input,plan)&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
+        <button disabled={busy||working||check||(!musicChanged&&!photos.length&&!input.trim())} aria-label="发送" title="发送" onClick={()=>send()}>{musicChanged?'更新提示词':confirming?'确认制作':(speaking||composerMode)?'生成提示词':cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
       </div></footer>}
     <small>限时免费</small></>}
   </section>

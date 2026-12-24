@@ -37,10 +37,11 @@ export default function FlowSettings({initial,settings,save,cancel,tools}){
     {loadError&&<small role="alert">{loadError}</small>}
     <div className="kdl-tabs">{Object.entries(flows).map(([k,f])=><button key={k} aria-pressed={k===key} onClick={()=>setKey(k)}>{f.name}</button>)}</div>
     <h2>{flows[key].name}流程</h2>
-    {!['music','image'].includes(key)&&<label>回车操作<select value={cfg.direct?'direct':'chat'} onChange={e=>change({direct:e.target.value==='direct'})}>
+    {!['music','image','dialogue','solo'].includes(key)&&<label>回车操作<select value={cfg.direct?'direct':'chat'} onChange={e=>change({direct:e.target.value==='direct'})}>
       <option value="chat">发给 AI</option><option value="direct">直接用原稿，不走对话</option></select></label>}
     {key==='music'&&select('音乐创作方式','song',{lyrics:'使用歌词',prompt:'根据描述生成',instrumental:'纯音乐'})}
     {key==='image'&&<p>先上传人物参考照，AI 会结合照片和要求生成提示词。确认后再制作图片。</p>}
+    {['dialogue','solo'].includes(key)&&select('默认画幅','ratio',{'9:16':'竖屏 9:16','16:9':'横屏 16:9','1:1':'方形 1:1'})}
     {key==='ai'&&<>
       <label><input type="checkbox" checked={cfg.frame} onChange={e=>change({frame:e.target.checked})}/> 从图片首帧开始</label>
       {select('默认画幅','ratio',{'9:16':'竖屏 9:16','16:9':'横屏 16:9','1:1':'方形 1:1'})}

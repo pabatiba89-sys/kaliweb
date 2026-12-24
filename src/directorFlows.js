@@ -1,4 +1,6 @@
 export const flows={
+  dialogue:{name:'双人对话',hint:'描述两个人物、场景和讨论的话题',goal:'双人对话。分别标明两人的外观、站位和台词，每个镜头明确谁说话、谁倾听，保持人物和声音一致，避免抢话。',steps:[]},
+  solo:{name:'单人口播',hint:'描述出镜人和主题，或粘贴口播原稿',goal:'单人口播。仅一人直视镜头，保持同一场景、人物与音色，标明口播台词和自然停顿，不穿插空镜。',steps:[]},
   music:{name:'音乐',hint:'写下想要的曲风和情绪，或粘贴歌词',goal:'歌曲创作',steps:[]},
   image:{name:'AI 图片',hint:'描述人物的场景、服装和光线，可一并上传参考照',goal:'人物图片提示词',steps:[]},
   ai:{name:'AI 视频',hint:'描述主体、动作和镜头，或用图片作为首帧',goal:'视频画面提示词',steps:[]},
@@ -9,7 +11,7 @@ export function buildSettings(key,saved={}){
   const base=flows[key].steps;
   const order=Array.isArray(saved?.order)?saved.order:[];
   return {order:[...new Set([...order,...base])].filter(x=>base.includes(x)),
-    direct:!['music','image'].includes(key)&&saved?.direct===true, music:key==='oral'?'auto':['auto','pick','off'].includes(saved?.music)?saved.music:'auto',
+    direct:!['music','image','solo','dialogue'].includes(key)&&saved?.direct===true, music:key==='oral'?'auto':['auto','pick','off'].includes(saved?.music)?saved.music:'auto',
     material:key==='mix'||saved?.material===true, cover:key==='oral'||saved?.cover===true,
     song:['lyrics','instrumental','prompt'].includes(saved?.song)?saved.song:'lyrics',
     frame:saved?.frame===true, ratio:['9:16','16:9','1:1'].includes(saved?.ratio)?saved.ratio:'9:16',
@@ -23,6 +25,7 @@ export function missingSteps(config,assets){
 }
 export function flowInstruction(key,cfg){
   if(!key)return '';
+  if(key==='dialogue'||key==='solo')return '本轮为 AI 视频提示词创作。'+flows[key].goal+'根据用户需求生成完整可拍摄的场景和镜头提示词，有原稿时保留原话。输出 <制作稿 类型="ai">完整视频提示词</制作稿>，不调用混剪资产。'+cfg.instruction;
   if(key==='image'||key==='music'){
     const task=key==='image'?'结合本次上传的参考照、对话素材和需求，写出可执行的完整图片提示词，描述人物、构图、光线、背景、文字与需要保留的特征。没有照片时不要虚构长相。':
       cfg.song==='lyrics'?'结合用户素材、歌词和要求，按三部分输出：第一行“歌名：…”，第二行“曲风提示词：…”包含配器、演唱和节奏，之后“歌词：”换行接完整歌词。已有歌词按用户要求保留。':

@@ -136,13 +136,13 @@
 .kdl-cards span{color:#45645d;font-size:13px;line-height:1.6}
 .kdl-cards button:is(:hover,:focus-visible,[aria-pressed=true]){border-color:#138565;box-shadow:0 0 0 1px #138565,0 6px 16px #10453412}
 .kdl-welcome>button{margin-top:20px;background:#116d59;color:white}
- .kdl-studio svg{box-sizing:border-box;width:clamp(45px,8vh,80px);height:clamp(45px,8vh,80px);padding:8px;border-radius:26%;color:#136c62;background:linear-gradient(145deg,#edfff9,#98e9da)}
-.kdl-studio:nth-last-child(3) svg{color:#6740aa;background:linear-gradient(145deg,#faf6ff,#d5c4ff)}
-.kdl-studio:last-child svg{color:#495974;background:linear-gradient(145deg,#f4fbff,#ccd9ee)}
+ .kdl-studio svg,.kdl-talk{box-sizing:border-box;width:clamp(45px,8vh,80px);height:clamp(45px,8vh,80px);padding:8px;border-radius:26%;color:#136c62;background:linear-gradient(145deg,#edfff9,#98e9da)}
+.kdl-studio:nth-last-child(4) svg{color:#6740aa;background:linear-gradient(145deg,#faf6ff,#d5c4ff)}
+.kdl-studio:nth-last-child(2) svg{color:#495974;background:linear-gradient(145deg,#f4fbff,#ccd9ee)}
 .kdl-studio em{font:500 11px/1.6 sans-serif;margin-left:5px;padding:2px 5px;border-radius:6px;background:#eef2f6;color:#465572;vertical-align:middle}
-.kdl .kdl-studio:last-child{opacity:1;background:#fafcfc;cursor:default}
+.kdl .kdl-studio:nth-last-child(2){opacity:1;background:#fafcfc;cursor:default}
 @container(max-width:740px){
-  .kdl-studio svg{grid-row:span 2;width:46px;height:46px}
+  .kdl-studio svg,.kdl-talk{grid-row:span 2;width:46px;height:46px}
   .kdl-cards{grid-template-columns:1fr;gap:6px}
   .kdl-cards button{display:grid;grid-template-columns:50px 1fr;gap:0 10px;padding:7px 10px;border-radius:12px}
   .kdl-cards img{grid-row:span 2;height:48px}
@@ -168,3 +168,17 @@
 .kdl-music-options select{padding:5px 6px;font:inherit;font-size:12px;color:var(--green-dark);background:#eef8f4;border:1px solid var(--line);border-radius:9px;min-width:0;cursor:pointer}
 .kdl-music-options select:focus-visible{outline:2px solid #138565}
 @media(max-width:620px){.kdl-music-options select{flex:1 1 28%;padding:5px 2px}}
+
+.kdl-cards .kdl-live{background:linear-gradient(115deg,#effbf6,#e0f5f1);color:#106956}
+.kdl-cards .kdl-live span{color:#126951;font-weight:600}
+.kdl-contact{max-width:min(400px,85vw);border:1px solid var(--line);border-radius:18px;padding:24px;color:inherit}
+.kdl-contact::backdrop{background:#0a282860}
+.kdl-contact a{color:#116d59;overflow-wrap:anywhere}
+.kdl-contact form{margin-top:18px}
+@container(min-width:741px){
+  .kdl-cards .kdl-live{grid-column:span 2;justify-content:center}
+  .kdl-cards button{display:grid;grid-template-columns:48px 1fr;gap:3px 9px;align-content:center;min-height:116px}
+  .kdl-cards img,.kdl-cards .kdl-talk,.kdl-cards .kdl-studio svg{width:48px;height:48px;grid-row:span 2}
+  .kdl-cards strong{font-size:15px}
+  .kdl-cards span{line-height:1.45}
+}

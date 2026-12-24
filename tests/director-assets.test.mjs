@@ -24,8 +24,8 @@ test('template types stay separate and material toggles independently',()=>{
 });
 
 import {flows,buildSettings,flowSteps,missingSteps,flowInstruction} from '../src/directorFlows.js';
-test('five configurable paths preserve mandatory steps, skip selected assets and reject invalid categories',()=>{
-  assert.equal(Object.keys(flows).length,5);
+test('seven configurable paths preserve mandatory steps, skip selected assets and reject invalid categories',()=>{
+  assert.equal(Object.keys(flows).length,7);
   const cfg=buildSettings('oral',{order:['voice','voice','invalid','material'],material:true,music:'pick'});
   assert.deepEqual(flowSteps(cfg),['voice','material','human','videoTemplate']);
   assert.deepEqual(missingSteps(cfg,{voice:{id:1},material:[{id:2}]}),['human','videoTemplate']);
@@ -37,4 +37,14 @@ test('specific flow preferences enter only the model instructions for that flow'
   assert.match(flowInstruction('music',buildSettings('music',{song:'instrumental'})),/纯音乐/);
   assert.match(flowInstruction('image',buildSettings('image',{instruction:'清晨自然光'})),/清晨自然光/);
   assert.equal(flowInstruction('',null),'');
+});
+
+test('speaker templates produce AI video drafts with distinct speaker directions',()=>{
+ for(const key of ['dialogue','solo']){
+   const cfg=buildSettings(key,{direct:true});
+   assert.equal(cfg.direct,false);
+   const instruction=flowInstruction(key,cfg);
+   assert.ok(instruction.includes('类型="ai"'));
+   assert.ok(instruction.includes(flows[key].name));
+ }
 });
