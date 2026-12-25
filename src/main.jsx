@@ -15161,7 +15161,10 @@ export default function App() {
                 onOpenGenerator={(agent) => setGeneratorAgent(agent)}
               />
             ) : active === 'director-lab' ? (
-              <DirectorLab tools={directorTools} authVersion={authVersion} language={language} authed={authed} onLogin={() => setLoginOpen(true)} key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
+              <DirectorLab onInterviewVideo={(draft) => {
+                localStorage.setItem(VIDEO_PREFILL_KEY, JSON.stringify(draft));
+                openVideoCreator({prefill:true,returnTo:'director-lab',productionType:'oral'});
+              }} tools={directorTools} authVersion={authVersion} language={language} authed={authed} onLogin={() => setLoginOpen(true)} key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
             ) : active === 'life-story' && showTrends ? (
               <LifeStoryPage key={authVersion + ":" + lifeScope()} service={lifeMusicService} scope={lifeScope()}
                 onLogin={() => setLoginOpen(true)} getUploadedUrl={getUploadedUrl}

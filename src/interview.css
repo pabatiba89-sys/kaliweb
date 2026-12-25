@@ -1,0 +1,91 @@
+.ki {
+  width: min(760px, 96%);
+  margin: 20px auto 70px;
+  line-height: 1.65;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.ki header,
+.ki nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ki header {
+  justify-content: space-between;
+  font-size: 13px;
+}
+.ki fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.ki article,
+.ki details {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: clamp(14px, 3vw, 24px);
+  border-radius: 18px;
+  margin: 14px 0;
+}
+.ki summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ki label,
+.ki small {
+  display: block;
+  margin: 12px 0;
+}
+.ki p {
+  white-space: pre-wrap;
+}
+.ki input,
+.ki textarea {
+  width: 100%;
+  font: inherit;
+  display: block;
+  background: var(--paper-soft);
+  color: inherit;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 10px;
+  resize: vertical;
+}
+.ki button,
+.kdl .ki-entry {
+  font: inherit;
+  cursor: pointer;
+  color: var(--green-dark);
+  background: var(--paper-soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 14px;
+  margin: 3px;
+}
+.kdl .ki-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 14px;
+}
+.ki button:hover,
+.kdl .ki-entry:hover {
+  border-color: var(--green);
+}
+.ki .primary,
+.ki [aria-pressed="true"] {
+  color: white;
+  background: #126552;
+}
+.ki button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ki [role="alert"] {
+  color: var(--ink);
+  border-left: 3px solid #cd6543;
+  padding: 10px;
+}

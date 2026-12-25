@@ -1,3 +1,4 @@
+import Interview from './Interview.jsx';
 import {directorCopy,directorLanguage} from './directorLocale.js';
 import {CONTACT_EMAIL} from './contact.js';
 import DirectorMusic from './DirectorMusic.jsx';
@@ -28,7 +29,8 @@ const studios=[
   {name:'音乐 MV',Icon:Disc3,text:'跟着歌曲节奏，把音乐变成画面'}
 ];
 
-export default function DirectorLab({authed,onLogin,scope,tools,authVersion,language}){
+export default function DirectorLab({onInterviewVideo,authed,onLogin,scope,tools,authVersion,language}){
+  const [interview,setInterview]=useState(false);
   const copyText=directorCopy(language);
   const t=value=>copyText[value]||value;
   const examples=Object.fromEntries(Object.entries(baseExamples).map(([key,value])=>[key,t(value)]));
@@ -410,6 +412,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     <p>{t(!authed?'选择一种创作方式，登录后开始体验。':
       input.trim()&&!Object.values(examples).includes(input)?'选择创作方式会保留你写好的内容。':
       '选一个示例开始对话，或打开复刻、人物替换工具。')}</p>
+    {language==='zh-CN'&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview(true):onLogin()}><MicVocal size={21}/> AI 采访师 · 聊一段经历，写三篇口播稿 →</button>}
     <div className="kdl-cards">{Object.entries(examples).map(([key,text])=>{
       const icon={oral:'digital-human',mix:'smart-video',ai:'ai-video',image:'ai-image',music:'voice-clone'}[key];
       return <button type="button" key={key} disabled={busy||working||check} aria-pressed={flow===key} onClick={()=>quickStart(key)}>
@@ -440,6 +443,7 @@ export default function DirectorLab({authed,onLogin,scope,tools,authVersion,lang
     </dialog>
     {!authed&&<button onClick={onLogin}>{t('登录后开始创作')}</button>}
   </div>;
+  if(interview&&authed)return <Interview scope={scope} back={()=>setInterview(false)} make={onInterviewVideo}/>;
   if(!authed)return <section className="kdl">{welcome}</section>;
   function makeMedia(mode,script){
     const images=mode==='image'?latestPhotos(rows):[];
