@@ -36,40 +36,28 @@ const schema = {
 };
 ---
 <PublicLayout locale={lang} title={seo.title} description={seo.description} keywords={seo.keywords} schema={schema} pageClass="showcase-home brand-home">
-  <section class="brand-hero">
+  {backstage ? <>
+    <section class="platform">
+      <div class="section-wrap">
+        <div class="positioning">
+          <p>喀理　 /　 AI 内容生产平台</p>
+          <h1>让影响力持续生长。</h1>
+          <p>从个人的专业判断，到团队的日常创作。<br/>在同一个工作台，完成采访、撰稿、视频制作与多平台发布。</p>
+          <div><a href="/app/zh-cn/">进入喀理 <span>↗</span></a><a href={interview}>体验 AI 采访师 <span>→</span></a></div>
+        </div>
+        <Backstage />
+      </div>
+    </section>
+    <section class="clients section-wrap" aria-label="喀理服务的客户">
+      <h2>服务客户</h2>
+      <div><strong>老陆</strong><span>千万粉丝博主 · 商业评论</span></div>
+      <div><strong>企业客户</strong><span>大型医美集团</span></div>
+    </section>
+  </> : <section class="brand-hero">
     <div class="brand-hero__glow" aria-hidden="true"></div>
     <div class="section-wrap brand-hero__inner">
-      {backstage ? <div class="hero-copy backstage-copy">
-        <p class="eyebrow">喀理　/　AI 视频创作</p>
-        <h1>镜头前的一分钟，<br/>从哪句话开始？</h1>
-        <p class="hero-lead">也许是你昨天多问客户的那一句。和喀理聊聊当时的事，把它写成一段像你说的话，拍成一条视频。</p>
-        <div class="hero-actions"><a class="primary-cta" href={interview}>和 AI 采访师聊聊 ↗</a><a class="text-cta" href="#inside">看看幕后 ↓</a></div>
-      </div> : <div class="hero-copy"><p class="eyebrow">{home.eyebrow}</p><h1>{home.headline}</h1><p class="hero-lead">{home.lead}</p><div class="hero-actions"><a class="primary-cta" href={`/app/${lang}/`}>{c.ui[0]} <span>↗</span></a><a class="text-cta" href="#workflow-demo">{c.ui[1]} <span>↓</span></a></div></div>
-      }
-      {backstage ? <section class="excerpt" aria-label="茶店采访创作示例">
-        <div class="byline">创作手记　 /　 一位茶店老板的下午　 ·　 示例</div>
-        <input type="radio" name="draft" id="opening" checked/><label for="opening">口播开场</label>
-        <input type="radio" name="draft" id="source"/><label for="source">采访原话</label>
-        <blockquote class="opening">昨天，我把一斤茶的生意，<br/>做成了两泡。<p>客人想买老白茶送人，问我几年陈的好。我多问了一句，您送的那位，平常喝什么茶？</p></blockquote>
-        <blockquote class="source">“后来怎么只卖了两泡？”<p>他一说我才知道，收礼的那位平时只喝新茶。我说，先带两泡回去试试吧。万一喝不惯，一斤茶搁那儿，多可惜。</p></blockquote>
-      </section> : <FlowStage locale={lang} />}
-    </div>
-  </section>
-  {backstage && <section class="section-wrap inside" id="inside">
-    <div><p class="eyebrow">幕后　/　喀理工作台</p>
-      <h2>从这句开场白，<br/>到一条完整的视频。</h2>
-      <p>留下茶店老板自己的口吻，配上拆茶、称茶的近景。选好声音和画面，再听一遍，哪里该停一停，哪里还像在念稿。</p>
-      <a class="text-cta" href="/app/zh-cn/video/">打开口播工作台 ↗</a>
-    </div>
-    <Backstage />
-  </section>}
-  {backstage && <section class="section-wrap paths">
-    <h2>镜头背后的人</h2>
-    <p>喀理的客户中，有千万粉丝主播，也有大型医美企业。你可以从自己最熟悉的那一步开始。</p>
-    <div>
-      <a href="/app/zh-cn/assistant/"><small>主播团队</small><strong>留住主播说话的习惯</strong><span>创作助手 ↗</span></a>
-      <a href="/app/zh-cn/templates/"><small>企业品牌</small><strong>让人一眼认出同一系列</strong><span>视频与封面模板 ↗</span></a>
-      <a href={interview}><small>独立创作者</small><strong>从一次难忘的决定聊起</strong><span>AI 采访师 ↗</span></a>
+      <div class="hero-copy"><p class="eyebrow">{home.eyebrow}</p><h1>{home.headline}</h1><p class="hero-lead">{home.lead}</p><div class="hero-actions"><a class="primary-cta" href={`/app/${lang}/`}>{c.ui[0]} <span>↗</span></a><a class="text-cta" href="#workflow-demo">{c.ui[1]} <span>↓</span></a></div></div>
+      <FlowStage locale={lang} />
     </div>
   </section>}
   <nav class="pipeline-nav section-wrap" aria-label={c.ui[1]}>{stages.map((key, index) => <a href={`#story-${key}`}><span>0{index + 1}</span>{c[key][0]}</a>)}</nav>
@@ -95,26 +83,28 @@ const schema = {
 </PublicLayout>
 
 <style>
-.brand-hero .backstage-copy h1{font-size:clamp(32px,4vw,56px);line-height:1.26;letter-spacing:-.04em}
-.inside{display:grid;grid-template-columns:1.05fr 1fr;gap:64px;align-items:center;padding-block:76px;scroll-margin-top:76px;color:#113f35}
-.inside h2{font-size:clamp(28px,3.4vw,48px);line-height:1.25;margin:18px 0}
-.inside p{line-height:1.8;margin:6px 0 22px;max-width:460px}
-.excerpt{position:relative;min-width:0;padding:clamp(22px,3.4vw,52px);background:#f8f5eb;color:#133a30;border-radius:5px;box-shadow:0 25px 65px #001c1850}
-.byline{font-size:13px;color:#52685f;border-bottom:1px solid #d5dacf;padding-bottom:18px;margin-bottom:18px}
-.excerpt input{position:absolute;opacity:0;width:1px;height:1px}
-.excerpt label{display:inline-block;margin-right:24px;padding:8px 0;color:#54685e;cursor:pointer;font-size:14px;border-bottom:2px solid transparent}
-.excerpt input:checked+label{color:#09523e;border-color:currentColor;font-weight:650}
-.excerpt input:focus-visible+label{outline:2px solid #18775d;outline-offset:3px}
-.excerpt blockquote{display:none;margin:28px 0 0;font:600 clamp(20px,2.2vw,32px)/1.6 'Songti SC','Noto Serif CJK SC',serif;min-height:220px}
-.excerpt blockquote p{margin:20px 0 0;color:#39584d;font:400 16px/1.95 system-ui,sans-serif}
-#opening:checked~.opening,#source:checked~.source{display:block}
-.paths p{color:#436558;margin:0 0 28px;line-height:1.8}
-@media(max-width:900px){.inside{grid-template-columns:1fr;gap:28px;padding-block:44px}.brand-hero .backstage-copy h1{font-size:clamp(26px,8.2vw,52px)}}
-.paths{padding-bottom:52px;color:#113f35}
-.paths h2{font-size:clamp(24px,3vw,38px);margin:0 0 24px}
-.paths div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
-.paths a{display:grid;gap:14px;align-content:start;background:#e9f4ef;padding:24px;border-radius:16px;color:inherit}
-.paths a:hover,.paths a:focus-visible{background:#d2efdf}
-.paths strong{font-size:19px}
-.paths span,.paths small{font-size:14px;color:#176349}
+.platform{background:linear-gradient(#fff,#eef2f2);color:#111c1e;padding:clamp(54px,6vw,92px) 0 clamp(42px,5vw,76px)}
+.positioning{text-align:center;margin:0 auto clamp(40px,5vw,72px)}
+.positioning p{margin:0;color:#475657;font-size:clamp(15px,1.4vw,20px);line-height:1.75;text-wrap:balance}
+.positioning p:first-child{font-size:14px;font-weight:600;letter-spacing:.08em;color:#166453}
+.positioning h1{font-size:clamp(30px,7.9vw,94px);font-weight:650;line-height:1.2;letter-spacing:-.045em;margin:22px 0;padding-left:.8em;color:#101718}
+.positioning div{margin-top:30px;display:flex;justify-content:center;align-items:center;gap:clamp(16px,3vw,36px);flex-wrap:wrap}
+.positioning a{font-size:15px;color:#075f51;font-weight:550}
+.positioning a:first-child{background:#101c1d;color:white;border-radius:100px;padding:14px 25px}
+.positioning a:hover{text-decoration:underline;text-underline-offset:5px}
+.positioning span{margin-left:5px}
+.clients{display:grid;grid-template-columns:1fr 2fr 2fr;gap:24px;align-items:center;padding-block:52px;border-bottom:1px solid #d3dcdc}
+.clients h2,.clients span{font-size:14px;color:#536363;font-weight:450;margin:0}
+.clients div{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;border-left:1px solid #d3dcdc;padding-left:clamp(18px,3vw,40px)}
+.clients strong{color:#132324;font-size:25px;font-weight:600}
+@media(max-width:720px){
+  .clients{grid-template-columns:1fr 1fr;padding-block:32px;gap:18px}
+  .clients h2{grid-column:1/-1}
+  .clients div{display:grid;gap:6px;border:none;padding:0}
+  .clients strong{font-size:21px}
+  .clients span{font-size:12px}
+  .positioning h1{padding-left:0}
+  .positioning a{font-size:14px}
+  .positioning a:first-child{padding:12px 18px}
+}
 </style>

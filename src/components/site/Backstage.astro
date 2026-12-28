@@ -7,13 +7,13 @@ const scenes = [
 ];
 ---
 <section class="tour" aria-label="喀理后台导览" id="backstage">
-  <header><b>喀理工作台</b><button type="button" data-play>暂停轮播</button></header>
+  <header><b>喀理工作台　 /　 KALI</b><button type="button" data-play>暂停轮播</button></header>
   {scenes.map(([label,title,file,path],i)=>
     <article hidden={i!==0}>
       <a href={'/docs/'+file+'.png'} target="_blank" rel="noopener" aria-label={label+'界面，打开大图'}>
         <img src={'/docs/'+file+'.png'} alt={title} />
       </a>
-      <footer><strong>{title}</strong><a href={'/app/zh-cn/'+path+'/'}>去体验 ↗</a></footer>
+      <footer><strong>{title}</strong><a href={'/app/zh-cn/'+path+'/'}>打开模块 ↗</a></footer>
     </article>
   )}
   <div>{scenes.map(([label],i)=><button type="button" data-step aria-pressed={i===0?'true':'false'}>0{i+1}　{label}</button>)}</div>
@@ -44,13 +44,24 @@ const scenes = [
   }
 </script>
 <style>
-.tour{color:white;min-width:0;background:#113f35;border:1px solid #ffffff38;border-radius:22px;padding:0 16px 14px;box-shadow:0 28px 70px #001d1866;scroll-margin-top:105px}
-header,footer,div{display:flex;justify-content:space-between;align-items:center;gap:8px}
-header,footer{padding:16px 3px;font-size:15px}
-header b:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#91efc4;margin-right:9px}
-img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;border-radius:10px;background:#f6faf8;cursor:zoom-in}
-button,footer a{cursor:pointer;background:none;border:0;color:#baf6de;font:inherit;font-size:13px;white-space:nowrap}
-div button{flex:1;padding:12px 0;border-top:2px solid #ffffff33}
-button:hover,div button[aria-pressed=true]{color:white;background:#ffffff10;border-color:#91efc4}
-@media(max-width:540px){.tour{padding:0 10px 6px}footer,div button{font-size:12px}div{gap:3px}}
+.tour{background:#101b1e;color:#f6faf9;max-width:1080px;margin:auto;box-shadow:0 22px 46px #0c27311a;border-radius:12px;overflow:hidden;display:grid;grid-template-columns:22% 1fr;scroll-margin-top:100px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;padding:18px 24px}
+header{grid-column:1/-1;border-bottom:1px solid #ffffff29}
+header b{font-weight:500;letter-spacing:.07em}
+article{grid-column:2;grid-row:2;background:#162427;min-width:0;padding:20px 20px 0}
+img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;background:#f6faf8;cursor:zoom-in}
+footer{padding-inline:0}
+footer strong{font-weight:450}
+button,footer a{cursor:pointer;background:none;border:0;color:#a4eaca;font:inherit;font-size:13px;white-space:nowrap}
+div{grid-column:1;grid-row:2;padding-top:20px}
+div button{display:block;width:100%;text-align:left;padding:20px 10%;color:#b0bfc0;border-left:2px solid transparent;font-size:15px}
+button:hover,div button[aria-pressed=true]{color:white;background:#ffffff0f;border-color:#90efcc}
+@media(max-width:700px){
+.tour{display:flex;flex-direction:column;border-radius:8px}
+header,footer{padding:14px;font-size:12px}
+article{padding:0}
+div{order:1;display:flex;padding:0}
+div button{font-size:12px;text-align:center;padding:14px 0;border-left:0;border-bottom:2px solid transparent}
+article{order:2}
+}
 </style>
