@@ -1,0 +1,56 @@
+---
+const scenes = [
+  ['策划','把你的行业判断写进创作助手','agents/instruction-form','assistant'],
+  ['出镜','选好形象和声音，把稿子交给数字人','getting-started/video-entry','video'],
+  ['剪辑','给系列视频选一套统一的包装','templates/video-templates','templates'],
+  ['发布','核对成片，安排各账号的发布计划','publishing/publish-entry','publish'],
+];
+---
+<section class="tour" aria-label="喀理后台导览" id="backstage">
+  <header><b>喀理工作台</b><button type="button" data-play>暂停轮播</button></header>
+  {scenes.map(([label,title,file,path],i)=>
+    <article hidden={i!==0}>
+      <a href={'/docs/'+file+'.png'} target="_blank" rel="noopener" aria-label={label+'界面，打开大图'}>
+        <img src={'/docs/'+file+'.png'} alt={title} />
+      </a>
+      <footer><strong>{title}</strong><a href={'/app/zh-cn/'+path+'/'}>去体验 ↗</a></footer>
+    </article>
+  )}
+  <div>{scenes.map(([label],i)=><button type="button" data-step aria-pressed={i===0?'true':'false'}>0{i+1}　{label}</button>)}</div>
+</section>
+<script>
+  for (const tour of document.querySelectorAll<HTMLElement>('.tour#backstage')) {
+    const slides=tour.querySelectorAll('article');
+    const steps=tour.querySelectorAll<HTMLButtonElement>('[data-step]');
+    const play=tour.querySelector<HTMLButtonElement>('[data-play]')!;
+    let index=0, visible=false, paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let timer:number|undefined;
+    function show(n:number){
+      index=n;
+      slides.forEach((slide,i)=>slide.hidden=i!==n);
+      steps.forEach((step,i)=>step.setAttribute('aria-pressed',String(i===n)));
+    }
+    function update(){
+      clearInterval(timer);
+      play.textContent=paused?'播放轮播':'暂停轮播';
+      if(visible&&!paused&&!document.hidden)timer=window.setInterval(()=>show((index+1)%slides.length),5500);
+    }
+    steps.forEach((step,i)=>step.onclick=()=>{paused=true;show(i);update()});
+    play.onclick=()=>{paused=!paused;update()};
+    tour.addEventListener('focusin',e=>{if(e.target!==play){paused=true;update()}});
+    new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update()}).observe(tour);
+    document.addEventListener('visibilitychange',update);
+    update();
+  }
+</script>
+<style>
+.tour{min-width:0;background:#113f35;border:1px solid #ffffff38;border-radius:22px;padding:0 16px 14px;box-shadow:0 28px 70px #001d1866;scroll-margin-top:105px}
+header,footer,div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header,footer{padding:16px 3px;font-size:15px}
+header b:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#91efc4;margin-right:9px}
+img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;border-radius:10px;background:#f6faf8;cursor:zoom-in}
+button,footer a{cursor:pointer;background:none;border:0;color:#baf6de;font:inherit;font-size:13px;white-space:nowrap}
+div button{flex:1;padding:12px 0;border-top:2px solid #ffffff33}
+button:hover,div button[aria-pressed=true]{color:white;background:#ffffff10;border-color:#91efc4}
+@media(max-width:540px){.tour{padding:0 10px 6px}footer,div button{font-size:12px}div{gap:3px}}
+</style>

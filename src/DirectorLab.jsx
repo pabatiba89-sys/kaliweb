@@ -31,6 +31,14 @@ const studios=[
 
 export default function DirectorLab({onInterviewVideo,authed,onLogin,scope,tools,authVersion,language}){
   const [interview,setInterview]=useState(false);
+  const requestedInterview=useRef(language==='zh-CN'&&typeof window!=='undefined'&&window.location.hash==='#interview');
+  useEffect(()=>{
+    if(!requestedInterview.current)return;
+    if(!authed){onLogin();return;}
+    requestedInterview.current=false;
+    window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);
+    setInterview('text');
+  },[authed]);
   const copyText=directorCopy(language);
   const t=value=>copyText[value]||value;
   const examples=Object.fromEntries(Object.entries(baseExamples).map(([key,value])=>[key,t(value)]));
