@@ -1,4 +1,5 @@
 ---
+import { homeSolutionsZh } from '../../site/home-solutions.js';
 import Backstage from '../../components/site/Backstage.astro';
 import VideoDemos from '../../components/site/VideoDemos.astro';
 import PublicLayout from '../../layouts/PublicLayout.astro';
@@ -25,7 +26,7 @@ const c = brandCopy[lang as keyof typeof brandCopy];
 const seo = getSeoMetadata(lang, '', home);
 const supporting = ['avatar', 'voice', 'music'] as const;
 const stages = pipelineKeys as Array<'trend' | 'script' | 'video' | 'editing' | 'publishing'>;
-const solutions = (pagesByLocale[lang] as SolutionPage[]).filter((page) => page.contentType === 'solution');
+const solutions = (pagesByLocale[lang] as SolutionPage[]).filter((page) => page.contentType === 'solution').map(page => backstage ? {...page,...homeSolutionsZh[page.slug as keyof typeof homeSolutionsZh]} : page);
 const modifiedDate = getContentModifiedDate(lang);
 const schema = {
   '@type': 'SoftwareApplication', name: brandName(lang), applicationCategory: 'MultimediaApplication',
@@ -42,16 +43,16 @@ const schema = {
         <div class="positioning">
           <p>喀理　 /　 AI 内容生产平台</p>
           <h1>让影响力持续生长。</h1>
-          <p>从个人的专业判断，到团队的日常创作。<br/>在同一个工作台，完成采访、撰稿、视频制作与多平台发布。</p>
+          <p>把你的专业判断，变成持续发布的视频。<br/>采访、撰稿、制作与发布，在一个工作台完成。</p>
           <div><a href="/app/zh-cn/">进入喀理 <span>↗</span></a><a href={interview}>体验 AI 采访师 <span>→</span></a></div>
         </div>
         <Backstage />
       </div>
     </section>
     <section class="clients section-wrap" aria-label="喀理服务的客户">
-      <h2>服务客户</h2>
-      <div><strong>老陆</strong><span>千万粉丝博主 · 商业评论</span></div>
-      <div><strong>企业客户</strong><span>大型医美集团</span></div>
+      <h2>客户</h2>
+      <div><strong>老陆</strong><span>商业评论 · 千万粉丝博主</span></div>
+      <div><strong>大型医美集团</strong><span>企业品牌</span></div>
     </section>
   </> : <section class="brand-hero">
     <div class="brand-hero__glow" aria-hidden="true"></div>
@@ -60,8 +61,14 @@ const schema = {
       <FlowStage locale={lang} />
     </div>
   </section>}
-  <nav class="pipeline-nav section-wrap" aria-label={c.ui[1]}>{stages.map((key, index) => <a href={`#story-${key}`}><span>0{index + 1}</span>{c[key][0]}</a>)}</nav>
+  {!backstage && <nav class="pipeline-nav section-wrap" aria-label={c.ui[1]}>{stages.map((key, index) => <a href={`#story-${key}`}><span>0{index + 1}</span>{c[key][0]}</a>)}</nav>}
   <div class="section-wrap"><VideoDemos lang={lang} preview /></div>
+  {backstage ? <>
+    <WorkflowDemo locale={lang} walkthrough={home.walkthrough} />
+    <nav class="pipeline-nav section-wrap" aria-label="功能指南">
+      {stages.map((key) => <a id={'story-'+key} href={pagePath(lang,key === 'trend' ? 'help-trend-to-video' : capabilitySlugs[key])}>{c[key][0]} →</a>)}
+    </nav>
+  </> : <>
   <section class="brand-intro section-wrap"><p class="eyebrow">{brandName(lang)}</p><h2>{c.ui[4]}</h2></section>
   <div class="brand-stories">
     {stages.map((key, index) => {
@@ -70,21 +77,22 @@ const schema = {
       return <section class:list={['brand-story', { 'brand-story--reverse': index % 2 === 1, 'brand-story--dark': index === 2 }]} id={`story-${key}`}><div class="section-wrap brand-story__inner"><div class="brand-story__copy"><p class="eyebrow">0{index + 1} / {copy[0]}</p><h2>{copy[1]}</h2><p>{copy[2]}</p><a class="text-cta" href={pagePath(lang, slug)}>{c.ui[2]} <span>→</span></a></div><StoryVisual locale={lang} kind={key} /></div></section>;
     })}
   </div>
+  </>}
   <section class="brand-assets section-wrap"><div class="section-heading"><p class="eyebrow">{brandName(lang)}</p><h2>{c.ui[6]}</h2><p>{c.ui[7]}</p></div><div class="brand-assets__grid">{supporting.map((key) => <article><a class={`brand-asset-image brand-asset-image--${key}`} href={pagePath(lang, capabilitySlugs[key])} tabindex="-1" aria-hidden="true"><img src={key === 'music' ? '/previews/music-studio.webp' : '/previews/creative-studio.webp'} alt="" width="1536" height="1024" loading="lazy" /></a><div><p class="eyebrow">{c[key][0]}</p><h3>{c[key][1]}</h3><p>{c[key][2]}</p><a class="text-cta" href={pagePath(lang, capabilitySlugs[key])}>{c.ui[2]} →</a></div></article>)}</div></section>
   <PracticalSections locale={lang} sections={home.practicalSections} />
   <section class="related-guides section-wrap">
-    <div class="section-heading"><p class="eyebrow">{translateText('SOLUTIONS', lang)}</p><h2>{translateText('Create videos for the work your audience needs', lang)}</h2></div>
+    <div class="section-heading"><p class="eyebrow">{backstage ? '应用场景' : translateText('SOLUTIONS', lang)}</p><h2>{backstage ? '从个人表达到企业培训' : translateText('Create videos for the work your audience needs', lang)}</h2></div>
     <div>{solutions.map((page) => <a href={pagePath(lang, page.slug)}><span>{page.eyebrow}</span><strong>{page.headline}</strong><p>{page.description}</p></a>)}</div>
   </section>
-  <WorkflowDemo locale={lang} walkthrough={home.walkthrough} />
+  {!backstage && <WorkflowDemo locale={lang} walkthrough={home.walkthrough} />}
   <section class="brand-developers"><div class="section-wrap brand-story__inner"><div class="brand-story__copy"><p class="eyebrow">MCP / API</p><h2>{c.developers[1]}</h2><p>{c.developers[2]}</p><a class="text-cta" href={pagePath(lang, 'developers')}>{c.ui[2]} →</a></div><StoryVisual locale={lang} kind="developers" /></div></section>
   <section class="studio-overview section-wrap"><div class="overview-copy"><p class="eyebrow">{brandName(lang)}</p><h2>{c.ui[8]}</h2><p>{c.ui[9]}</p><a class="text-cta" href={`/app/${lang}/`}>{c.ui[0]} ↗</a></div><figure class="workspace-capture"><div class="capture-bar"><span class="mini-brand">K</span><span>{translateText('Content production workspace', lang)}</span></div><img src="/previews/workspace.webp" width="1440" height="960" alt={translateText('Content production workspace', lang)} loading="lazy" /></figure></section>
   <section class="closing-cta"><p class="eyebrow">{brandName(lang)}</p><h2>{c.hero[3]}</h2><a class="primary-cta" href={`/app/${lang}/`}>{c.ui[0]} <span>↗</span></a></section>
 </PublicLayout>
 
 <style>
-.platform{background:linear-gradient(#fff,#eef2f2);color:#111c1e;padding:clamp(54px,6vw,92px) 0 clamp(42px,5vw,76px)}
-.positioning{text-align:center;margin:0 auto clamp(40px,5vw,72px)}
+.platform{background:linear-gradient(#fff,#eef2f2);color:#111c1e;padding:clamp(40px,4vw,68px) 0 clamp(42px,5vw,76px)}
+.positioning{text-align:center;margin:0 auto clamp(30px,3.5vw,50px)}
 .positioning p{margin:0;color:#475657;font-size:clamp(15px,1.4vw,20px);line-height:1.75;text-wrap:balance}
 .positioning p:first-child{font-size:14px;font-weight:600;letter-spacing:.08em;color:#166453}
 .positioning h1{font-size:clamp(30px,7.9vw,94px);font-weight:650;line-height:1.2;letter-spacing:-.045em;margin:22px 0;padding-left:.8em;color:#101718}
@@ -93,7 +101,7 @@ const schema = {
 .positioning a:first-child{background:#101c1d;color:white;border-radius:100px;padding:14px 25px}
 .positioning a:hover{text-decoration:underline;text-underline-offset:5px}
 .positioning span{margin-left:5px}
-.clients{display:grid;grid-template-columns:1fr 2fr 2fr;gap:24px;align-items:center;padding-block:52px;border-bottom:1px solid #d3dcdc}
+.clients{display:grid;grid-template-columns:1fr 2fr 2fr;gap:24px;align-items:center;padding-block:40px;border-bottom:1px solid #d3dcdc}
 .clients h2,.clients span{font-size:14px;color:#536363;font-weight:450;margin:0}
 .clients div{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;border-left:1px solid #d3dcdc;padding-left:clamp(18px,3vw,40px)}
 .clients strong{color:#132324;font-size:25px;font-weight:600}
@@ -101,7 +109,7 @@ const schema = {
   .clients{grid-template-columns:1fr 1fr;padding-block:32px;gap:18px}
   .clients h2{grid-column:1/-1}
   .clients div{display:grid;gap:6px;border:none;padding:0}
-  .clients strong{font-size:21px}
+  .clients strong{font-size:clamp(16px,4.6vw,21px)}
   .clients span{font-size:12px}
   .positioning h1{padding-left:0}
   .positioning a{font-size:14px}

@@ -1,18 +1,26 @@
 ---
 const scenes = [
-  ['策划','把你的行业判断写进创作助手','agents/instruction-form','assistant'],
+  ['策划','从一条观察，写出自己的判断','','assistant'],
   ['出镜','选好形象和声音，把稿子交给数字人','getting-started/video-entry','video'],
   ['剪辑','给系列视频选一套统一的包装','templates/video-templates','templates'],
   ['发布','核对成片，安排各账号的发布计划','publishing/publish-entry','publish'],
 ];
 ---
 <section class="tour" aria-label="喀理后台导览" id="backstage">
-  <header><b>喀理工作台　 /　 KALI</b><button type="button" data-play>暂停轮播</button></header>
+  <header><b>喀理工作台　 /　 创作流程</b><button type="button" data-play>暂停轮播</button></header>
   {scenes.map(([label,title,file,path],i)=>
     <article hidden={i!==0}>
-      <a href={'/docs/'+file+'.png'} target="_blank" rel="noopener" aria-label={label+'界面，打开大图'}>
+      {file ? <a href={'/docs/'+file+'.png'} target="_blank" rel="noopener" aria-label={label+'界面，打开大图'}>
         <img src={'/docs/'+file+'.png'} alt={title} />
-      </a>
+      </a> : <section class="brief">
+        <small>商业评论　 /　 选题示例</small>
+        <h2>订单多了，<br/>为什么现金反而少了？</h2>
+        <dl>
+          <dt>观察</dt><dd>工厂接到一笔大单，发工资却要借钱。</dd>
+          <dt>追问</dt><dd>原料款什么时候付？货款什么时候收？</dd>
+          <dt>开场</dt><dd>今天付原料款，三个月后才收货款。这三个月，谁在给谁垫钱？</dd>
+        </dl>
+      </section>}
       <footer><strong>{title}</strong><a href={'/app/zh-cn/'+path+'/'}>打开模块 ↗</a></footer>
     </article>
   )}
@@ -33,11 +41,13 @@ const scenes = [
     function update(){
       clearInterval(timer);
       play.textContent=paused?'播放轮播':'暂停轮播';
-      if(visible&&!paused&&!document.hidden)timer=window.setInterval(()=>show((index+1)%slides.length),5500);
+      if(visible&&!paused&&!document.hidden)timer=window.setInterval(()=>show((index+1)%slides.length),9000);
     }
     steps.forEach((step,i)=>step.onclick=()=>{paused=true;show(i);update()});
     play.onclick=()=>{paused=!paused;update()};
     tour.addEventListener('focusin',e=>{if(e.target!==play){paused=true;update()}});
+    tour.addEventListener('mouseenter',()=>clearInterval(timer));
+    tour.addEventListener('mouseleave',update);
     new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update()}).observe(tour);
     document.addEventListener('visibilitychange',update);
     update();
@@ -48,20 +58,36 @@ const scenes = [
 header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;padding:18px 24px}
 header{grid-column:1/-1;border-bottom:1px solid #ffffff29}
 header b{font-weight:500;letter-spacing:.07em}
-article{grid-column:2;grid-row:2;background:#162427;min-width:0;padding:20px 20px 0}
-img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;background:#f6faf8;cursor:zoom-in}
+article[hidden]{display:grid;visibility:hidden;pointer-events:none}
+article{display:grid;grid-template-rows:1fr auto;grid-column:2;grid-row:2;background:#162427;min-width:0;padding:20px 20px 0}
+article>a{display:flex;align-items:center;background:#f6faf8}
+img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#f6faf8;cursor:zoom-in}
 footer{padding-inline:0}
 footer strong{font-weight:450}
 button,footer a{cursor:pointer;background:none;border:0;color:#a4eaca;font:inherit;font-size:13px;white-space:nowrap}
 div{grid-column:1;grid-row:2;padding-top:20px}
 div button{display:block;width:100%;text-align:left;padding:20px 10%;color:#b0bfc0;border-left:2px solid transparent;font-size:15px}
 button:hover,div button[aria-pressed=true]{color:white;background:#ffffff0f;border-color:#90efcc}
+.brief{aspect-ratio:16/9;background:linear-gradient(115deg,#183436,#102124);padding:5% 7%;display:flex;flex-direction:column;justify-content:center}
+.brief small{color:#99d9c7;letter-spacing:.08em}
+.brief h2{font-size:clamp(25px,3vw,42px);line-height:1.3;color:white;margin:16px 0 24px}
+dl{display:grid;grid-template-columns:auto 1fr;margin:0;color:#e6efed;font-size:clamp(14px,1.2vw,17px)}
+dt,dd{padding:10px 0;margin:0;border-top:1px solid #ffffff24;line-height:1.6}
+dt{padding-right:20px;color:#9dc4bb}
+@media(max-width:1000px){.brief,img{min-height:350px}}
 @media(max-width:700px){
-.tour{display:flex;flex-direction:column;border-radius:8px}
+.brief{padding:22px 16px}
+.brief h2{margin:12px 0 16px;font-size:clamp(21px,5.8vw,26px)}
+dt,dd{padding-block:8px}
+dt{padding-right:12px}
+img{min-height:0}
+
+
+.tour{grid-template-columns:100%;border-radius:8px}
 header,footer{padding:14px;font-size:12px}
 article{padding:0}
-div{order:1;display:flex;padding:0}
+div{display:flex;padding:0}
 div button{font-size:12px;text-align:center;padding:14px 0;border-left:0;border-bottom:2px solid transparent}
-article{order:2}
+article{grid-column:1;grid-row:3}
 }
 </style>

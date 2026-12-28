@@ -1,4 +1,5 @@
 ---
+import { homeSolutionsZh } from '../site/home-solutions.js';
 import {
   LEGAL_COMPANY_ADDRESS,
   LEGAL_COMPANY_NAME,
@@ -159,12 +160,12 @@ const jsonLd = {
       </div>
       <div class="footer-links">
         <div><strong>{t('Product')}</strong>{capabilityKeys.map((key) => <a href={pagePath(locale, capabilitySlugs[key])}>{brand[key][0]}</a>)}</div>
-        <div><strong>{t('Solutions')}</strong>{solutionSlugs.map((solutionSlug) => {
+        <div><strong>{locale === 'zh-cn' ? '应用场景' : t('Solutions')}</strong>{solutionSlugs.map((solutionSlug) => {
           const page = footerPages.find((item) => item.slug === solutionSlug);
-          return page && <a href={pagePath(locale, solutionSlug)}>{page.title}</a>;
+          return page && <a href={pagePath(locale, solutionSlug)}>{locale === 'zh-cn' ? homeSolutionsZh[solutionSlug as keyof typeof homeSolutionsZh]?.eyebrow || page.title : page.title}</a>;
         })}</div>
         <div><strong>{t('Company')}</strong><a href={docsPath(locale)}>{docsCopy(locale).title}</a><a href={pagePath(locale, 'about')}>{copy.about}</a><a href={pagePath(locale, 'contact')}>{copy.contact}</a><a href={`mailto:${CONTACT_EMAIL}`}>{t('Product feedback')}</a></div>
-        <div><strong>Social</strong>{OFFICIAL_SOCIAL_LINKS.map(({ name, url }) => <a href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}</div>
+        <div><strong>{locale === 'zh-cn' ? '关注我们' : 'Social'}</strong>{OFFICIAL_SOCIAL_LINKS.map(({ name, url }) => <a href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}</div>
         <div><strong>{t('Legal')}</strong><a href={pagePath(locale, 'terms-of-service')}>{t('Terms of service')}</a><a href={pagePath(locale, 'privacy-policy')}>{t('Privacy policy')}</a><a href={pagePath(locale, 'law-enforcement-guidelines')}>{t('Law enforcement guidelines')}</a><a href={pagePath(locale, 'payment-policy')}>{t('Payment policy')}</a><a href={pagePath(locale, 'refund-policy')}>{t('Refund policy')}</a><a href={`mailto:${CONTACT_EMAIL}`}>{t('Privacy requests')}</a></div>
       </div>
       <div class="footer-bottom"><span>© 2026 {LEGAL_COMPANY_NAME} · {LEGAL_COMPANY_NUMBER}</span><span>{LEGAL_COMPANY_ADDRESS}</span><span>{eyebrow || t('Kali')}</span></div>
