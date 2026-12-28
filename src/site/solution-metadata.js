@@ -1,3 +1,4 @@
+import { homeSolutionsZh } from './home-solutions.js';
 import { brandCopy } from './brand-copy.js';
 import { solutionSlugs } from './solution-content.js';
 
@@ -28,6 +29,10 @@ const titles = {
 };
 
 export function getSolutionMetadata(locale, slug) {
+  if (locale === 'zh-cn' && homeSolutionsZh[slug]) {
+    const { title, description } = homeSolutionsZh[slug];
+    return { title, description };
+  }
   const index = solutionSlugs.indexOf(slug);
   if (index < 0 || !titles[locale]) return null;
   const title = titles[locale][index];

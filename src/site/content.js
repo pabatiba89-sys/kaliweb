@@ -1,3 +1,4 @@
+import { homeSolutionsZh } from './home-solutions.js';
 import { localeMeta, localize, supportedLocales } from './localization.js';
 import { helpPages } from './help.js';
 import { getContentRevision } from './content-revisions.js';
@@ -217,7 +218,7 @@ export const basePages = [
 export const pagesByLocale = Object.fromEntries(supportedLocales.map((locale) => [locale,
   localize(basePages, locale).map((page) => {
     const revision = getContentRevision(locale, page.slug);
-    const result = { ...page, ...revision };
+    const result = { ...page, ...revision, ...(locale === 'zh-cn' ? homeSolutionsZh[page.slug] : {}) };
     if (page.slug === 'about') result.sections = [...revision.sections, page.sections.at(-1)];
     return result;
   }),

@@ -1,3 +1,4 @@
+import { solutionSlugs } from '../src/site/solution-content.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { supportedLocales, localeMeta } from '../src/site/localization.js';
@@ -24,6 +25,15 @@ for (const file of publicFiles) {
   const [locale, ...rest] = file.split('/');
   const slugParts = rest.slice(0, -1);
   const slugPath = slugParts.length > 0 ? `${slugParts.join('/')}/` : '';
+  if (locale === 'zh-cn' && solutionSlugs.includes(slugParts.join('/'))) {
+    const main = match(html, /<main\b[^>]*>([\s\S]*?)<\/main>/i);
+    const headline = match(main, /<h1\b[^>]*>(.*?)<\/h1>/i);
+    const action = match(main, /<a class="primary-cta" href="([^"]+)"/i);
+    if (!/\p{Script=Han}/u.test(headline) || !action.startsWith('/app/zh-cn/')) {
+      errors.push(file + ': expected Chinese headline and localized workspace link');
+    }
+    if ((main.match(/\p{Script=Han}/gu) || []).length < 120) errors.push(file + ': Chinese solution body missing');
+  }
   const shouldIndex = indexableLocales.includes(locale);
   const robots = match(html, /<meta name="robots" content="([^"]+)">/i);
   const keywords = match(html, /<meta name="keywords" content="([^"]+)">/i);

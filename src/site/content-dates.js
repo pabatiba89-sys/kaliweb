@@ -1,4 +1,10 @@
 const modifiedDates = {
+  'zh-cn': {
+    '': '2026-12-28',
+    'personal-brand-video-generator': '2026-12-28',
+    'product-marketing-video-maker': '2026-12-28',
+    'ai-training-video-generator': '2026-12-28',
+  },
   en: {
     '': '2026-10-27',
     'ai-script-writer': '2026-10-27',

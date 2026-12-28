@@ -16,10 +16,10 @@ const tools=[
 <div class="editorial">
   <section class="opening section-wrap">
     <div>
-      <p class="kicker">喀理　 /　 视频创作</p>
+      <p class="kicker">喀理 Kali　 /　 AI 短视频制作平台</p>
       <h1>让影响力持续生长。</h1>
-      <p>做了这么多年，哪笔生意让你改了主意？从这件事聊起，喀理帮你整理成口播稿。你可以自己拍，也可以交给数字人出镜。</p>
-      <div class="actions"><a class="start" href={interview}>开始一次采访 ↗</a><a href="#films">看成片 ↓</a></div>
+      <p>喀理帮个人创作者和企业团队制作短视频。还没想好怎么讲？和 AI 采访师聊一次真实经历，整理出第一篇口播稿。有了稿子，就可以选数字人出镜，或用自己的素材混剪。</p>
+      <div class="actions"><a class="start" href={interview}>开始采访 ↗</a><a href="/app/zh-cn/video/">已有文案，去做视频 ↗</a><a href="#films">看成片 ↓</a></div>
     </div>
     <figure><img src="/previews/creative-studio.webp" alt="镜头前的讲述者" width="1536" height="1024" fetchpriority="high"/></figure>
   </section>
@@ -30,7 +30,7 @@ const tools=[
       <summary><small>{item.kind}</small><strong>{item.title}</strong></summary>
       <div class="paper">
         <div><h3>采访师</h3><p>{item.ask}</p><h3>受访者</h3><p>“{item.text}”</p></div>
-        <div><h3>口播稿</h3><p>{item.draft}</p><h3>拍摄建议</h3><p>{item.note}</p><a href={'/zh-cn/'+item.link+'/'}>了解{item.kind}视频制作 →</a></div>
+        <div><h3>口播稿</h3><p>{item.draft}</p><h3>拍摄建议</h3><p>{item.note}</p><a href={'/zh-cn/'+item.link+'/'}>{['个人 IP 口播制作指南','产品演示拍摄指南','企业培训视频制作指南'][i]} →</a></div>
       </div>
     </details>)}
   </section>
@@ -46,6 +46,19 @@ const tools=[
       <p>做数字人口播，也先听这一遍。改掉拗口的句子，核对人名、地名和数字。讲到那张合同，再让单据出现在画面里。</p>
       <p>发给同事看时，关掉声音再放一遍。只看字幕，能不能分清哪天付钱、哪天收钱？</p>
       <a href="/app/zh-cn/publish/">进入发布中心 ↗</a>
+    </div>
+  </section>
+  <section class="answers section-wrap" id="questions">
+    <h2>第一次用喀理</h2>
+    <div>
+      <h3>没有数字人，能先做一条视频吗？</h3>
+      <p>可以。已有产品实拍或活动片段，直接选<a href="/app/zh-cn/video/">素材成片</a>。想用自己的数字人出镜，再准备本人或已获授权的形象和声音。</p>
+      <h3>做一条视频要多少积分？</h3>
+      <p>费用取决于制作方式、时长和所选参数。先看<a href="/zh-cn/pricing/">积分说明</a>，再按工作台当前显示的计费规则和任务报价决定是否提交。</p>
+      <h3>做完视频会自动发出去吗？</h3>
+      <p>不会。先检查成片，再到发布中心选择账号。使用多平台发布前，需要配置团队账号并启动本机 Kali Publish 服务。能否定时发布取决于平台。</p>
+      <h3>企业有现成的内容流程，能接入吗？</h3>
+      <p>可以先查阅<a href="/zh-cn/developers/">开发者文档</a>，核对接口支持的任务。涉及多人分工、现有系统对接或批量制作，可带一条样片和当前流程<a href="/zh-cn/contact/">联系喀理团队</a>。</p>
     </div>
   </section>
   <section class="directory section-wrap"><h2>创作指南</h2><div>{tools.map(([id,label,path])=><a id={'story-'+id} href={'/zh-cn/'+path+'/'}>{label}<span>→</span></a>)}</div></section>
@@ -95,11 +108,16 @@ video{width:100%;aspect-ratio:9/16;background:#06110f;display:block}
 figcaption{font-size:14px;color:#c6d6d1;margin-top:12px}
 .production{grid-template-columns:1fr 1.18fr}
 .production h2{margin-bottom:24px}
+.answers{display:grid;grid-template-columns:1fr 2fr;gap:32px;border-top:1px solid #ccd6d1;padding-block:clamp(42px,6vw,84px)}
+.answers h3{font-weight:600;font-size:clamp(18px,1.6vw,22px);color:#152623;letter-spacing:0}
+.answers p{max-width:42em;font-size:16px;margin-top:8px}
+.answers p+h3{margin-top:28px}
+.answers a{font-size:inherit;text-decoration:underline;text-underline-offset:4px}
 .directory{border-block:1px solid #ccd6d1;display:grid;grid-template-columns:1fr 3fr;gap:32px}
 .directory div{display:grid;grid-template-columns:repeat(3,1fr);gap:0 32px}
 .directory a{display:flex;justify-content:space-between;padding:15px 0;border-bottom:1px solid #dce3df}
 @media(max-width:850px){
-.opening,.production,.directory,.paper{grid-template-columns:1fr;gap:24px}
+.opening,.production,.directory,.paper,.answers{grid-template-columns:1fr;gap:24px}
 .opening figure,.production figure{aspect-ratio:1.45}
 .opening img{object-position:0 20%}
 h1{font-size:clamp(29px,9vw,58px)}

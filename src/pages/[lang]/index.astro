@@ -26,7 +26,13 @@ const supporting = ['avatar', 'voice', 'music'] as const;
 const stages = pipelineKeys as Array<'trend' | 'script' | 'video' | 'editing' | 'publishing'>;
 const solutions = (pagesByLocale[lang] as SolutionPage[]).filter((page) => page.contentType === 'solution');
 const modifiedDate = getContentModifiedDate(lang);
+const homeUrl = new URL(pagePath(lang), Astro.site).href;
 const schema = {
+  '@id': homeUrl + '#software',
+  ...(backstage ? {
+    alternateName: 'Kali',
+    featureList: ['AI 采访', '口播稿创作', '数字人口播', '素材混剪', '多平台发布'],
+  } : {}),
   '@type': 'SoftwareApplication', name: brandName(lang), applicationCategory: 'MultimediaApplication',
   operatingSystem: 'Web', url: new URL(pagePath(lang), Astro.site), description: seo.description,
   publisher: { '@id': `${Astro.site}#organization` },
@@ -34,7 +40,13 @@ const schema = {
   ...(modifiedDate ? { dateModified: modifiedDate } : {}),
 };
 ---
-<PublicLayout locale={lang} title={seo.title} description={seo.description} keywords={seo.keywords} schema={schema} pageClass="showcase-home brand-home">
+<PublicLayout locale={lang} title={seo.title} description={seo.description} keywords={seo.keywords} schema={[schema, {
+  '@type': 'WebPage', '@id': homeUrl + '#page', url: homeUrl,
+  name: seo.title, description: seo.description, inLanguage: lang,
+  isPartOf: { '@id': Astro.site!.href + '#website' },
+  mainEntity: { '@id': schema['@id'] },
+  ...(modifiedDate ? { dateModified: modifiedDate } : {}),
+}]} pageClass="showcase-home brand-home">
   {backstage ? <Backstage /> : <>
   <section class="brand-hero">
     <div class="brand-hero__glow" aria-hidden="true"></div>
