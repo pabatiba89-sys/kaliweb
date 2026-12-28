@@ -7,6 +7,9 @@ import {
   parseInterview,
   videoDraft,
 } from "./interview.js";
+import { singleQuestion, voiceIntent } from "./interview.js";
+import { useInterviewVoice } from "./useInterviewVoice.js";
+import { ArrowUp, Mic, ArrowLeft, Pause, NotebookText } from "lucide-react";
 import "./interview.css";
 
 const fresh = () => ({
@@ -16,7 +19,7 @@ const fresh = () => ({
   answer: "",
   result: null,
 });
-export default function Interview({ scope, back, make }) {
+export default function Interview({ scope, back, make, voiceStart = false }) {
   const key = scope ? "kali:interview:1:" + scope : null;
   const [data, set] = useState(() => {
     try {
@@ -30,10 +33,29 @@ export default function Interview({ scope, back, make }) {
   const [busy, wait] = useState("");
   const [error, warn] = useState("");
   const [stored, persist] = useState(false);
-  const [listening, listen] = useState(false);
-  const mic = useRef(null),
-    request = useRef(null);
-  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const request = useRef(null),
+    feed = useRef(null),
+    input = useRef(null),
+    profile = useRef(null);
+  const question = singleQuestion(d.question);
+  const voice = useInterviewVoice({
+    initial: voiceStart && !r && !d.answer.trim(),
+    question,
+    blocked: !!busy || !!r,
+    onSend: (answer) => ask(false, answer),
+    onDraft: (answer) => edit({ answer }),
+    onError: warn,
+  });
+  useEffect(() => {
+    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
+    if (
+      !busy &&
+      !voice.active &&
+      !r &&
+      window.matchMedia("(pointer:fine)").matches
+    )
+      input.current?.focus({ preventScroll: true });
+  }, [d.turns.length, busy, voice.active, r === null, question]);
   useEffect(() => {
     if (!key) return;
     try {
@@ -43,57 +65,38 @@ export default function Interview({ scope, back, make }) {
       persist(false);
     }
   }, [key, data]);
-  useEffect(
-    () => () => {
-      request.current?.abort();
-      const rec = mic.current;
-      mic.current = null;
-      rec?.abort();
-    },
-    [],
-  );
+  useEffect(() => () => request.current?.abort(), []);
   function edit(patch) {
     set((prev) => ({ ...prev, draft: { ...prev.draft, ...patch } }));
   }
-  function dictate() {
-    if (mic.current) {
-      mic.current.stop();
+  async function ask(finish = false, answer = d.answer) {
+    if (request.current) return;
+    const intent = voiceIntent(answer);
+    if (intent === "pause") {
+      voice.enable(false);
+      edit({ answer: "" });
       return;
     }
-    warn("");
-    try {
-      const rec = new Speech();
-      rec.lang = "zh-CN";
-      rec.onresult = (e) => {
-        if (mic.current === rec)
-          edit({ answer: d.answer + e.results[0][0].transcript });
-      };
-      rec.onerror = () => {
-        if (mic.current === rec)
-          warn("未能识别语音，请检查麦克风权限或改用文字。");
-      };
-      rec.onend = () => {
-        if (mic.current === rec) {
-          mic.current = null;
-          listen(false);
-        }
-      };
-      rec.start();
-      mic.current = rec;
-      listen(true);
-    } catch {
-      warn("无法启动麦克风，请使用文字输入。");
+    if (intent === "finish" && d.turns.length) {
+      finish = true;
+      answer = "";
     }
-  }
-  async function ask(finish) {
-    if (request.current) return;
+    if (!answer.trim() && !d.turns.length) {
+      voice.enable(false);
+      warn("先说一件你亲历的事。");
+      return;
+    }
+    edit({ answer });
     const ctrl = new AbortController();
     request.current = ctrl;
     const timer = setTimeout(() => ctrl.abort(), 120000);
-    wait(finish ? "正在整理采访…" : "正在想下一个问题…");
+    wait(finish ? "正在整理采访…" : "正在听你讲的故事…");
     warn("");
     try {
-      const { turns, instruction, content } = interviewRequest(d, finish);
+      const { turns, instruction, content } = interviewRequest(
+        { ...d, question, answer },
+        finish,
+      );
       let text = "";
       await sendDirector({
         interview: true,
@@ -104,13 +107,16 @@ export default function Interview({ scope, back, make }) {
         onText: (part) => (text += part),
         onSaved: () => {},
       });
+      const next = parseInterview(text, finish, turns);
+      if (next.result) voice.enable(false);
       edit({
         turns,
         answer: "",
         question: "还有哪个细节值得补充？",
-        ...parseInterview(text, finish, turns),
+        ...next,
       });
     } catch (e) {
+      voice.enable(false);
       warn(ctrl.signal.aborted ? "采访已停止，回答已保留。" : e.message);
     } finally {
       clearTimeout(timer);
@@ -131,113 +137,195 @@ export default function Interview({ scope, back, make }) {
   const confirmed =
     r && notes.some((n) => n.story === r.story && n.lesson === r.lesson);
   return (
-    <section className="ki">
+    <section className={"ki" + (r ? " ki-review" : "")}>
       <header>
-        <button onClick={back}>← AI 导演实验室</button>
-        <span>
-          {stored ? "草稿已存于本机" : "当前无法持久保存，请及时复制"}
-        </span>
+        <button aria-label="返回 AI 导演实验室" onClick={back}>
+          <ArrowLeft size={18} />
+        </button>
+        <strong>AI 采访师</strong>
+        <button
+          disabled={!!busy}
+          onClick={() => {
+            voice.enable(false);
+            profile.current.showModal();
+          }}
+        >
+          <NotebookText size={16} />
+          档案 {notes.length}
+        </button>
+        <button
+          disabled={!!busy}
+          onClick={() => {
+            if (
+              window.confirm(
+                "清空本机本次采访与稿件？保留个人档案，服务端会话不受影响。",
+              )
+            ) {
+              voice.enable(false);
+              set({ notes, draft: { ...fresh(), profile: d.profile } });
+              warn("");
+            }
+          }}
+        >
+          重新采访
+        </button>
       </header>
-      <h2>AI 采访师</h2>
-      <p>聊一件亲历的小事，留下你的判断和经验。</p>
-      <fieldset disabled={!!busy || listening}>
-        <details>
-          <summary>个人 IP 档案 · 已确认 {notes.length} 条经验</summary>
-          <label>
-            你的身份、受众和说话习惯
-            <textarea
-              placeholder="例如，我做了十年设备采购，喜欢给工厂老板讲真实案例。"
-              value={d.profile}
-              onChange={(e) => edit({ profile: e.target.value })}
-            />
-          </label>
-          {notes.map((n, i) => (
-            <article key={i}>
-              <strong>{n.story}</strong>
-              <p>{n.lesson}</p>
-              <button
-                disabled={!!r}
-                onClick={() =>
-                  edit({
-                    answer: [d.answer, n.story, n.lesson]
-                      .filter(Boolean)
-                      .join("\n"),
-                  })
-                }
-              >
-                加入本次回答
-              </button>
-              <button
-                onClick={() => {
-                  if (window.confirm("移除这条本机经验？"))
-                    set({ ...data, notes: notes.filter((_, j) => i !== j) });
-                }}
-              >
-                移除
-              </button>
-            </article>
-          ))}
-        </details>
-        {!!d.turns.length && (
-          <details open={!r}>
-            <summary>采访记录 · {d.turns.length} 轮</summary>
-            {d.turns.map((t, i) => (
-              <div key={i}>
-                <strong>{t.question}</strong>
-                <p>{t.answer}</p>
-              </div>
+      <dialog ref={profile} aria-label="个人 IP 档案">
+        <header>
+          <strong>个人 IP 档案</strong>
+          <button onClick={() => profile.current.close()}>完成</button>
+        </header>
+        <label>
+          你的身份、受众和说话习惯
+          <textarea
+            placeholder="例如，我做了十年设备采购，喜欢给工厂老板讲真实案例。"
+            value={d.profile}
+            onChange={(e) => edit({ profile: e.target.value })}
+          />
+        </label>
+        {notes.map((n, i) => (
+          <article key={i}>
+            <strong>{n.story}</strong>
+            <p>{n.lesson}</p>
+            <button
+              disabled={!!r}
+              onClick={() => (
+                profile.current.close(),
+                edit({
+                  answer: [d.answer, n.story, n.lesson]
+                    .filter(Boolean)
+                    .join("\n"),
+                })
+              )}
+            >
+              加入本次回答
+            </button>
+            <button
+              onClick={() => {
+                if (window.confirm("移除这条本机经验？"))
+                  set({ ...data, notes: notes.filter((_, j) => i !== j) });
+              }}
+            >
+              移除
+            </button>
+          </article>
+        ))}
+      </dialog>
+      {!stored && <small>当前无法保存到本机，请及时复制。</small>}
+      {!r ? (
+        <>
+          <div className="ki-feed" ref={feed} role="log" aria-label="采访对话">
+            {d.turns.map((turn, i) => (
+              <React.Fragment key={i}>
+                <div className="ki-them">{turn.question}</div>
+                <div className="ki-me">{turn.answer}</div>
+              </React.Fragment>
             ))}
-          </details>
-        )}
-        {!r ? (
-          <article>
-            {!d.turns.length && (
-              <nav>
+            {(!busy || d.answer.trim()) && (
+              <div className="ki-them">{question}</div>
+            )}
+            {!d.turns.length && !busy && !voice.active && (
+              <nav aria-label="换个话题">
                 {Object.entries(starts).map(([k, q]) => (
                   <button
                     key={k}
-                    aria-pressed={q === d.question}
-                    onClick={() => edit({ question: q })}
+                    aria-pressed={question === q}
+                    onClick={() => {
+                      edit({ question: q });
+                      input.current?.focus();
+                    }}
                   >
                     {k}
                   </button>
                 ))}
               </nav>
             )}
-            <h3>{d.question}</h3>
-            <textarea
-              aria-label="采访回答"
-              rows="5"
-              value={d.answer}
-              onChange={(e) => edit({ answer: e.target.value })}
-              placeholder="从当时发生了什么说起，像跟朋友聊天一样。"
-            />
-            <small>
-              每次发送会将档案和本次问答交给导演对话服务并形成会话记录。请先隐去客户隐私。
-            </small>
-            <nav>
-              {Speech && <button onClick={dictate}>语音输入</button>}
-              <button
-                className="primary"
-                disabled={!d.answer.trim()}
-                onClick={() => ask(false)}
-              >
-                继续追问
+            {busy && d.answer.trim() && <div className="ki-me">{d.answer}</div>}
+            {voice.partial && !busy && (
+              <div className="ki-me">{voice.partial}</div>
+            )}
+            {busy && (
+              <div className="ki-them" role="status">
+                {busy}
+              </div>
+            )}
+          </div>
+          <div className="ki-compose">
+            {busy ? (
+              <button onClick={() => request.current?.abort()}>停止生成</button>
+            ) : voice.active ? (
+              <button className="primary" onClick={() => voice.enable(false)}>
+                <Pause size={15} />
+                {voice.status} · 暂停
               </button>
-              <button
-                disabled={!d.turns.length && !d.answer.trim()}
-                onClick={() => ask(true)}
-              >
-                整理成三篇稿
-              </button>
-            </nav>
-            <small>
-              {Speech
-                ? "语音由浏览器识别，可能使用在线服务。"
-                : "当前浏览器不支持语音识别，可用系统听写。"}
-            </small>
-          </article>
-        ) : (
+            ) : (
+              <>
+                <textarea
+                  ref={input}
+                  aria-label="采访回答"
+                  rows="2"
+                  placeholder="直接聊聊，想结束时说「出稿」"
+                  value={d.answer}
+                  onChange={(e) => edit({ answer: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing &&
+                      e.keyCode !== 229
+                    ) {
+                      e.preventDefault();
+                      if (d.answer.trim()) ask();
+                    }
+                  }}
+                />
+                <div className="ki-actions">
+                  {voice.supported && !d.answer.trim() && (
+                    <button
+                      onClick={() => {
+                        warn("");
+                        voice.enable(true);
+                      }}
+                    >
+                      <Mic size={16} />
+                      连续语音
+                    </button>
+                  )}
+                  {d.turns.length > 0 && (
+                    <button onClick={() => ask(true)}>现在出稿</button>
+                  )}
+                  <button
+                    className="primary"
+                    disabled={!d.answer.trim()}
+                    onClick={() => ask()}
+                    aria-label="发送"
+                  >
+                    <ArrowUp size={18} />
+                    发送
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+          <small>
+            {voice.active
+              ? "说「暂停采访」即可停止。语音由浏览器识别，可能使用在线服务。"
+              : "聊够细节就会自动出稿。"}{" "}
+            发送的个人简介和问答会保存在对话服务中，请隐去隐私。
+          </small>
+        </>
+      ) : (
+        <>
+          {" "}
+          <details>
+            <summary>查看采访对话 · {d.turns.length} 轮</summary>
+            {d.turns.map((turn, i) => (
+              <React.Fragment key={i}>
+                <div className="ki-them">{turn.question}</div>
+                <div className="ki-me">{turn.answer}</div>
+              </React.Fragment>
+            ))}
+          </details>
           <>
             <article>
               <h3>核对你的经历和判断</h3>
@@ -317,25 +405,7 @@ export default function Interview({ scope, back, make }) {
               </article>
             ))}
           </>
-        )}
-        <button
-          onClick={() => {
-            if (
-              window.confirm(
-                "清空本机本次采访与稿件？保留个人档案，服务端会话不受影响。",
-              )
-            ) {
-              set({ notes, draft: { ...fresh(), profile: d.profile } });
-              warn("");
-            }
-          }}
-        >
-          重新采访
-        </button>
-      </fieldset>
-      {listening && <button onClick={dictate}>正在听，请说话 · 停止</button>}
-      {busy && (
-        <button onClick={() => request.current?.abort()}>{busy} 取消</button>
+        </>
       )}
       {error && <p role="alert">{error}</p>}
     </section>
