@@ -1,93 +1,115 @@
 ---
-const scenes = [
-  ['策划','从一条观察，写出自己的判断','','assistant'],
-  ['出镜','选好形象和声音，把稿子交给数字人','getting-started/video-entry','video'],
-  ['剪辑','给系列视频选一套统一的包装','templates/video-templates','templates'],
-  ['发布','核对成片，安排各账号的发布计划','publishing/publish-entry','publish'],
+import { demoGroups } from '../../site/demo-videos.js';
+const interview='/app/zh-cn/director-lab/#interview';
+const stories = [
+  {kind:'商业评论',title:'订单多了，为什么现金反而少了？',ask:'你是哪一天发现，这笔大单接得有点吃力的？',text:'发工资那天。仓库里堆着一百多万的货，账上却不够发工资。',draft:'我去一家工厂，老板说，今年最怕的事，是那个大客户又来下单。我说，生意这么难做，你还挑客户？他给我看了两张单子。一张是原料的付款单，款到发货。一张是客户的合同，验收以后九十天结账。中间还有一个月的生产时间。你算算，他接一笔单，得替客户垫几个月的钱？',note:'先拍仓库，再切到两张单据的日期。金额可以隐去，时间要让观众看清。',link:'personal-brand-video-generator'},
+  {kind:'产品介绍',title:'一只杯子，为什么要改三次杯口？',ask:'第三次改样品，客户到底说了哪句话？',text:'他说，能不能让我喝完咖啡，不用再找纸巾？',draft:'这三只杯子摆在一起，你能看出区别吗？我给你倒杯咖啡。看第一只，喝完放下，咖啡顺着外壁往下跑。第二只杯沿薄了，嘴唇碰上去有点硌。到第三只，我们把杯口往外翻了一点。你看，最后这滴咖啡，回到杯子里了。',note:'相机放到杯沿的高度。三次都用同一个角度，给最后那滴咖啡留两秒。',link:'product-marketing-video-maker'},
+  {kind:'团队培训',title:'交班时，少说一句“都好了”。',ask:'上次同事接班，哪件事让他又打电话找你？',text:'我说货已经发了，没说客户临时改过地址。晚班同事又按老地址补发了一箱。',draft:'如果我现在交班，只跟你说一句“货发了”，你还得问我什么？看这张交接单。第一行，客户今天改了收货地址。第二行，原单已拦截，新单号在这里。第三行，晚班六点前查一次揽收记录，没更新就联系仓库。好，现在把这张单子交给下一班，他知道六点该做什么了。',note:'用虚构订单演示。镜头停在交接单上，请新人先说出下一步，再给出答案。',link:'ai-training-video-generator'}
+];
+const clips=demoGroups.flatMap(group=>group.videos);
+const captions=['人物口播 · 25 秒','商务口播 · 33 秒','沙龙纪实 · 29 秒','生活混剪 · 20 秒'];
+const tools=[
+  ['trend','从热点找选题','help-trend-to-video'],['script','写口播稿','ai-script-writer'],['video','生成视频','ai-video-generator'],['editing','剪辑与包装','smart-video-editing'],['publishing','多平台发布','social-video-publishing'],
+  ['avatar','数字人','digital-human'],['voice','声音克隆','voice-cloning'],['music','制作配乐','ai-music-generator'],['api','接入团队系统','developers']
 ];
 ---
-<section class="tour" aria-label="喀理后台导览" id="backstage">
-  <header><b>喀理工作台　 /　 创作流程</b><button type="button" data-play>暂停轮播</button></header>
-  {scenes.map(([label,title,file,path],i)=>
-    <article hidden={i!==0}>
-      {file ? <a href={'/docs/'+file+'.png'} target="_blank" rel="noopener" aria-label={label+'界面，打开大图'}>
-        <img src={'/docs/'+file+'.png'} alt={title} />
-      </a> : <section class="brief">
-        <small>商业评论　 /　 选题示例</small>
-        <h2>订单多了，<br/>为什么现金反而少了？</h2>
-        <dl>
-          <dt>观察</dt><dd>工厂接到一笔大单，发工资却要借钱。</dd>
-          <dt>追问</dt><dd>原料款什么时候付？货款什么时候收？</dd>
-          <dt>开场</dt><dd>今天付原料款，三个月后才收货款。这三个月，谁在给谁垫钱？</dd>
-        </dl>
-      </section>}
-      <footer><strong>{title}</strong><a href={'/app/zh-cn/'+path+'/'}>打开模块 ↗</a></footer>
-    </article>
-  )}
-  <div>{scenes.map(([label],i)=><button type="button" data-step aria-pressed={i===0?'true':'false'}>0{i+1}　{label}</button>)}</div>
-</section>
+<div class="editorial">
+  <section class="opening section-wrap">
+    <div>
+      <p class="kicker">喀理　 /　 视频创作</p>
+      <h1>让影响力持续生长。</h1>
+      <p>做了这么多年，哪笔生意让你改了主意？从这件事聊起，喀理帮你整理成口播稿。你可以自己拍，也可以交给数字人出镜。</p>
+      <div class="actions"><a class="start" href={interview}>开始一次采访 ↗</a><a href="#films">看成片 ↓</a></div>
+    </div>
+    <figure><img src="/previews/creative-studio.webp" alt="镜头前的讲述者" width="1536" height="1024" fetchpriority="high"/></figure>
+  </section>
+  <aside class="credit section-wrap" aria-label="客户"><span>喀理服务的客户</span><b>老陆</b><span>商业评论 · 千万粉丝博主</span><b>大型医美集团</b><span>企业品牌</span></aside>
+  <section class="desk section-wrap" id="workflow-demo">
+    <div class="intro"><div><p class="kicker">采访与写作　 /　 原创示例</p><h2>一条口播稿，怎么问出来？</h2></div><a href="/app/zh-cn/assistant/">打开创作助手 ↗</a></div>
+    {stories.map((item,i)=><details open={i===0} name="stories">
+      <summary><small>{item.kind}</small><strong>{item.title}</strong></summary>
+      <div class="paper">
+        <div><h3>采访师</h3><p>{item.ask}</p><h3>受访者</h3><p>“{item.text}”</p></div>
+        <div><h3>口播稿</h3><p>{item.draft}</p><h3>拍摄建议</h3><p>{item.note}</p><a href={'/zh-cn/'+item.link+'/'}>了解{item.kind}视频制作 →</a></div>
+      </div>
+    </details>)}
+  </section>
+  <section class="films" id="films"><div class="section-wrap">
+    <div class="intro"><div><p class="kicker">模板演示</p><h2>口播与混剪</h2></div><a href="/zh-cn/docs/#video-demos">查看全部案例 →</a></div>
+    <div class="reels">{clips.map((clip,i)=><figure><video controls playsinline preload="none" poster={clip.coverUrl} src={clip.demoUrl} aria-label={captions[i]}></video><figcaption>{captions[i]}</figcaption></figure>)}</div>
+    <div class="actions"><a href="/app/zh-cn/templates/">选剪辑模板 ↗</a><a href="/app/zh-cn/video/">制作数字人口播 ↗</a></div>
+  </div></section>
+  <section class="production section-wrap">
+    <figure><img loading="lazy" src="/previews/creative-studio.webp" alt="录音棚里的麦克风" width="1536" height="1024"/></figure>
+    <div><p class="kicker">制作笔记</p><h2>一段稿子，先读给自己听。</h2>
+      <p>比如“该笔订单的回款周期为九十天”。真坐在客户对面，你大概会说，“货送到了，三个月以后才能拿到钱。”</p>
+      <p>做数字人口播，也先听这一遍。改掉拗口的句子，核对人名、地名和数字。讲到那张合同，再让单据出现在画面里。</p>
+      <p>发给同事看时，关掉声音再放一遍。只看字幕，能不能分清哪天付钱、哪天收钱？</p>
+      <a href="/app/zh-cn/publish/">进入发布中心 ↗</a>
+    </div>
+  </section>
+  <section class="directory section-wrap"><h2>创作指南</h2><div>{tools.map(([id,label,path])=><a id={'story-'+id} href={'/zh-cn/'+path+'/'}>{label}<span>→</span></a>)}</div></section>
+  <div class="end section-wrap"><h2>今天想聊哪件事？</h2><a class="start" href="/app/zh-cn/">进入喀理 ↗</a></div>
+</div>
 <script>
-  for (const tour of document.querySelectorAll<HTMLElement>('.tour#backstage')) {
-    const slides=tour.querySelectorAll('article');
-    const steps=tour.querySelectorAll<HTMLButtonElement>('[data-step]');
-    const play=tour.querySelector<HTMLButtonElement>('[data-play]')!;
-    let index=0, visible=false, paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let timer:number|undefined;
-    function show(n:number){
-      index=n;
-      slides.forEach((slide,i)=>slide.hidden=i!==n);
-      steps.forEach((step,i)=>step.setAttribute('aria-pressed',String(i===n)));
-    }
-    function update(){
-      clearInterval(timer);
-      play.textContent=paused?'播放轮播':'暂停轮播';
-      if(visible&&!paused&&!document.hidden)timer=window.setInterval(()=>show((index+1)%slides.length),9000);
-    }
-    steps.forEach((step,i)=>step.onclick=()=>{paused=true;show(i);update()});
-    play.onclick=()=>{paused=!paused;update()};
-    tour.addEventListener('focusin',e=>{if(e.target!==play){paused=true;update()}});
-    tour.addEventListener('mouseenter',()=>clearInterval(timer));
-    tour.addEventListener('mouseleave',update);
-    new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update()}).observe(tour);
-    document.addEventListener('visibilitychange',update);
-    update();
-  }
+  const films=document.querySelectorAll<HTMLVideoElement>('.reels video');
+  films.forEach(video=>video.addEventListener('play',()=>films.forEach(other=>{if(other!==video)other.pause()})));
 </script>
 <style>
-.tour{background:#101b1e;color:#f6faf9;max-width:1080px;margin:auto;box-shadow:0 22px 46px #0c27311a;border-radius:12px;overflow:hidden;display:grid;grid-template-columns:22% 1fr;scroll-margin-top:100px}
-header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;padding:18px 24px}
-header{grid-column:1/-1;border-bottom:1px solid #ffffff29}
-header b{font-weight:500;letter-spacing:.07em}
-article[hidden]{display:grid;visibility:hidden;pointer-events:none}
-article{display:grid;grid-template-rows:1fr auto;grid-column:2;grid-row:2;background:#162427;min-width:0;padding:20px 20px 0}
-article>a{display:flex;align-items:center;background:#f6faf8}
-img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#f6faf8;cursor:zoom-in}
-footer{padding-inline:0}
-footer strong{font-weight:450}
-button,footer a{cursor:pointer;background:none;border:0;color:#a4eaca;font:inherit;font-size:13px;white-space:nowrap}
-div{grid-column:1;grid-row:2;padding-top:20px}
-div button{display:block;width:100%;text-align:left;padding:20px 10%;color:#b0bfc0;border-left:2px solid transparent;font-size:15px}
-button:hover,div button[aria-pressed=true]{color:white;background:#ffffff0f;border-color:#90efcc}
-.brief{aspect-ratio:16/9;background:linear-gradient(115deg,#183436,#102124);padding:5% 7%;display:flex;flex-direction:column;justify-content:center}
-.brief small{color:#99d9c7;letter-spacing:.08em}
-.brief h2{font-size:clamp(25px,3vw,42px);line-height:1.3;color:white;margin:16px 0 24px}
-dl{display:grid;grid-template-columns:auto 1fr;margin:0;color:#e6efed;font-size:clamp(14px,1.2vw,17px)}
-dt,dd{padding:10px 0;margin:0;border-top:1px solid #ffffff24;line-height:1.6}
-dt{padding-right:20px;color:#9dc4bb}
-@media(max-width:1000px){.brief,img{min-height:350px}}
-@media(max-width:700px){
-.brief{padding:22px 16px}
-.brief h2{margin:12px 0 16px;font-size:clamp(21px,5.8vw,26px)}
-dt,dd{padding-block:8px}
-dt{padding-right:12px}
-img{min-height:0}
-
-
-.tour{grid-template-columns:100%;border-radius:8px}
-header,footer{padding:14px;font-size:12px}
-article{padding:0}
-div{display:flex;padding:0}
-div button{font-size:12px;text-align:center;padding:14px 0;border-left:0;border-bottom:2px solid transparent}
-article{grid-column:1;grid-row:3}
+.editorial{color:#152623;background:#fbfbf8;line-height:1.7}
+.opening,.production{display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:7%;padding-block:clamp(40px,5vw,78px)}
+figure,h1,h2,h3,p{margin:0}
+.opening figure,.production figure{overflow:hidden;aspect-ratio:1/1.13;background:#e5eae4;position:relative}
+figure img{position:absolute;max-width:none;width:300%;height:100%;object-fit:cover;object-position:0 35%;left:0}
+.production img{object-position:100% center;left:auto;right:0}
+h1,h2{color:#122420;letter-spacing:-.045em;font-weight:600;line-height:1.22;text-wrap:balance}
+h1{font-size:clamp(36px,4.7vw,74px);margin:22px 0 28px}
+h2{font-size:clamp(27px,3vw,44px)}
+p{max-width:31em;font-size:clamp(16px,1.32vw,19px);color:#40534e;line-height:1.95}
+.kicker,h3,small{font-size:14px;font-weight:500;color:#37665a;letter-spacing:.04em}
+.kicker{margin-bottom:14px}
+a{color:#135843;font-size:15px;font-weight:500}
+a:hover{text-decoration:underline;text-underline-offset:5px}
+.actions,.credit,.intro,.end{display:flex;align-items:center;flex-wrap:wrap;gap:22px}
+.actions{margin-top:30px}
+.start{background:#122d26;color:white;padding:13px 24px;border-radius:28px}
+.credit{border-block:1px solid #ccd6d1;padding-block:24px;font-size:14px;color:#4e625d}
+.credit b{font-size:21px;color:#152623;margin-left:5%}
+.desk,.films,.production,.directory,.end{padding-block:clamp(54px,7vw,104px)}
+.intro,.end{justify-content:space-between}
+.intro{margin-bottom:36px;align-items:end}
+details{border-top:1px solid #bdccc5}
+details:last-child{border-bottom:1px solid #bdccc5}
+summary{display:grid;grid-template-columns:18% 1fr auto;align-items:center;cursor:pointer;padding:26px 0;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';font-size:26px}
+details[open] summary:after{content:'−'}
+summary strong{font-size:clamp(19px,2vw,29px);font-weight:550;line-height:1.45}
+.paper{display:grid;grid-template-columns:1fr 1.8fr;gap:8%;padding:10px 4% 42px 18%}
+.paper p,.production p:not(.kicker){margin:6px 0 22px}
+.films{background:#101d1c;color:white}
+.films h2{color:white}
+.films a,.films .kicker{color:#ade4cc}
+.reels{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+video{width:100%;aspect-ratio:9/16;background:#06110f;display:block}
+figcaption{font-size:14px;color:#c6d6d1;margin-top:12px}
+.production{grid-template-columns:1fr 1.18fr}
+.production h2{margin-bottom:24px}
+.directory{border-block:1px solid #ccd6d1;display:grid;grid-template-columns:1fr 3fr;gap:32px}
+.directory div{display:grid;grid-template-columns:repeat(3,1fr);gap:0 32px}
+.directory a{display:flex;justify-content:space-between;padding:15px 0;border-bottom:1px solid #dce3df}
+@media(max-width:850px){
+.opening,.production,.directory,.paper{grid-template-columns:1fr;gap:24px}
+.opening figure,.production figure{aspect-ratio:1.45}
+.opening img{object-position:0 20%}
+h1{font-size:clamp(29px,9vw,58px)}
+.credit{display:grid;grid-template-columns:auto 1fr;gap:12px;font-size:13px}
+.credit span:first-child{grid-column:1/-1}
+.credit b{margin:0;font-size:16px}
+summary{grid-template-columns:1fr auto;gap:6px}
+summary small{grid-column:1/-1}
+.paper{padding:0 0 28px;gap:0}
+.reels,.directory div{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+figcaption{font-size:12px}
 }
 </style>
