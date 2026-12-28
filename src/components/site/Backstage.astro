@@ -2,9 +2,33 @@
 import { demoGroups } from '../../site/demo-videos.js';
 const interview='/app/zh-cn/director-lab/#interview';
 const stories = [
-  {kind:'商业评论',title:'订单多了，为什么现金反而少了？',ask:'你是哪一天发现，这笔大单接得有点吃力的？',text:'发工资那天。仓库里堆着一百多万的货，账上却不够发工资。',draft:'我去一家工厂，老板说，今年最怕的事，是那个大客户又来下单。我说，生意这么难做，你还挑客户？他给我看了两张单子。一张是原料的付款单，款到发货。一张是客户的合同，验收以后九十天结账。中间还有一个月的生产时间。你算算，他接一笔单，得替客户垫几个月的钱？',note:'先拍仓库，再切到两张单据的日期。金额可以隐去，时间要让观众看清。',link:'personal-brand-video-generator'},
-  {kind:'产品介绍',title:'一只杯子，为什么要改三次杯口？',ask:'第三次改样品，客户到底说了哪句话？',text:'他说，能不能让我喝完咖啡，不用再找纸巾？',draft:'这三只杯子摆在一起，你能看出区别吗？我给你倒杯咖啡。看第一只，喝完放下，咖啡顺着外壁往下跑。第二只杯沿薄了，嘴唇碰上去有点硌。到第三只，我们把杯口往外翻了一点。你看，最后这滴咖啡，回到杯子里了。',note:'相机放到杯沿的高度。三次都用同一个角度，给最后那滴咖啡留两秒。',link:'product-marketing-video-maker'},
-  {kind:'团队培训',title:'交班时，少说一句“都好了”。',ask:'上次同事接班，哪件事让他又打电话找你？',text:'我说货已经发了，没说客户临时改过地址。晚班同事又按老地址补发了一箱。',draft:'如果我现在交班，只跟你说一句“货发了”，你还得问我什么？看这张交接单。第一行，客户今天改了收货地址。第二行，原单已拦截，新单号在这里。第三行，晚班六点前查一次揽收记录，没更新就联系仓库。好，现在把这张单子交给下一班，他知道六点该做什么了。',note:'用虚构订单演示。镜头停在交接单上，请新人先说出下一步，再给出答案。',link:'ai-training-video-generator'}
+  {
+    kind:'IP 定位', title:'同样谈出海，凭什么听你讲？',
+    premise:'一位做过海外渠道的创始人，准备开一档商业评论栏目。他有十几年经历，简介却只写了“分享全球商业趋势”。',
+    question:'如果明天三个品牌同时找你，哪一个问题值得他们买张机票来问？',
+    idea:'《谁在海外赚到了钱》',
+    copy:'一个品牌说，自己的产品已经卖进了三十个国家。我更想问一句，第二批货是谁主动要的？第一批货，可能是创始人一家一家谈下来的。到了第二批，经销商肯不肯拿自己的钱补货，才看得出当地市场的态度。',
+    method:'让 AI 采访师追问你做过的渠道决策。把你习惯看哪些证据、在哪些条件下会改变判断，写进个人创作助手。',
+    link:'docs/personal-branding',cta:'梳理我的 IP 定位'
+  },
+  {
+    kind:'影响力',title:'一场价格战，能不能讲到半年以后？',
+    premise:'行业降价当天，每个人都在报新价格。商业评论者更有价值的工作，是留下一个观众能回来验证的判断。',
+    question:'半年后，什么证据会让你承认，今天的判断错了？',
+    idea:'《半年后再看》',
+    copy:'今天先把我的判断放在这里。这轮降价，最先扛不住的可能是经销商。因为新价格今晚就生效，仓库里的货却是上个月按老价格进的。如果厂家明天把差价补齐，我就得重新算这笔账。',
+    method:'第一期公开判断和依据，第二期跟进渠道反馈，第三期回看当初说对了什么、漏掉了什么。剪辑时保留首期原话和日期。',
+    link:'personal-brand-video-generator',cta:'策划系列口播'
+  },
+  {
+    kind:'创作效率',title:'创始人只来一次，团队能做几期？',
+    premise:'一次访谈谈到了品牌出海、代理商选择和一段失败经历。剪成一条长片，三个值得单独讨论的问题就挤在了一起。',
+    question:'这次谈话里，哪些话只有创始人本人能说？',
+    idea:'《第一次出海，我选错了合伙人》',
+    copy:'当时有两个人找我做代理。一个带我看了他在全国的门店，另一个拿来一张纸，上面写着他准备先拜访的十二个客户。我当年选了第一个。今天让我再选，我会先陪第二个人去见那十二个客户。',
+    method:'原声保留给个人经历。渠道选择另写一期分析，用授权数字人补录。第三期用拜访现场的素材做复盘。三条片子共用栏目封面，分别审稿。',
+    link:'docs/editing-templates',cta:'设置栏目包装'
+  }
 ];
 const clips=demoGroups.flatMap(group=>group.videos);
 const captions=['人物口播 · 25 秒','商务口播 · 33 秒','沙龙纪实 · 29 秒','生活混剪 · 20 秒'];
@@ -16,40 +40,53 @@ const tools=[
 <div class="editorial">
   <section class="opening section-wrap">
     <div>
-      <p class="kicker">喀理 Kali　 /　 AI 短视频制作平台</p>
-      <h1>让影响力持续生长。</h1>
-      <p>喀理帮个人创作者和企业团队制作短视频。还没想好怎么讲？和 AI 采访师聊一次真实经历，整理出第一篇口播稿。有了稿子，就可以选数字人出镜，或用自己的素材混剪。</p>
-      <div class="actions"><a class="start" href={interview}>开始采访 ↗</a><a href="/app/zh-cn/video/">已有文案，去做视频 ↗</a><a href="#films">看成片 ↓</a></div>
+      <p class="kicker">喀理 Kali　 /　 个人 IP 创作平台</p>
+      <h1>让你的判断，<br/>影响更多人。</h1>
+      <p>当行业里发生一件大事，有多少人会想听听你怎么看？</p>
+      <p class="sub">喀理为创始人、行业专家和 IP 团队提供 AI 采访、系列口播与视频制作工具。你决定讲什么，团队沿用你的表达习惯和栏目风格，持续出片。</p>
+      <div class="actions"><a class="start" href={interview}>开始 IP 访谈 ↗</a><a href="#workflow-demo">看栏目策划 ↓</a></div>
+      <aside class="credit" aria-label="喀理客户"><span>喀理客户</span><strong>老陆</strong><span>千万粉丝博主 · 平民商学院</span></aside>
     </div>
-    <figure><img src="/previews/creative-studio.webp" alt="镜头前的讲述者" width="1536" height="1024" fetchpriority="high"/></figure>
+    <figure><img src="/previews/creative-studio.webp" alt="录音棚里的麦克风" width="1536" height="1024" fetchpriority="high"/></figure>
   </section>
-  <aside class="credit section-wrap" aria-label="客户"><span>喀理服务的客户</span><b>老陆</b><span>商业评论 · 千万粉丝博主</span><b>大型医美集团</b><span>企业品牌</span></aside>
   <section class="desk section-wrap" id="workflow-demo">
-    <div class="intro"><div><p class="kicker">采访与写作　 /　 原创示例</p><h2>一条口播稿，怎么问出来？</h2></div><a href="/app/zh-cn/assistant/">打开创作助手 ↗</a></div>
+    <div class="intro"><div><p class="kicker">个人 IP　 /　 原创栏目策划示例</p><h2>别人记住的，是你看问题的角度。</h2></div><a href="/app/zh-cn/assistant/">打开创作助手 ↗</a></div>
     {stories.map((item,i)=><details open={i===0} name="stories">
       <summary><small>{item.kind}</small><strong>{item.title}</strong></summary>
       <div class="paper">
-        <div><h3>采访师</h3><p>{item.ask}</p><h3>受访者</h3><p>“{item.text}”</p></div>
-        <div><h3>口播稿</h3><p>{item.draft}</p><h3>拍摄建议</h3><p>{item.note}</p><a href={'/zh-cn/'+item.link+'/'}>{['个人 IP 口播制作指南','产品演示拍摄指南','企业培训视频制作指南'][i]} →</a></div>
+        <div><h3>策划思路</h3><p>{item.premise}</p><h3>采访追问</h3><p>{item.question}</p></div>
+        <div><h3>口播开场　{item.idea}</h3><p>{item.copy}</p><h3>栏目制作</h3><p>{item.method}</p><a href={'/zh-cn/'+item.link+'/'}>{item.cta} →</a></div>
       </div>
     </details>)}
   </section>
+  <section class="production section-wrap">
+    <figure><img loading="lazy" src="/previews/creative-studio.webp" alt="镜头前的讲述者" width="1536" height="1024"/></figure>
+    <div><p class="kicker">IP 团队的工作方式</p><h2>把创始人的时间，留给判断和表达。</h2>
+      <h3>访谈时，留下判断的来龙去脉。</h3>
+      <p>让 AI 采访师从一次关键决策问起。你当时掌握了什么信息？谁反对过你？后来哪件事改变了你的看法？这些细节，决定一篇稿子像不像你。</p>
+      <h3>下一期，少做一遍重复工作。</h3>
+      <p>把常用论证方式、口头习惯和禁用词写进创作助手。团队沿用已授权的形象、声音和剪辑模板，新一期围绕当期观点准备稿件和素材。</p>
+      <h3>发布前，由本人把关。</h3>
+      <p>保留你对事实、立场和措辞的最终决定权。团队核对成片后，可在发布中心安排已连接账号的分发。</p>
+      <div class="actions"><a href="/app/zh-cn/video/">已有文案，制作口播 ↗</a><a href="/app/zh-cn/publish/">进入发布中心 ↗</a></div>
+    </div>
+  </section>
   <section class="films" id="films"><div class="section-wrap">
-    <div class="intro"><div><p class="kicker">模板演示</p><h2>口播与混剪</h2></div><a href="/zh-cn/docs/#video-demos">查看全部案例 →</a></div>
+    <div class="intro"><div><p class="kicker">视频模板演示</p><h2>为你的栏目选一种表达方式。</h2></div><a href="/zh-cn/docs/#video-demos">查看全部案例 →</a></div>
     <div class="reels">{clips.map((clip,i)=><figure><video controls playsinline preload="none" poster={clip.coverUrl} src={clip.demoUrl} aria-label={captions[i]}></video><figcaption>{captions[i]}</figcaption></figure>)}</div>
     <div class="actions"><a href="/app/zh-cn/templates/">选剪辑模板 ↗</a><a href="/app/zh-cn/video/">制作数字人口播 ↗</a></div>
   </div></section>
-  <section class="production section-wrap">
-    <figure><img loading="lazy" src="/previews/creative-studio.webp" alt="录音棚里的麦克风" width="1536" height="1024"/></figure>
-    <div><p class="kicker">制作笔记</p><h2>一段稿子，先读给自己听。</h2>
-      <p>比如“该笔订单的回款周期为九十天”。真坐在客户对面，你大概会说，“货送到了，三个月以后才能拿到钱。”</p>
-      <p>做数字人口播，也先听这一遍。改掉拗口的句子，核对人名、地名和数字。讲到那张合同，再让单据出现在画面里。</p>
-      <p>发给同事看时，关掉声音再放一遍。只看字幕，能不能分清哪天付钱、哪天收钱？</p>
-      <a href="/app/zh-cn/publish/">进入发布中心 ↗</a>
-    </div>
-  </section>
   <section class="answers section-wrap" id="questions">
-    <h2>第一次用喀理</h2>
+    <h2>个人 IP 的成效，<br/>怎么看？</h2>
+    <div>
+      <h3>除了播放量，还要看什么？</h3>
+      <p>回看最近收到的十条业务咨询。对方能否说出是哪一期、哪句话让他来找你？如果不同的人开始为同一类问题找你，那就是定位逐渐清晰的信号。</p>
+      <h3>怎么衡量团队效率？</h3>
+      <p>选同一档栏目，前后各记录三期。分别记下主讲人投入的时间、每期改稿轮数和从定稿到发布的用时。哪一项没有缩短，就回到那一步找原因。</p>
+      </div>
+  </section>
+  <section class="answers section-wrap">
+    <h2>制作与发布</h2>
     <div>
       <h3>没有数字人，能先做一条视频吗？</h3>
       <p>可以。已有产品实拍或活动片段，直接选<a href="/app/zh-cn/video/">素材成片</a>。想用自己的数字人出镜，再准备本人或已获授权的形象和声音。</p>
@@ -62,7 +99,7 @@ const tools=[
     </div>
   </section>
   <section class="directory section-wrap"><h2>创作指南</h2><div>{tools.map(([id,label,path])=><a id={'story-'+id} href={'/zh-cn/'+path+'/'}>{label}<span>→</span></a>)}</div></section>
-  <div class="end section-wrap"><h2>今天想聊哪件事？</h2><a class="start" href="/app/zh-cn/">进入喀理 ↗</a></div>
+  <div class="end section-wrap"><h2>你希望因为什么被记住？</h2><a class="start" href="/app/zh-cn/">进入喀理 ↗</a></div>
 </div>
 <script>
   const films=document.querySelectorAll<HTMLVideoElement>('.reels video');
@@ -74,7 +111,7 @@ const tools=[
 figure,h1,h2,h3,p{margin:0}
 .opening figure,.production figure{overflow:hidden;aspect-ratio:1/1.13;background:#e5eae4;position:relative}
 figure img{position:absolute;max-width:none;width:300%;height:100%;object-fit:cover;object-position:0 35%;left:0}
-.production img{object-position:100% center;left:auto;right:0}
+.opening img{object-position:100% center;left:auto;right:0}
 h1,h2{color:#122420;letter-spacing:-.045em;font-weight:600;line-height:1.22;text-wrap:balance}
 h1{font-size:clamp(36px,4.7vw,74px);margin:22px 0 28px}
 h2{font-size:clamp(27px,3vw,44px)}
@@ -86,8 +123,10 @@ a:hover{text-decoration:underline;text-underline-offset:5px}
 .actions,.credit,.intro,.end{display:flex;align-items:center;flex-wrap:wrap;gap:22px}
 .actions{margin-top:30px}
 .start{background:#122d26;color:white;padding:13px 24px;border-radius:28px}
-.credit{border-block:1px solid #ccd6d1;padding-block:24px;font-size:14px;color:#4e625d}
-.credit b{font-size:21px;color:#152623;margin-left:5%}
+.sub{font-size:16px;margin-top:12px}
+.credit{border-top:1px solid #ccd6d1;padding-top:21px;margin-top:36px;font-size:14px;color:#4e625d;gap:14px}
+.credit strong{font-size:26px;line-height:1.15;color:#152623;border-left:1px solid #ccd6d1;padding-left:18px}
+.production{border-top:1px solid #ccd6d1}
 .desk,.films,.production,.directory,.end{padding-block:clamp(54px,7vw,104px)}
 .intro,.end{justify-content:space-between}
 .intro{margin-bottom:36px;align-items:end}
@@ -119,11 +158,11 @@ figcaption{font-size:14px;color:#c6d6d1;margin-top:12px}
 @media(max-width:850px){
 .opening,.production,.directory,.paper,.answers{grid-template-columns:1fr;gap:24px}
 .opening figure,.production figure{aspect-ratio:1.45}
-.opening img{object-position:0 20%}
-h1{font-size:clamp(29px,9vw,58px)}
+.production img{object-position:0 20%}
+h1{font-size:clamp(38px,10vw,60px)}
 .credit{display:grid;grid-template-columns:auto 1fr;gap:12px;font-size:13px}
 .credit span:first-child{grid-column:1/-1}
-.credit b{margin:0;font-size:16px}
+.credit strong{border:0;padding:0;font-size:23px}
 summary{grid-template-columns:1fr auto;gap:6px}
 summary small{grid-column:1/-1}
 .paper{padding:0 0 28px;gap:0}

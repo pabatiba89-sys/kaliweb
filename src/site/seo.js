@@ -95,8 +95,8 @@ export function isIndexableLocale(locale) {
 
 export function getSeoMetadata(locale, slug = '', fallback = {}) {
   if (locale === 'zh-cn' && !slug) return {
-    title: '喀理 Kali｜AI 采访、数字人口播与短视频制作平台',
-    description: '喀理（Kali）帮助个人创作者和企业团队制作短视频。通过 AI 采访整理口播稿，或直接用已有文案制作数字人视频，搭配素材混剪，审核后发布到已连接的平台。查看口播与混剪成片、制作教程和积分说明。',
+    title: '喀理 Kali｜个人 IP 打造、AI 采访与数字人口播',
+    description: '喀理（Kali）为创始人、行业专家和 IP 团队提供 AI 采访、口播稿创作、数字人视频与多平台发布工具。了解如何提炼个人观点、策划系列栏目，减少重复拍摄与剪辑。',
     keywords: [],
   };
   const researched = locale === 'en' ? englishSeoBySlug[slug] : null;
