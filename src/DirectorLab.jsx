@@ -198,7 +198,7 @@ export default function DirectorLab({onInterviewVideo,authed,onLogin,scope,tools
   }
   const [rows,setRows]=useState([]);
   const [id,setId]=useState(null);
-  const [localId,setLocalId]=useState(null);
+  const [localId,setLocalId]=useState(()=>crypto.randomUUID());
   const taskScope=id??localId;
   const [input,setInput]=useState('');
   const [busy,setBusy]=useState(false);
