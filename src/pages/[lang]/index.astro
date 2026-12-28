@@ -40,34 +40,36 @@ const schema = {
     <div class="brand-hero__glow" aria-hidden="true"></div>
     <div class="section-wrap brand-hero__inner">
       {backstage ? <div class="hero-copy backstage-copy">
-        <p class="eyebrow">喀理 · 打开他们的后台</p>
-        <h1>千万粉丝主播的后台，<br/>到底长什么样？</h1>
-        <p class="hero-lead">我们服务过千万粉丝主播，也服务过大型医美企业。打开喀理，看看团队怎样把一句行业经验变成一条视频。</p>
-        <div class="hero-actions"><a class="primary-cta" href="#inside">看采访如何变成稿子 ↓</a><a class="text-cta" href={interview}>用我的故事试一次 ↗</a></div>
+        <p class="eyebrow">喀理　/　AI 视频创作</p>
+        <h1>镜头前的一分钟，<br/>从哪句话开始？</h1>
+        <p class="hero-lead">也许是你昨天多问客户的那一句。和喀理聊聊当时的事，把它写成一段像你说的话，拍成一条视频。</p>
+        <div class="hero-actions"><a class="primary-cta" href={interview}>和 AI 采访师聊聊 ↗</a><a class="text-cta" href="#inside">看看幕后 ↓</a></div>
       </div> : <div class="hero-copy"><p class="eyebrow">{home.eyebrow}</p><h1>{home.headline}</h1><p class="hero-lead">{home.lead}</p><div class="hero-actions"><a class="primary-cta" href={`/app/${lang}/`}>{c.ui[0]} <span>↗</span></a><a class="text-cta" href="#workflow-demo">{c.ui[1]} <span>↓</span></a></div></div>
       }
-      {backstage ? <Backstage /> : <FlowStage locale={lang} />}
+      {backstage ? <section class="excerpt" aria-label="茶店采访创作示例">
+        <div class="byline">创作手记　 /　 一位茶店老板的下午　 ·　 示例</div>
+        <input type="radio" name="draft" id="opening" checked/><label for="opening">口播开场</label>
+        <input type="radio" name="draft" id="source"/><label for="source">采访原话</label>
+        <blockquote class="opening">昨天，我把一斤茶的生意，<br/>做成了两泡。<p>客人想买老白茶送人，问我几年陈的好。我多问了一句，您送的那位，平常喝什么茶？</p></blockquote>
+        <blockquote class="source">“后来怎么只卖了两泡？”<p>他一说我才知道，收礼的那位平时只喝新茶。我说，先带两泡回去试试吧。万一喝不惯，一斤茶搁那儿，多可惜。</p></blockquote>
+      </section> : <FlowStage locale={lang} />}
     </div>
   </section>
   {backstage && <section class="section-wrap inside" id="inside">
-    <div><p class="eyebrow">AI 采访师 · 创作示例</p>
-      <h2>你随口说的一句话，<br/>可能就值得拍一期。</h2>
-      <p>不用先想选题。聊聊你做过的一次决定，看看当中的判断，能不能帮到同行或客户。</p>
-      <a class="primary-cta" href={interview}>开始我的采访 ↗</a>
+    <div><p class="eyebrow">幕后　/　喀理工作台</p>
+      <h2>从这句开场白，<br/>到一条完整的视频。</h2>
+      <p>留下茶店老板自己的口吻，配上拆茶、称茶的近景。选好声音和画面，再听一遍，哪里该停一停，哪里还像在念稿。</p>
+      <a class="text-cta" href="/app/zh-cn/video/">打开口播工作台 ↗</a>
     </div>
-    <div class="conversation">
-      <b>采访师</b><p>有没有一笔送上门的生意，你却主动推掉了？</p>
-      <b>茶店老板</b><p>昨天有人要买一斤老白茶送人。我一问，收礼的人平时只喝新茶，就劝他先带两泡回去试试。</p>
-      <details open><summary>看看这段话怎么开场</summary><p>昨天，我把一斤茶的生意做成了两泡。客人一进门就问，送礼挑几年陈的好？我多问了一句，您送的那位，平时喝什么茶？</p></details>
-      <a class="text-cta" href="/app/zh-cn/video/">有了稿子，去做数字人口播 →</a>
-    </div>
+    <Backstage />
   </section>}
   {backstage && <section class="section-wrap paths">
-    <h2>你的团队，今天卡在哪一步？</h2>
+    <h2>镜头背后的人</h2>
+    <p>喀理的客户中，有千万粉丝主播，也有大型医美企业。你可以从自己最熟悉的那一步开始。</p>
     <div>
-      <a href="/app/zh-cn/assistant/"><small>主播团队</small><strong>换了编导，稿子就不像我了。</strong><span>把惯用的表达和真实经历写进创作助手 ↗</span></a>
-      <a href="/app/zh-cn/templates/"><small>企业品牌</small><strong>不同门店，视频风格怎么统一？</strong><span>一起挑选视频和封面模板 ↗</span></a>
-      <a href={interview}><small>独立创作者</small><strong>没人采访我，我也能讲好吗？</strong><span>让 AI 从你的亲身经历问起 ↗</span></a>
+      <a href="/app/zh-cn/assistant/"><small>主播团队</small><strong>留住主播说话的习惯</strong><span>创作助手 ↗</span></a>
+      <a href="/app/zh-cn/templates/"><small>企业品牌</small><strong>让人一眼认出同一系列</strong><span>视频与封面模板 ↗</span></a>
+      <a href={interview}><small>独立创作者</small><strong>从一次难忘的决定聊起</strong><span>AI 采访师 ↗</span></a>
     </div>
   </section>}
   <nav class="pipeline-nav section-wrap" aria-label={c.ui[1]}>{stages.map((key, index) => <a href={`#story-${key}`}><span>0{index + 1}</span>{c[key][0]}</a>)}</nav>
@@ -97,11 +99,16 @@ const schema = {
 .inside{display:grid;grid-template-columns:1.05fr 1fr;gap:64px;align-items:center;padding-block:76px;scroll-margin-top:76px;color:#113f35}
 .inside h2{font-size:clamp(28px,3.4vw,48px);line-height:1.25;margin:18px 0}
 .inside p{line-height:1.8;margin:6px 0 22px;max-width:460px}
-.conversation{background:white;padding:clamp(20px,3vw,40px);border:1px solid #d6e6df;border-radius:22px}
-.conversation b,summary{color:#12775b;font-size:14px;font-weight:650}
-details{background:#e8f8f0;padding:18px;border-radius:12px;margin-bottom:20px}
-details p{margin-bottom:0!important}
-summary{cursor:pointer}
+.excerpt{position:relative;min-width:0;padding:clamp(22px,3.4vw,52px);background:#f8f5eb;color:#133a30;border-radius:5px;box-shadow:0 25px 65px #001c1850}
+.byline{font-size:13px;color:#52685f;border-bottom:1px solid #d5dacf;padding-bottom:18px;margin-bottom:18px}
+.excerpt input{position:absolute;opacity:0;width:1px;height:1px}
+.excerpt label{display:inline-block;margin-right:24px;padding:8px 0;color:#54685e;cursor:pointer;font-size:14px;border-bottom:2px solid transparent}
+.excerpt input:checked+label{color:#09523e;border-color:currentColor;font-weight:650}
+.excerpt input:focus-visible+label{outline:2px solid #18775d;outline-offset:3px}
+.excerpt blockquote{display:none;margin:28px 0 0;font:600 clamp(20px,2.2vw,32px)/1.6 'Songti SC','Noto Serif CJK SC',serif;min-height:220px}
+.excerpt blockquote p{margin:20px 0 0;color:#39584d;font:400 16px/1.95 system-ui,sans-serif}
+#opening:checked~.opening,#source:checked~.source{display:block}
+.paths p{color:#436558;margin:0 0 28px;line-height:1.8}
 @media(max-width:900px){.inside{grid-template-columns:1fr;gap:28px;padding-block:44px}.brand-hero .backstage-copy h1{font-size:clamp(26px,8.2vw,52px)}}
 .paths{padding-bottom:52px;color:#113f35}
 .paths h2{font-size:clamp(24px,3vw,38px);margin:0 0 24px}
