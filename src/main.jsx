@@ -3240,10 +3240,14 @@ function AssetLibraryPanel({
     setActionMessage('');
     const { asset, type } = deleteTarget;
     try {
-      const result = await apiFetch(type === 'human' ? '/api/aihuman/delete' : '/api/ai-voice/delete', {
+      const id = Number(asset.recordId);
+      if (asset.status.key !== 'failed' || !/^\d{1,10}$/.test(String(asset.recordId)) || id < 1 || id > 2147483647) {
+        throw new Error('删除失败');
+      }
+      const result = await apiFetch('/api/aihuman/delete-failed', {
         method: 'POST',
         timeoutMs: 12000,
-        body: getAssetPayload(asset, type),
+        body: { type, id },
       });
       if (!result.ok) throw new Error(getResultMessage(result, '删除失败'));
       await onRefresh();
