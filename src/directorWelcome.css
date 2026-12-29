@@ -1,0 +1,118 @@
+.kdl .kdl-welcome {
+  padding: 4px 1px;
+  text-align: start;
+  flex: none;
+}
+.kdl-mast {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 78% 62%,#104f57,transparent 46%),linear-gradient(110deg,#051a21,#092b35 58%,#08192c);
+  color: #f4fffe;
+  box-shadow: inset 0 0 0 1px #91fff424;
+}
+.kdl-mast::before {
+  content: "";
+  position:absolute;
+  inset:0;
+  background-image: linear-gradient(#83e1ee12 1px,transparent 1px),linear-gradient(90deg,#83e1ee12 1px,transparent 1px);
+  background-size: 28px 28px;
+  mask-image:linear-gradient(90deg,transparent 24%,black);
+  z-index:-1;
+}
+.kdl-signal {
+  position:absolute;
+  right:0;
+  top:0;
+  width:58%;
+  height:100%;
+  z-index:-1;
+  pointer-events:none;
+}
+.kdl-signal g:first-of-type {transform-origin:60% 50%;filter:drop-shadow(0 0 6px #1cfce069)}
+.kdl-intro {padding:clamp(16px,2.7vh,30px) 3.2%;max-width:59%;box-sizing:border-box}
+.kdl-kicker {font:600 10px/1.4 ui-monospace,monospace;letter-spacing:.2em;color:#7bf6d9;display:flex;align-items:center;gap:10px;direction:ltr}
+.kdl-kicker::before {content:"";width:18px;height:9px;background:repeating-linear-gradient(90deg,#73fcdc 0 3px,transparent 3px 6px);transform:skewX(-25deg)}
+.kdl .kdl-mast h2 {color:#f3fffc;font-size:clamp(24px,3.55cqw,38px);letter-spacing:-.025em;margin:9px 0 5px}
+.kdl .kdl-mast p {font-size:13px;color:#aecacb;margin:0;line-height:1.6}
+.kdl-interviews {display:flex;gap:9px;flex-wrap:wrap}
+.kdl-interviews:not(:empty){margin-top:15px}
+.kdl .kdl-interviews .ki-entry {margin:0;padding:8px 14px;border:1px solid #74e9d05c;color:#cbfff3;background:#0c3c42;border-radius:9px;font-size:13px;font-weight:600;line-height:1.5}
+.kdl .kdl-interviews .ki-entry:first-child {background:#78f3d1;color:#052e31}
+.kdl .kdl-interviews .ki-entry:is(:hover,:focus-visible) {border-color:white;box-shadow:0 0 16px #4deaca4a}
+.kdl .kdl-cards {margin-top:12px;gap:9px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kdl .kdl-cards>button {
+  display:grid;
+  grid-template-columns:24px minmax(0,1fr);
+  grid-template-rows:auto 1fr;
+  align-content:start;
+  align-items:center;
+  min-height:0;
+  gap:6px 9px;
+  padding:14px 15px;
+  border-radius:12px;
+  text-align:start;
+  color:var(--ink);
+  background:var(--paper);
+  border:1px solid var(--line);
+  box-shadow:0 2px 4px #003b3905;
+  transition:background .2s,border-color .2s,box-shadow .2s;
+}
+.kdl .kdl-cards>button>svg:first-child {
+  width:22px;height:22px;grid-row:1;padding:0;background:none;border-radius:0;
+  color:var(--green-dark);stroke-width:1.65;
+}
+.kdl .kdl-cards>button>strong {font-size:15px;line-height:1.45;letter-spacing:.01em}
+.kdl .kdl-cards>button>span {grid-column:1/-1;align-self:start;color:inherit;opacity:.72;font-size:12.5px;line-height:1.55}
+.kdl .kdl-cards>button:enabled:is(:hover,:focus-visible,[aria-pressed=true]) {
+  background:color-mix(in srgb,var(--paper),#24c9ab 9%);
+  border-color:#24b397;
+  box-shadow:inset 0 2px #24b397,0 4px 14px #003b3910;
+}
+.kdl .kdl-cards .kdl-live {
+  color:#e6fffa;grid-column:span 2;
+  background:radial-gradient(circle at 80% 74%,#0b6969,transparent 45%),#092d36;
+  position:relative;overflow:hidden;
+}
+.kdl .kdl-cards .kdl-live::after {
+  content:"";position:absolute;inset:0 0 0 44%;pointer-events:none;
+  background:repeating-radial-gradient(circle at 74% 54%,#5bffdf75 0 1px,transparent 1.5px 13px);
+  mask-image:radial-gradient(circle at 74% 54%,black,transparent 72%);
+}
+.kdl .kdl-cards .kdl-live>svg:first-child,.kdl .kdl-cards .kdl-live>span {color:#76f6d3;opacity:1}
+.kdl .kdl-cards .kdl-live:enabled:is(:hover,:focus-visible) {background:#0b474e}
+.kdl:has(.kdl-welcome)>footer {border:1px solid #429f9380;box-shadow:0 8px 25px #052f3710;border-radius:14px}
+.kdl:has(.kdl-welcome)>footer:focus-within {border-color:#13af91;box-shadow:0 0 0 3px #13af911a}
+[dir=rtl] .kdl-signal {right:auto;left:0;transform:scaleX(-1)}
+@container(max-width:800px) {
+  .kdl .kdl-cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kdl-intro {max-width:75%}
+  .kdl-signal {right:-10%;opacity:.64}
+}
+@container(max-width:560px) {
+  .kdl-intro {padding:18px;max-width:none;background:linear-gradient(90deg,#041e27e8,transparent)}
+  .kdl-signal {height:84px;right:-14%;opacity:.56}
+  .kdl .kdl-mast p {margin-top:9px}
+  .kdl .kdl-interviews .ki-entry {padding:8px 10px;font-size:12px}
+  .kdl .kdl-cards>button {padding:12px;gap:6px}
+  .kdl .kdl-cards>button>strong {font-size:14px}
+}
+@container(max-width:340px) {
+  .kdl .kdl-cards {grid-template-columns:1fr}
+  .kdl .kdl-cards .kdl-live {grid-column:auto}
+}
+@media(prefers-reduced-motion:no-preference){
+  .kdl-signal g:first-of-type {animation:kdlFrequency 6s ease-in-out infinite alternate}
+  .kdl-cards .kdl-live::after {animation:kdlBroadcast 5s ease-in-out infinite alternate}
+}
+@keyframes kdlFrequency {from{transform:scaleY(.66) skewY(-2deg)}to{transform:scaleY(1.06) skewY(2deg)}}
+@keyframes kdlBroadcast {to{transform:scale(1.18);opacity:.62}}
+.kdl .kdl-cards .kdl-studio:disabled {background:var(--paper);opacity:.72}
+.kdl .kdl-welcome button:focus-visible {outline:2px solid #22ba9e;outline-offset:-3px}
+.kdl .kdl-cards .kdl-live>strong,.kdl .kdl-cards .kdl-live>span {position:relative;z-index:1}
+@media(max-height:800px) and (min-width:900px) {
+  .kdl-intro {padding-block:14px}
+  .kdl .kdl-cards>button {padding-block:10px;gap:4px 8px}
+  .kdl-interviews:not(:empty){margin-top:10px}
+}

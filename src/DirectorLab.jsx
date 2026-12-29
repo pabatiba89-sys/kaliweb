@@ -18,10 +18,34 @@ import DirectorAssets from './DirectorAssets.jsx';
 import {labels,chooseAsset,readyMode} from './directorAssets.js';
 import {Job,ProductionPanel,QuickClip} from './DirectorProduction.jsx';
 import React,{useState,useRef,useEffect} from 'react';
-import {MessagesSquare,MicVocal,Radio,CopyPlus as RemixIcon,ScanFace,Disc3,ImagePlus,X,Bot,BookOpen,UserRound,ArrowUp,Clapperboard,Plus,History,Play} from 'lucide-react';
+import {ScanLine,Film,Video,Image as Picture,AudioLines,MessagesSquare,MicVocal,Radio,CopyPlus as RemixIcon,ScanFace,Disc3,ImagePlus,X,Bot,BookOpen,UserRound,ArrowUp,Clapperboard,Plus,History,Play} from 'lucide-react';
 import {uploadFile,apiFetch,getAccessToken} from './api.js';
 import {humanCopy,examples as baseExamples,sendDirector,restoreDraft,productionPlan,productionModes,reviewShortcut} from './directorLab.js';
 import './directorLab.css';
+import './directorWelcome.css';
+
+const entryIcons={oral:ScanLine,mix:Film,ai:Video,image:Picture,music:AudioLines,dialogue:MessagesSquare,solo:MicVocal};
+const directorSignal = (
+  <svg className="kdl-signal" aria-hidden="true" viewBox="0 0 600 200" preserveAspectRatio="none" fill="none">
+    <defs>
+      <linearGradient id="kali-signal">
+        <stop stopColor="#1ac7cd" stopOpacity="0"/><stop offset=".4" stopColor="#49fce4"/>
+        <stop offset=".68" stopColor="#9fffee"/><stop offset="1" stopColor="#599aff"/>
+      </linearGradient>
+    </defs>
+    <g stroke="url(#kali-signal)" strokeWidth=".85">
+      {Array.from({length:35},(_,i)=>{
+        const v=i/34;
+        return <path key={i} opacity={.32+v*.48} d={`M0 108 C140 ${80+v*60} 158 ${195-v*195} 260 105 S381 ${-93+v*384} 470 106 S568 ${210-v*245} 630 92`}/>;
+      })}
+    </g>
+    <path d="M212 53V31h22 M474 31h22v22 M212 147v22h22 M474 169h22v-22" stroke="#83fceb" opacity=".56"/>
+    <path d="M354 28V172 M188 100H520" stroke="#a6fff3" strokeDasharray="2 6" opacity=".4"/>
+    <g stroke="#89ffe6" opacity=".65">
+      {Array.from({length:55},(_,i)=><path key={i} d={`M${138+i*9} 191v-${i%6?3:8}`}/>)}
+    </g>
+  </svg>
+);
 
 const studios=[
   {name:'爆款复刻',code:'V1001',Icon:RemixIcon,text:'参考热门视频的镜头和节奏，或提取文案再创作'},
@@ -416,16 +440,22 @@ export default function DirectorLab({onInterviewVideo,authed,onLogin,scope,tools
     composer.current?.focus();
   }
   const welcome=!jobs.some(j=>j.conversation===taskScope)&&!rows.length&&!picker&&!list&&<div className="kdl-welcome">
+    <div className="kdl-mast">
+    {directorSignal}
+    <div className="kdl-intro">
+    <div className="kdl-kicker" aria-hidden="true">KALI  /  DIRECTOR LAB</div>
     <h2>{t(authed?'今天想创作什么？':'AI 导演实验室')}</h2>
     <p>{t(!authed?'选择一种创作方式，登录后开始体验。':
       input.trim()&&!Object.values(examples).includes(input)?'选择创作方式会保留你写好的内容。':
       '选一个示例开始对话，或打开复刻、人物替换工具。')}</p>
+    <div className="kdl-interviews">
     {language==='zh-CN'&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('text'):onLogin()}>AI 采访师 · 文字对话 →</button>}
     {language==='zh-CN'&&typeof window!=='undefined'&&window.speechSynthesis&&(window.SpeechRecognition||window.webkitSpeechRecognition)&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('voice'):onLogin()}><MicVocal size={18}/>语音采访 · 自动发送</button>}
+    </div></div></div>
     <div className="kdl-cards">{Object.entries(examples).map(([key,text])=>{
-      const icon={oral:'digital-human',mix:'smart-video',ai:'ai-video',image:'ai-image',music:'voice-clone'}[key];
+      const EntryIcon=entryIcons[key]||Clapperboard;
       return <button type="button" key={key} disabled={busy||working||check} aria-pressed={flow===key} onClick={()=>quickStart(key)}>
-        {key==='dialogue'?<MessagesSquare className="kdl-talk" aria-hidden="true"/>:key==='solo'?<MicVocal className="kdl-talk" aria-hidden="true"/>:<img src={'/yixiu-assets/'+icon+'.png'} alt=""/>}
+        <EntryIcon aria-hidden="true" strokeWidth={1.7}/>
         <strong>{t(flows[key].name)}</strong>
         <span>{t(text)}</span>
       </button>;
