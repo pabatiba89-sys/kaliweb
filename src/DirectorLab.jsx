@@ -25,25 +25,16 @@ import './directorLab.css';
 import './directorWelcome.css';
 
 const entryIcons={oral:ScanLine,mix:Film,ai:Video,image:Picture,music:AudioLines,dialogue:MessagesSquare,solo:MicVocal};
-const directorSignal = (
-  <svg className="kdl-signal" aria-hidden="true" viewBox="0 0 600 200" preserveAspectRatio="none" fill="none">
+const directorIris = (
+  <svg className="kdl-iris" viewBox="0 0 64 64" aria-hidden="true">
     <defs>
-      <linearGradient id="kali-signal">
-        <stop stopColor="#1ac7cd" stopOpacity="0"/><stop offset=".4" stopColor="#49fce4"/>
-        <stop offset=".68" stopColor="#9fffee"/><stop offset="1" stopColor="#599aff"/>
+      <linearGradient id="director-blade" x1="0" y1="0" x2="1" y2="1">
+        <stop stopColor="#67dfcb"/><stop offset=".48" stopColor="#119b8b"/><stop offset="1" stopColor="#063f45"/>
       </linearGradient>
     </defs>
-    <g stroke="url(#kali-signal)" strokeWidth=".85">
-      {Array.from({length:35},(_,i)=>{
-        const v=i/34;
-        return <path key={i} opacity={.32+v*.48} d={`M0 108 C140 ${80+v*60} 158 ${195-v*195} 260 105 S381 ${-93+v*384} 470 106 S568 ${210-v*245} 630 92`}/>;
-      })}
-    </g>
-    <path d="M212 53V31h22 M474 31h22v22 M212 147v22h22 M474 169h22v-22" stroke="#83fceb" opacity=".56"/>
-    <path d="M354 28V172 M188 100H520" stroke="#a6fff3" strokeDasharray="2 6" opacity=".4"/>
-    <g stroke="#89ffe6" opacity=".65">
-      {Array.from({length:55},(_,i)=><path key={i} d={`M${138+i*9} 191v-${i%6?3:8}`}/>)}
-    </g>
+    {Array.from({length:6},(_,i)=>
+      <path key={i} transform={`rotate(${60*i} 32 32)`} fill="url(#director-blade)"
+        d="M18 7.75A28 28 0 0 1 46 7.75L44 32 38 21.61Z"/>)}
   </svg>
 );
 
@@ -439,27 +430,25 @@ export default function DirectorLab({onInterviewVideo,authed,onLogin,scope,tools
     if(!authed)return onLogin();
     composer.current?.focus();
   }
-  const welcome=!jobs.some(j=>j.conversation===taskScope)&&!rows.length&&!picker&&!list&&<div className="kdl-welcome">
-    <div className="kdl-mast">
-    {directorSignal}
-    <div className="kdl-intro">
+  const welcome=!jobs.some(j=>j.conversation===taskScope)&&!rows.length&&!picker&&!list;
+  const renderWelcome=(controls)=> <div className="kdl-welcome">
+    {directorIris}
     <h2>{t(authed?'今天想创作什么？':'AI 导演实验室')}</h2>
-    <p>{t(!authed?'选择一种创作方式，登录后开始体验。':
-      input.trim()&&!Object.values(examples).includes(input)?'选择创作方式会保留你写好的内容。':
-      '选一个示例开始对话，或打开复刻、人物替换工具。')}</p>
+    {!authed&&<p>{t('选择一种创作方式，登录后开始体验。')}</p>}
+    {controls}
     <div className="kdl-interviews">
-    {language==='zh-CN'&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('text'):onLogin()}>AI 采访师 · 文字对话 →</button>}
-    {language==='zh-CN'&&typeof window!=='undefined'&&window.speechSynthesis&&(window.SpeechRecognition||window.webkitSpeechRecognition)&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('voice'):onLogin()}><MicVocal size={18}/>语音采访 · 自动发送</button>}
-    </div></div></div>
+    {language==='zh-CN'&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('text'):onLogin()}><MessagesSquare size={16}/>AI 采访师 · 文字对话</button>}
+    {language==='zh-CN'&&typeof window!=='undefined'&&window.speechSynthesis&&(window.SpeechRecognition||window.webkitSpeechRecognition)&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('voice'):onLogin()}><MicVocal size={16}/>语音采访 · 自动发送</button>}
+    </div>
     <div className="kdl-cards">{Object.entries(examples).map(([key,text])=>{
       const EntryIcon=entryIcons[key]||Clapperboard;
-      return <button type="button" key={key} disabled={busy||working||check} aria-pressed={flow===key} onClick={()=>quickStart(key)}>
+      return <button type="button" key={key} title={t(text)} disabled={busy||working||check} aria-pressed={flow===key} onClick={()=>quickStart(key)}>
         <EntryIcon aria-hidden="true" strokeWidth={1.7}/>
         <strong>{t(flows[key].name)}</strong>
         <span>{t(text)}</span>
       </button>;
     })}{studios.map(({name,code,Icon,text})=>
-      <button key={name} type="button" className="kdl-studio" disabled={!code||busy||working||check}
+      <button key={name} type="button" className="kdl-studio" title={t(text)} disabled={!code||busy||working||check}
         onClick={()=>{
           if(!code)return;
           if(!authed)return onLogin();
@@ -482,7 +471,7 @@ export default function DirectorLab({onInterviewVideo,authed,onLogin,scope,tools
     {!authed&&<button onClick={onLogin}>{t('登录后开始创作')}</button>}
   </div>;
   if(interview&&authed)return <Interview voiceStart={interview==='voice'} scope={scope} back={()=>setInterview(false)} make={onInterviewVideo}/>;
-  if(!authed)return <section className="kdl">{welcome}</section>;
+  if(!authed)return <section className="kdl">{renderWelcome(null)}</section>;
   function makeMedia(mode,script){
     const images=mode==='image'?latestPhotos(rows):[];
     return <MakeMedia key={JSON.stringify([id,rows.length,mode,images,script])} mode={mode} script={script} images={images}
@@ -512,6 +501,41 @@ export default function DirectorLab({onInterviewVideo,authed,onLogin,scope,tools
   const composerMode=!picker&&!guide&&!check&&!busy?directMedia(flow,input.trim()):'';
   const assetKinds=mediaConfirm||speaking||flow==='music'?[]:flow?[...new Set([...flowSteps(cfg),...(cfg.music==='auto'?['music']:[]),...(flow==='oral'?['material']:[])])]:Object.keys(labels);
   const hasPicks=Object.values(assets).some(v=>Array.isArray(v)?v.length:v);
+  const controls=<>
+    {!list&&((hasPicks&&!mediaConfirm)||assistant)&&<div className="kdl-selected">
+      {assistant&&<button disabled={busy||working} title="取消本对话的指令集" onClick={()=>setAssistant(null)}>指令集 · {assistant.name} ×</button>}
+      {!mediaConfirm&&Object.entries(assets).flatMap(([kind,value])=>(Array.isArray(value)?value:[value]).filter(Boolean).map(x=>
+        <button key={kind+':'+(x.audioId||x.id||x.url)} title="点击移除" disabled={busy||working} onClick={()=>remember(chooseAsset(assets,kind,x))}>{labels[kind]} · {x.title} ×</button>))}
+    </div>}
+    {!list&&<footer className="kdl-composer" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();attach(e.dataTransfer.files);}}>
+      <input hidden type="file" ref={fileInput} multiple accept={imageTypes.join(',')} onChange={e=>{attach(e.target.files);e.target.value='';}}/>
+      {!!photos.length&&!busy&&<div className="kdl-pictures">{photos.map(photo=><span key={photo.preview}>
+        <img src={photo.preview} alt={photo.file.name}/>
+        <button aria-label={'移除 '+photo.file.name} onClick={()=>setPhotos(photos.filter(x=>x!==photo))}><X size={13}/></button>
+      </span>)}</div>}
+      {flow==='music'&&!picker&&<DirectorMusic options={musicOptions} change={setMusic} disabled={busy||working||check}/>}
+      <textarea onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();attach(e.clipboardData.files);}}} rows={1} ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
+      placeholder={t(picker?'输入「选第2个」或「下一页」':id?'继续修改这条方案…':'输入想法、粘贴原稿，或试试「调取我的数字人」')}
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!speaking&&!confirming&&!composerMode&&!photos.length&&cfg?.direct&&!picker&&!reviewShortcut(input,plan)&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
+      <div className="kdl-send">
+        <button disabled={busy||working||check} aria-label="上传图片" title="上传图片，也可粘贴或拖入" onClick={()=>fileInput.current.click()}><ImagePlus size={17}/></button>
+        <select aria-label="创作流程" disabled={working||busy} value={flow} onChange={e=>chooseFlow(e.target.value)}>
+          <option value="">自动</option>
+          {Object.entries(flows).map(([key,item])=><option key={key} value={key}>{t(item.name)}</option>)}
+        </select>
+        {!picker&&assetKinds.length>0&&<select aria-label="选择资产" disabled={working||busy} value="" onChange={e=>showAssets([e.target.value])}>
+          <option disabled value="">{t('＋资产')}</option>
+          {assetKinds.map(k=>{
+            const item=assets[k],count=Array.isArray(item)?item.length:Number(!!item);
+            return <option key={k} value={k}>{labels[k]}{count?' ('+count+')':''}</option>;
+          })}
+        </select>}
+        <span className="kdl-spacer"/>
+        {composerMode==='image'&&!photos.length&&!latestPhotos(rows).length&&<button disabled={working} onClick={()=>fileInput.current.click()}>添加本人照片</button>}
+        {!speaking&&!confirming&&!composerMode&&!photos.length&&!guide&&directScript&&!check&&!busy&&!reviewShortcut(input,plan)&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
+        <button disabled={busy||working||check||(!musicChanged&&!photos.length&&!input.trim())} aria-label="发送" title="发送" onClick={()=>send()}>{musicChanged?t('更新提示词'):confirming?'确认制作':(speaking||composerMode)?t('生成提示词'):cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
+      </div></footer>}
+  </>;
   return <><section className={'kdl'+(!rows.length&&!list?' kdl-start':'')}>
     <header><span className="kdl-logo"><Clapperboard size={19}/></span>{t('AI 导演实验室')}
       <button disabled={busy||working} onClick={()=>{setEditing(!editing);setPicker(null);setGuide(null);}}>{t('流程设置')}</button>
@@ -530,7 +554,7 @@ export default function DirectorLab({onInterviewVideo,authed,onLogin,scope,tools
       <button disabled={busy||page===1} onClick={()=>history(page-1)}>上一页</button>
       <button disabled={busy||!more} onClick={()=>history(page+1)}>下一页</button>
     </div>:<div ref={feed} className="kdl-feed" aria-live="polite">
-      {welcome}
+      {welcome&&renderWelcome(controls)}
       {results(0)}
       {rows.map((r,i)=>{
         const {suggested,script:markedScript,display:rawDisplay}=productionPlan(r.content.split('<资产选择>')[0].trimEnd(),rows[i-1]?.content);
@@ -584,39 +608,7 @@ export default function DirectorLab({onInterviewVideo,authed,onLogin,scope,tools
       {picker.kind==='material'&&<button disabled={!assets.material?.length} onClick={()=>start(guide.mode,guide.script,assets,guide.copy)}>选好了，继续</button>}</div>}
     {!list&&picker&&<div style={{display:"contents"}} inert={busy?true:undefined}><DirectorAssets key={picker.key} request={picker} tools={tools} onLogin={onLogin}
       change={kind=>showAssets([kind])} close={()=>{setPicker(null);setGuide(null);}} assets={assets} save={pickAssets}/></div>}
-    {!list&&((hasPicks&&!mediaConfirm)||assistant)&&<div className="kdl-selected">
-      {assistant&&<button disabled={busy||working} title="取消本对话的指令集" onClick={()=>setAssistant(null)}>指令集 · {assistant.name} ×</button>}
-      {!mediaConfirm&&Object.entries(assets).flatMap(([kind,value])=>(Array.isArray(value)?value:[value]).filter(Boolean).map(x=>
-        <button key={kind+':'+(x.audioId||x.id||x.url)} title="点击移除" disabled={busy||working} onClick={()=>remember(chooseAsset(assets,kind,x))}>{labels[kind]} · {x.title} ×</button>))}
-    </div>}
-    {!list&&<footer className="kdl-composer" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();attach(e.dataTransfer.files);}}>
-      <input hidden type="file" ref={fileInput} multiple accept={imageTypes.join(',')} onChange={e=>{attach(e.target.files);e.target.value='';}}/>
-      {!!photos.length&&!busy&&<div className="kdl-pictures">{photos.map(photo=><span key={photo.preview}>
-        <img src={photo.preview} alt={photo.file.name}/>
-        <button aria-label={'移除 '+photo.file.name} onClick={()=>setPhotos(photos.filter(x=>x!==photo))}><X size={13}/></button>
-      </span>)}</div>}
-      {flow==='music'&&!picker&&<DirectorMusic options={musicOptions} change={setMusic} disabled={busy||working||check}/>}
-      <textarea onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();attach(e.clipboardData.files);}}} rows={1} ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
-      placeholder={t(picker?'输入「选第2个」或「下一页」':id?'继续修改这条方案…':'输入想法、粘贴原稿，或试试「调取我的数字人」')}
-      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!speaking&&!confirming&&!composerMode&&!photos.length&&cfg?.direct&&!picker&&!reviewShortcut(input,plan)&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
-      <div className="kdl-send">
-        <button disabled={busy||working||check} aria-label="上传图片" title="上传图片，也可粘贴或拖入" onClick={()=>fileInput.current.click()}><ImagePlus size={17}/></button>
-        <select aria-label="创作流程" disabled={working||busy} value={flow} onChange={e=>chooseFlow(e.target.value)}>
-          <option value="">自动</option>
-          {Object.entries(flows).map(([key,item])=><option key={key} value={key}>{t(item.name)}</option>)}
-        </select>
-        {!picker&&assetKinds.length>0&&<select aria-label="选择资产" disabled={working||busy} value="" onChange={e=>showAssets([e.target.value])}>
-          <option disabled value="">{t('＋资产')}</option>
-          {assetKinds.map(k=>{
-            const item=assets[k],count=Array.isArray(item)?item.length:Number(!!item);
-            return <option key={k} value={k}>{labels[k]}{count?' ('+count+')':''}</option>;
-          })}
-        </select>}
-        <span className="kdl-spacer"/>
-        {composerMode==='image'&&!photos.length&&!latestPhotos(rows).length&&<button disabled={working} onClick={()=>fileInput.current.click()}>添加本人照片</button>}
-        {!speaking&&!confirming&&!composerMode&&!photos.length&&!guide&&directScript&&!check&&!busy&&!reviewShortcut(input,plan)&&input.trim()&&<button className="kdl-direct" disabled={working} onClick={()=>start(modeForFlow||directMode,directScript)}><Play size={14}/>{cfg?.direct?'原稿制作 ↵':flow?'用原稿制作':directMode==='mix'?'原稿混剪':'数字人混剪'}</button>}
-        <button disabled={busy||working||check||(!musicChanged&&!photos.length&&!input.trim())} aria-label="发送" title="发送" onClick={()=>send()}>{musicChanged?t('更新提示词'):confirming?'确认制作':(speaking||composerMode)?t('生成提示词'):cfg?.direct?'发给 AI':null}<ArrowUp size={17}/></button>
-      </div></footer>}
+    {!welcome&&controls}
     <small>{t('限时免费')}</small></>}
   </section>
     {panel&&<ProductionPanel key={panel.revision} draft={panel} tools={tools} language={language} authVersion={authVersion}

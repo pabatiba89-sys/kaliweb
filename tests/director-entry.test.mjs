@@ -27,6 +27,10 @@ test('opening Director Lab starts fresh even with legacy unscoped images',async(
   run(mod,mod.exports,createRequire(import.meta.url),storage,{location:{hash:''},speechSynthesis:{},SpeechRecognition:class {}});
   const html=mod.exports.default();
   assert.ok(read);
+  assert.equal(html.match(/class="kdl-composer"/g)?.length,1);
+  assert.ok(html.indexOf('今天想创作什么') < html.indexOf('kdl-composer'));
+  assert.ok(html.indexOf('kdl-composer') < html.indexOf('kdl-cards'));
+  assert.equal(html.split('class="kdl-cards"')[1].split('</div>')[0].match(/<button/g)?.length,11);
   assert.match(html,/kdl-welcome/);
   assert.match(html,/今天想创作什么/);
   assert.match(html,/文字对话/);
