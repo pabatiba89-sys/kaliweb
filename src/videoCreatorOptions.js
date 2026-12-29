@@ -21,6 +21,7 @@ const findFlag = (sources, keys) => {
 };
 
 export const resolveCreatorOptionalMedia = (...sources) => ({
+  usePackaging: parseBoolean(findFlag(sources, ['usePackaging']), true),
   useBackgroundMusic: parseBoolean(findFlag(sources, ['useBackgroundMusic', 'use_background_music']), true),
   useCover: parseBoolean(findFlag(sources, ['useCover', 'use_cover']), true),
   watermarkShow: parseBoolean(findFlag(
