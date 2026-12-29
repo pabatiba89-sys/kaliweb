@@ -3,6 +3,7 @@ import {humanDefaults,fillHumanDefaults,humanRequirements} from './directorHuman
 import {applyAssets} from './directorAssets.js';
 import { matchRecord } from './directorLab.js';
 import DirectorLab from './DirectorLab.jsx';
+import { isVoiceVideo, prepareVoiceFile } from './voiceTrainingFile.js';
 import { trainingAuthText } from './trainingAuth.js';
 import { MUSE, museModel, museError } from './museVideo';
 import VideoScenes from './VideoScenes';
@@ -3462,6 +3463,13 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
   const [voiceForm, setVoiceForm] = useState({ name: '', language: 'zh-CN', audio: null, agreement: false });
   const [profileAgreement, setProfileAgreement] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [readingVoice, setReadingVoice] = useState(false);
+  const [extractingVoice, setExtractingVoice] = useState(false);
+  const voiceReadRef = useRef(0);
+  useEffect(() => () => { voiceReadRef.current += 1; }, []);
+  useEffect(() => () => {
+    if (voiceForm.audio?.url) URL.revokeObjectURL(voiceForm.audio.url);
+  }, [voiceForm.audio?.url]);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -3623,13 +3631,14 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
       setMessage(error?.message || '形象图片读取失败');
     }
   };
-  const setVoiceAudio = async (file, durationHint = 0) => {
+  const setVoiceAudio = async (file, durationHint = 0, readId = voiceReadRef.current) => {
     if (!file) return;
     if (!/^audio\//.test(file.type) && !/\.(mp3|wav|m4a|aac|webm|ogg)$/i.test(file.name)) {
       setMessage('请上传 mp3 / wav / m4a / aac 声音文件');
       return;
     }
     const duration = durationHint || await getAudioDuration(file);
+    if (readId !== voiceReadRef.current) return;
     const durationMessage = getTrainingMediaDurationMessage(duration, 'voiceAudio');
     if (durationMessage) {
       setMessage(durationMessage);
@@ -3641,7 +3650,22 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
   const pickAudio = async (event) => {
     const file = event.target.files?.[0] || null;
     event.target.value = '';
-    await setVoiceAudio(file);
+    if (!file || readingVoice || submitting || isRecording) return;
+    const readId = ++voiceReadRef.current;
+    setReadingVoice(true);
+    setExtractingVoice(isVoiceVideo(file));
+    setMessage('');
+    try {
+      const prepared = await prepareVoiceFile(file);
+      if (readId === voiceReadRef.current) await setVoiceAudio(prepared.file, prepared.duration, readId);
+    } catch (error) {
+      if (readId === voiceReadRef.current) setMessage(error.message || '当前浏览器不支持提取音频。');
+    } finally {
+      if (readId === voiceReadRef.current) {
+        setReadingVoice(false);
+        setExtractingVoice(false);
+      }
+    }
   };
   const stopRecording = () => {
     const recorder = recorderRef.current;
@@ -3872,7 +3896,7 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
       onLogin();
       return;
     }
-    if (submitting) return;
+    if (submitting || (mode === 'voice' && (readingVoice || isRecording))) return;
     setSubmitting(true);
     updateSubmitProgress(3, '提交中');
     setMessage('');
@@ -3958,15 +3982,16 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
                   <div className="voice-audio-file">
                     <span className="voice-audio-icon"><Mic2 size={22} /></span>
                     <span><strong>{voiceForm.audio.name}</strong><small>{voiceForm.audio.duration ? `时长 ${formatDuration(voiceForm.audio.duration)}` : formatFileSize(voiceForm.audio.size)}</small></span>
-                    <button onClick={() => updateVoice('audio', null)} aria-label="删除声音"><Trash2 size={17} /></button>
+                    <button disabled={readingVoice || submitting} onClick={() => updateVoice('audio', null)} aria-label="删除声音"><Trash2 size={17} /></button>
                     <audio controls src={voiceForm.audio.url} />
                   </div>
                 ) : (
-                  <div className="voice-audio-empty"><Mic2 size={34} /><strong>{isRecording ? `正在录音 ${formatDuration(recordingSeconds)}` : '录制或上传声音文件'}</strong><small>30 秒到 2:00，支持 mp3 / wav / m4a / aac</small></div>
+                  <div className="voice-audio-empty"><Mic2 size={34} /><strong>{isRecording ? `正在录音 ${formatDuration(recordingSeconds)}` : '录制或上传声音文件'}</strong><small>30 秒到 2:00，支持 mp3 / wav / m4a / aac</small><small>MP4 / MOV · <span>自动提取音频，仅上传声音</span></small></div>
                 )}
+                {extractingVoice && <div role="status"><RefreshCw className="is-spinning" size={16} />正在提取音频…</div>}
                 <div className="voice-audio-actions">
-                  <button className={isRecording ? 'danger-button' : 'primary-button'} onClick={isRecording ? stopRecording : startRecording}><Mic2 size={16} /><span>{isRecording ? '停止录音' : '开始录音'}</span></button>
-                  <label className={`outline-button ${isRecording ? 'is-disabled' : ''}`}><Upload size={16} /><span>上传文件</span><input type="file" accept="audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/webm,audio/*" disabled={isRecording} onChange={pickAudio} /></label>
+                  <button className={isRecording ? 'danger-button' : 'primary-button'} disabled={readingVoice || submitting} onClick={isRecording ? stopRecording : startRecording}><Mic2 size={16} /><span>{isRecording ? '停止录音' : '开始录音'}</span></button>
+                  <label className={`outline-button ${isRecording || readingVoice || submitting ? 'is-disabled' : ''}`}><Upload size={16} /><span>上传文件</span><input type="file" accept="audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/webm,audio/*,video/mp4,video/quicktime,.mp4,.mov" disabled={isRecording || readingVoice || submitting} onChange={pickAudio} /></label>
                 </div>
               </div>
               <label className="training-field">
@@ -4022,7 +4047,7 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
           )}
           {message && <div className="form-message">{message}</div>}
           <div className={`training-submit-area ${submitting ? `is-progressing is-${submitProgressPhase}` : ''}`}>
-            <button className="primary-button training-submit" onClick={submitTraining} disabled={submitting}>
+            <button className="primary-button training-submit" onClick={submitTraining} disabled={submitting || (mode === 'voice' && (readingVoice || isRecording))}>
               {submitting && submitProgress && (
                 <span
                   className="training-submit-progress"

@@ -2560,5 +2560,6 @@
   "任务仍在处理，请稍后继续查询。": "The task is still processing. Check again later.",
   "请先检查上次图片创作任务，避免重复扣费。": "Check your previous image task first to avoid duplicate charges.",
   "上传附件": "Upload attachment",
-  "移除附件": "Remove attachment"
+  "移除附件": "Remove attachment",
+  "自动提取音频，仅上传声音": "Звук извлекается автоматически. Загружается только аудио."
 }
