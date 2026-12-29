@@ -443,7 +443,6 @@ export default function DirectorLab({onInterviewVideo,authed,onLogin,scope,tools
     <div className="kdl-mast">
     {directorSignal}
     <div className="kdl-intro">
-    <div className="kdl-kicker" aria-hidden="true">KALI  /  DIRECTOR LAB</div>
     <h2>{t(authed?'今天想创作什么？':'AI 导演实验室')}</h2>
     <p>{t(!authed?'选择一种创作方式，登录后开始体验。':
       input.trim()&&!Object.values(examples).includes(input)?'选择创作方式会保留你写好的内容。':

@@ -31,26 +31,24 @@
   pointer-events:none;
 }
 .kdl-signal g:first-of-type {transform-origin:60% 50%;filter:drop-shadow(0 0 6px #1cfce069)}
-.kdl-intro {padding:clamp(16px,2.7vh,30px) 3.2%;max-width:59%;box-sizing:border-box}
-.kdl-kicker {font:600 10px/1.4 ui-monospace,monospace;letter-spacing:.2em;color:#7bf6d9;display:flex;align-items:center;gap:10px;direction:ltr}
-.kdl-kicker::before {content:"";width:18px;height:9px;background:repeating-linear-gradient(90deg,#73fcdc 0 3px,transparent 3px 6px);transform:skewX(-25deg)}
-.kdl .kdl-mast h2 {color:#f3fffc;font-size:clamp(24px,3.55cqw,38px);letter-spacing:-.025em;margin:9px 0 5px}
+.kdl-intro {padding:14px 2.3%;max-width:59%;box-sizing:border-box}
+.kdl .kdl-mast h2 {color:#f3fffc;font-size:clamp(21px,2.6cqw,27px);letter-spacing:-.025em;margin:0 0 3px}
 .kdl .kdl-mast p {font-size:13px;color:#aecacb;margin:0;line-height:1.6}
 .kdl-interviews {display:flex;gap:9px;flex-wrap:wrap}
-.kdl-interviews:not(:empty){margin-top:15px}
-.kdl .kdl-interviews .ki-entry {margin:0;padding:8px 14px;border:1px solid #74e9d05c;color:#cbfff3;background:#0c3c42;border-radius:9px;font-size:13px;font-weight:600;line-height:1.5}
+.kdl-interviews:not(:empty){margin-top:9px}
+.kdl .kdl-interviews .ki-entry {margin:0;padding:6px 12px;border:1px solid #74e9d05c;color:#cbfff3;background:#0c3c42;border-radius:9px;font-size:13px;font-weight:600;line-height:1.5}
 .kdl .kdl-interviews .ki-entry:first-child {background:#78f3d1;color:#052e31}
 .kdl .kdl-interviews .ki-entry:is(:hover,:focus-visible) {border-color:white;box-shadow:0 0 16px #4deaca4a}
-.kdl .kdl-cards {margin-top:12px;gap:9px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kdl .kdl-cards {margin-top:8px;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}
 .kdl .kdl-cards>button {
   display:grid;
-  grid-template-columns:24px minmax(0,1fr);
+  grid-template-columns:19px minmax(0,1fr);
   grid-template-rows:auto 1fr;
   align-content:start;
   align-items:center;
   min-height:0;
-  gap:6px 9px;
-  padding:14px 15px;
+  gap:3px 6px;
+  padding:9px 12px;
   border-radius:12px;
   text-align:start;
   color:var(--ink);
@@ -60,11 +58,11 @@
   transition:background .2s,border-color .2s,box-shadow .2s;
 }
 .kdl .kdl-cards>button>svg:first-child {
-  width:22px;height:22px;grid-row:1;padding:0;background:none;border-radius:0;
+  width:18px;height:18px;grid-row:1;padding:0;background:none;border-radius:0;
   color:var(--green-dark);stroke-width:1.65;
 }
-.kdl .kdl-cards>button>strong {font-size:15px;line-height:1.45;letter-spacing:.01em}
-.kdl .kdl-cards>button>span {grid-column:1/-1;align-self:start;color:inherit;opacity:.72;font-size:12.5px;line-height:1.55}
+.kdl .kdl-cards>button>strong {font-size:14px;line-height:1.45;letter-spacing:.01em}
+.kdl .kdl-cards>button>span {grid-column:1/-1;align-self:start;color:inherit;opacity:.72;font-size:12px;line-height:1.45}
 .kdl .kdl-cards>button:enabled:is(:hover,:focus-visible,[aria-pressed=true]) {
   background:color-mix(in srgb,var(--paper),#24c9ab 9%);
   border-color:#24b397;
@@ -91,11 +89,11 @@
   .kdl-signal {right:-10%;opacity:.64}
 }
 @container(max-width:560px) {
-  .kdl-intro {padding:18px;max-width:none;background:linear-gradient(90deg,#041e27e8,transparent)}
+  .kdl-intro {padding:12px;max-width:none;background:linear-gradient(90deg,#041e27e8,transparent)}
   .kdl-signal {height:84px;right:-14%;opacity:.56}
   .kdl .kdl-mast p {margin-top:9px}
   .kdl .kdl-interviews .ki-entry {padding:8px 10px;font-size:12px}
-  .kdl .kdl-cards>button {padding:12px;gap:6px}
+  .kdl .kdl-cards>button {padding:9px;gap:4px}
   .kdl .kdl-cards>button>strong {font-size:14px}
 }
 @container(max-width:340px) {
@@ -112,7 +110,14 @@
 .kdl .kdl-welcome button:focus-visible {outline:2px solid #22ba9e;outline-offset:-3px}
 .kdl .kdl-cards .kdl-live>strong,.kdl .kdl-cards .kdl-live>span {position:relative;z-index:1}
 @media(max-height:800px) and (min-width:900px) {
-  .kdl-intro {padding-block:14px}
-  .kdl .kdl-cards>button {padding-block:10px;gap:4px 8px}
-  .kdl-interviews:not(:empty){margin-top:10px}
+  .kdl-intro {padding-block:10px}
+  .kdl .kdl-cards>button {padding-block:7px;gap:2px 6px}
+  .kdl-interviews:not(:empty){margin-top:7px}
+}
+@container (min-width:801px) {
+  .kdl .kdl-cards>button>span {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+}
+@media(max-height:760px) and (min-width:900px) {
+  .kdl .kdl-mast p {display:none}
+  .kdl .kdl-cards>button>span {-webkit-line-clamp:1}
 }
