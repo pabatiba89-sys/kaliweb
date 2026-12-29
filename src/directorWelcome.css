@@ -49,12 +49,12 @@
   min-height:0;
   gap:3px 6px;
   padding:9px 12px;
-  border-radius:12px;
+  border-radius:9px;
   text-align:start;
   color:var(--ink);
-  background:var(--paper);
-  border:1px solid var(--line);
-  box-shadow:0 2px 4px #003b3905;
+  background:linear-gradient(112deg,color-mix(in srgb,var(--paper),#27baae 6%),var(--paper));
+  border:1px solid color-mix(in srgb,var(--line) 60%,transparent);
+  box-shadow:none;
   transition:background .2s,border-color .2s,box-shadow .2s;
 }
 .kdl .kdl-cards>button>svg:first-child {
@@ -80,8 +80,6 @@
 }
 .kdl .kdl-cards .kdl-live>svg:first-child,.kdl .kdl-cards .kdl-live>span {color:#76f6d3;opacity:1}
 .kdl .kdl-cards .kdl-live:enabled:is(:hover,:focus-visible) {background:#0b474e}
-.kdl:has(.kdl-welcome)>footer {border:1px solid #429f9380;box-shadow:0 8px 25px #052f3710;border-radius:14px}
-.kdl:has(.kdl-welcome)>footer:focus-within {border-color:#13af91;box-shadow:0 0 0 3px #13af911a}
 [dir=rtl] .kdl-signal {right:auto;left:0;transform:scaleX(-1)}
 @container(max-width:800px) {
   .kdl .kdl-cards {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -120,4 +118,70 @@
 @media(max-height:760px) and (min-width:900px) {
   .kdl .kdl-mast p {display:none}
   .kdl .kdl-cards>button>span {-webkit-line-clamp:1}
+}
+
+/* Director input stays in the same place as the conversation opens. */
+.kdl>footer.kdl-composer {
+  --control-line:#b5eee42e;
+  background:linear-gradient(115deg,#09222c 15%,#10363c 78%,#0c3036) padding-box,
+             linear-gradient(105deg,#367772,#4f9e98 45%,#285266) border-box;
+  color:#f0fcfa;
+  border:1px solid transparent;
+  border-radius:16px;
+  padding:11px 13px 10px;
+  box-shadow:0 5px 16px #092f3817;
+  transition:box-shadow .2s;
+}
+.kdl>footer.kdl-composer:focus-within {
+  border-color:#54dcbf;
+  box-shadow:0 0 0 3px #29d1b723,0 6px 18px #05242e21;
+}
+.kdl>footer.kdl-composer textarea {
+  box-sizing:border-box;
+  color:#f0fcfa;
+  background:transparent;
+  caret-color:#6bf8cc;
+  font-size:15px;
+  padding:1px 4px;
+}
+.kdl>footer.kdl-composer textarea::placeholder {color:#adc6ca;opacity:1}
+.kdl .kdl-composer .kdl-send {gap:6px;margin-top:8px;align-items:center}
+.kdl .kdl-composer .kdl-send :is(select,button) {
+  box-sizing:border-box;
+  border:1px solid var(--control-line);
+  background-color:#ffffff08;
+  color:#d8efec;
+  color-scheme:dark;
+  min-height:31px;
+  max-width:100%;
+  border-radius:9px;
+  padding:5px 9px;
+  font-size:12px;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+}
+.kdl .kdl-composer .kdl-send select {field-sizing:content;padding-inline:10px 6px}
+.kdl .kdl-composer .kdl-send option {background:#102d34;color:#f0fcfa}
+.kdl .kdl-composer .kdl-send :is(select,button):enabled:hover {background-color:#ffffff14;border-color:#79eaca90}
+.kdl .kdl-composer .kdl-send :is(select,button):focus-visible {outline:2px solid #83f3d5;outline-offset:2px}
+.kdl .kdl-composer .kdl-send button:first-child {padding:6px;color:#83f3d5}
+.kdl .kdl-composer .kdl-send button:last-child {
+  min-width:33px;
+  min-height:33px;
+  padding:6px 8px;
+  border:0;
+  border-radius:11px;
+  color:#032f30;
+  background:#75f0ce;
+  box-shadow:0 0 12px #45f5c230;
+}
+.kdl .kdl-composer .kdl-send button:last-child:enabled:hover {background:#a2ffe2}
+.kdl .kdl-composer .kdl-send button:last-child:disabled {opacity:1;color:#a3c9c6;background:#ffffff17;box-shadow:none}
+.kdl .kdl-composer .kdl-send button:last-child svg {stroke-width:2.5}
+@media(max-width:620px) {
+  .kdl>footer.kdl-composer {padding:9px}
+  .kdl>footer.kdl-composer textarea {font-size:16px}
+  .kdl .kdl-composer .kdl-send {gap:4px}
+  .kdl .kdl-composer .kdl-send select {padding-inline:5px;max-width:34%}
 }

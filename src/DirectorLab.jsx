@@ -589,7 +589,7 @@ export default function DirectorLab({onInterviewVideo,authed,onLogin,scope,tools
       {!mediaConfirm&&Object.entries(assets).flatMap(([kind,value])=>(Array.isArray(value)?value:[value]).filter(Boolean).map(x=>
         <button key={kind+':'+(x.audioId||x.id||x.url)} title="点击移除" disabled={busy||working} onClick={()=>remember(chooseAsset(assets,kind,x))}>{labels[kind]} · {x.title} ×</button>))}
     </div>}
-    {!list&&<footer onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();attach(e.dataTransfer.files);}}>
+    {!list&&<footer className="kdl-composer" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();attach(e.dataTransfer.files);}}>
       <input hidden type="file" ref={fileInput} multiple accept={imageTypes.join(',')} onChange={e=>{attach(e.target.files);e.target.value='';}}/>
       {!!photos.length&&!busy&&<div className="kdl-pictures">{photos.map(photo=><span key={photo.preview}>
         <img src={photo.preview} alt={photo.file.name}/>
