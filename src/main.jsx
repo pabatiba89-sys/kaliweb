@@ -3475,7 +3475,7 @@ function AssetStudioPage({ authVersion, language, onLogin, onOpenInfo, onUseAsse
     : images.find((item) => item.id === selectedImageId) || null;
   const authorizationTemplate = 'My name is {{name}}. I authorize Kali to use my likeness and voice from this authorization video to generate a custom digital human and voice for me, and to use them in my Kali account for content creation.';
   const authorizationLines = [
-    translateStatic(authorizationTemplate, language, localeCatalog).replaceAll('{{name}}', textOf(form.name) || 'XXX'),
+    translateStatic(authorizationTemplate, language, localeCatalog).replaceAll('{{name}}', textOf(form.name) || 'xxx'),
   ];
   const authorizationText = authorizationLines.join('\n');
   const uploadedAuthText = trainingAuthText(language);

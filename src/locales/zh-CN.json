@@ -299,7 +299,7 @@
   "music-message": "音乐信息",
   "music-video-result is-": "音乐视频结果是-",
   "musicVideo": "音乐视频",
-  "My name is {{name}}. I authorize Kali to use my likeness and voice from this authorization video to generate a custom digital human and voice for me, and to use them in my Kali account for content creation.": "我叫{{name}}。我授权Kali使用我来自授权视频的肖像和声音为我创建自定义数字人物和声音，并在我的Kali账户中使用内容创作。",
+  "My name is {{name}}. I authorize Kali to use my likeness and voice from this authorization video to generate a custom digital human and voice for me, and to use them in my Kali account for content creation.": "我是{{name}},我授权【喀理系统】使用视频中的肖像、声音,为我生成定制数字人及声音,并在本人【喀理系统】账号中创作使用",
   "name": "名称",
   "nav-item": "导航项",
   "negativeTags": "负面标签",

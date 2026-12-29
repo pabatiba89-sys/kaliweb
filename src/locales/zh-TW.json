@@ -357,7 +357,7 @@
   "music-message": "音樂訊息",
   "music-video-result is-": "音樂錄影帶結果是-",
   "musicVideo": "音樂錄影帶",
-  "My name is {{name}}. I authorize Kali to use my likeness and voice from this authorization video to generate a custom digital human and voice for me, and to use them in my Kali account for content creation.": "我叫{{name}}。我授權Kali使用這支授權影片中的肖像和聲音，為我創造一個客製化的數位人物和聲音，並用於我的Kali帳號內容創作。",
+  "My name is {{name}}. I authorize Kali to use my likeness and voice from this authorization video to generate a custom digital human and voice for me, and to use them in my Kali account for content creation.": "我是{{name}},我授權【喀理系統】使用影片中的肖像、聲音,為我生成客製化數位人及聲音,並在本人【喀理系統】帳號中創作使用",
   "name": "名稱",
   "nav-item": "導航項目",
   "negativeTags": "負面標籤",
