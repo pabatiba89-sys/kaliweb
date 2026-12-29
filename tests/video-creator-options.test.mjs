@@ -8,6 +8,7 @@ import {
 
 test('defaults background music and cover options to enabled', () => {
   assert.deepEqual(resolveCreatorOptionalMedia(), {
+    usePackaging: true,
     useBackgroundMusic: true,
     useCover: true,
     watermarkShow: true,
@@ -16,9 +17,10 @@ test('defaults background music and cover options to enabled', () => {
 
 test('restores disabled optional media flags from saved payloads', () => {
   assert.deepEqual(resolveCreatorOptionalMedia(
-    { useBackgroundMusic: false },
+    { usePackaging: false, useBackgroundMusic: false },
     { useCover: '0', processRules: { watermarkShow: false } },
   ), {
+    usePackaging: false,
     useBackgroundMusic: false,
     useCover: false,
     watermarkShow: false,

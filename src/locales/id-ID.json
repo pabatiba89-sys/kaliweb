@@ -2591,5 +2591,7 @@
   "请先检查上次图片创作任务，避免重复扣费。": "Check your previous image task first to avoid duplicate charges.",
   "上传附件": "Upload attachment",
   "移除附件": "Remove attachment",
+  "不添加素材也会包装": "Gaya tetap diterapkan tanpa media tambahan",
+  "纯口播，无字幕、配乐和封面": "Hanya avatar, tanpa teks, musik, atau sampul",
   "自动提取音频，仅上传声音": "Audio diekstrak otomatis. Hanya audio yang diunggah."
 }

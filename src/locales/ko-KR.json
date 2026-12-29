@@ -2632,5 +2632,7 @@
   "请先检查上次图片创作任务，避免重复扣费。": "Check your previous image task first to avoid duplicate charges.",
   "上传附件": "Upload attachment",
   "移除附件": "Remove attachment",
+  "不添加素材也会包装": "추가 소스 없이도 편집 적용",
+  "纯口播，无字幕、配乐和封面": "자막, 음악, 표지 없이 발표만 생성",
   "自动提取音频，仅上传声音": "오디오를 자동으로 추출해 오디오만 업로드합니다"
 }

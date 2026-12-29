@@ -21,6 +21,7 @@ const findFlag = (sources, keys) => {
 };
 
 export const resolveCreatorOptionalMedia = (...sources) => ({
+  usePackaging: parseBoolean(findFlag(sources, ['usePackaging']), true),
   useBackgroundMusic: parseBoolean(findFlag(sources, ['useBackgroundMusic', 'use_background_music']), true),
   useCover: parseBoolean(findFlag(sources, ['useCover', 'use_cover']), true),
   watermarkShow: parseBoolean(findFlag(
@@ -61,3 +62,25 @@ export const buildCreatorOptionalMedia = ({
       : { coverSwitch: false },
   };
 };
+
+// The standard endpoint treats an empty material list as a plain avatar request.
+// Use the custom broadcast route without falling back to an unstyled render.
+export function creatorSubmission(mode, config, payload) {
+  const paths = config.createPaths || [config.createPath];
+  if (mode !== 'oral' || payload.usePackaging === false || payload.materials.length) {
+    return { paths, body: payload };
+  }
+  const { materials, ...data } = payload.shanjianData;
+  const shanjianData = {
+    ...data,
+    packRules: { ...data.packRules, materialSwitch: false, subtitleSwitch: true },
+  };
+  // Drafts must reopen as ordinary avatar videos, not as a storyboard.
+  if (!payload.is_draft) {
+    shanjianData.scenes = [{ captions: { content: data.content } }];
+  }
+  return {
+    paths: ['/api/video/custom-virtualman-broadcast/create'],
+    body: { ...payload, shanjianData },
+  };
+}
