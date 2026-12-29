@@ -5557,7 +5557,7 @@ img {
   display: flex;
   align-items: center;
   gap: 16px;
-  background: linear-gradient(180deg, light-dark(rgba(245, 250, 247, 0.96), color-mix(in srgb, #1b2824 96%, transparent)), light-dark(rgba(245, 250, 247, 0.78), color-mix(in srgb, #1b2824 78%, transparent)));
+  background: transparent;
   backdrop-filter: blur(18px);
 }
 

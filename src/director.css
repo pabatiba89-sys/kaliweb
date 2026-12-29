@@ -9,7 +9,6 @@
 .app-shell .sidebar :is(.sidebar__version,.brand-copy small) { color: #9ab9ad; }
 .app-shell .sidebar :is(.nav-item,.sidebar__toggle):hover { background: #29463e; }
 .app-shell .sidebar .nav-item.is-active { background: #305c4e; color: #fff; box-shadow: none; }
-.app-shell .topbar { background: #f2f5f0; }
 
 .app-shell .sidebar .sidebar__brand { padding-block: 4px; }
 .sidebar__brand .brand-copy { min-width: 0; text-align: start; }
