@@ -45,7 +45,7 @@ const studios=[
   {name:'音乐 MV',Icon:Disc3,text:'跟着歌曲节奏，把音乐变成画面'}
 ];
 
-export default function DirectorLab({home=false,onInterviewVideo,authed,onLogin,scope,tools,authVersion,language}){
+export default function DirectorLab({progressRef,onConfigured,home=false,onInterviewVideo,authed,onLogin,scope,tools,authVersion,language}){
   const [interview,setInterview]=useState(false);
   const requestedInterview=useRef(language==='zh-CN'&&typeof window!=='undefined'&&window.location.hash==='#interview');
   useEffect(()=>{
@@ -109,7 +109,7 @@ export default function DirectorLab({home=false,onInterviewVideo,authed,onLogin,
     setSettings(values);setEditing(false);chooseFlow(!flow&&changed?'':key);
     try{
       if(!configKey)throw Error();
-      localStorage.setItem(configKey,JSON.stringify(values));
+      localStorage.setItem(configKey,JSON.stringify(values));onConfigured?.();
     }catch{setError('设置仅本次有效，未写入浏览器。');}
   }
   function records(mode){
@@ -506,6 +506,17 @@ export default function DirectorLab({home=false,onInterviewVideo,authed,onLogin,
     </dialog>
     {!authed&&<button onClick={onLogin}>{t('登录后开始创作')}</button>}
   </div>;
+  React.useImperativeHandle(progressRef,()=>configure=>{
+    if(!busy&&!working&&!interview){
+      setList(null);setEditing(configure);
+      if(configure){setPicker(null);setGuide(null);}
+    }
+    requestAnimationFrame(()=>{
+      const panel=document.querySelector('.studio-editor');
+      panel?.scrollIntoView({block:'start',behavior:'smooth'});
+      if(!configure)panel?.querySelector('textarea')?.focus({preventScroll:true});
+    });
+  });
   if(interview&&authed)return <Interview voiceStart={interview==='voice'} scope={scope} back={()=>setInterview(false)} make={onInterviewVideo}/>;
   if(!authed)return <section className="kdl">{renderWelcome(null)}</section>;
   function makeMedia(mode,script){

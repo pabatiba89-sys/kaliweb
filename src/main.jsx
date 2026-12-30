@@ -191,6 +191,8 @@ import './styles.css';
 import './director.css';
 import './workbench-theme.css';
 import './components/workspace-home.css';
+import CreationProgress from './components/CreationProgress.jsx';
+import {assetState,filmState,configState} from './creationProgress.js';
 import WorkspaceStart from './components/WorkspaceStart.jsx';
 import WorkspaceWorkflow from './components/WorkspaceWorkflow.jsx';
 import { useWorkspaceMotion } from './components/WorkspaceMotion.jsx';
@@ -14883,6 +14885,8 @@ export default function App() {
   const [authVersion, setAuthVersion] = useState(0);
   const [pendingInviteCode, setPendingInviteCode] = useState(() => captureInviteCodeFromLocation() || getPendingInviteCode());
   const [inviteAttributionNotice, setInviteAttributionNotice] = useState({ text: '', error: false });
+  const progressDirector=useRef(null);
+  const [pathVersion,setPathVersion]=useState(0);
   const [agentVersion, setAgentVersion] = useState(0);
   const [editorSeed, setEditorSeed] = useState(null);
   const [generatorAgent, setGeneratorAgent] = useState(null);
@@ -15101,7 +15105,7 @@ export default function App() {
   };
 
   const directorView = (isHome || active === 'director-lab') && (
-    <DirectorLab home={isHome} onInterviewVideo={(draft) => {
+    <DirectorLab progressRef={progressDirector} onConfigured={()=>setPathVersion(v=>v+1)} home={isHome} onInterviewVideo={(draft) => {
       localStorage.setItem(VIDEO_PREFILL_KEY, JSON.stringify(draft));
       openVideoCreator({prefill:true,returnTo:active,productionType:'oral'});
     }} tools={directorTools} authVersion={authVersion} language={language} authed={authed} onLogin={() => setLoginOpen(true)} key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
@@ -15236,10 +15240,25 @@ export default function App() {
               authVersion={authVersion}
               language={language}
               onLogin={() => setLoginOpen(true)}
+              progress={language==='zh-CN' ? showCreator=><CreationProgress
+                key={authVersion+':'+lifeScope()} authed={authed} scope={lifeScope()}
+                revision={agentVersion+':'+pathVersion} load={loadCreationPath}
+                open={(step,ready)=>{
+                  if(!authed){setLoginOpen(true);return;}
+                  if(step===0){
+                    selectNav('assistant');
+                    if(!ready)setEditorSeed({});
+                  }else if(step===1||step===2){
+                    selectNav('assets');setAssetInitialMode(step===1?'video':'voice');
+                  }else if(step===3||step===4){
+                    showCreator();
+                    requestAnimationFrame(()=>progressDirector.current?.(step===3));
+                  }else selectNav('publish');
+                }}/>:null}
               director={directorView}
               onVideo={() => openVideoCreator({ productionType: 'oral' })}
             >
-              <WorkspaceWorkflow onSelect={selectNav} onStartVideo={openVideoCreator} />
+              {language!=='zh-CN'&&<WorkspaceWorkflow onSelect={selectNav} onStartVideo={openVideoCreator} />}
               <SupportGrid active={active} onSelect={selectNav} showTrends={showTrends} />
             </WorkspaceStart>
           ) : (
@@ -15490,6 +15509,27 @@ function directorReceipt(result,mode,title){
   const taskId=videoText(detail.task_id,detail.taskId,detail.videoTaskId,detail.video_task_id,result.data?.task_id,result.data?.taskId);
   const recordId=videoText(detail.id,detail.recordId,detail.videoId,detail.video_id);
   return {mode,title,taskId,recordId,url:normalizeVideoRecord(detail).videoUrl};
+}
+
+function loadCreationPath(scope,update){
+  update(3,configState(scope));
+  const params={page:1,page_size:50,pageSize:50};
+  const read=(index,request,parse)=>{
+    request.then(result=>{
+      if(!result.ok)throw Error();
+      update(index,...parse(result));
+    }).catch(()=>index===4?update(4,'unknown','unknown'):update(index,'unknown'));
+  };
+  read(0,fetchInstructionSetPage(1,1,''),r=>[getAgentList(r).length?'done':'todo']);
+  read(1,apiFetch('/api/aihuman/list',{params,timeoutMs:12000}),r=>[assetState(getCreatorPayloadList(r).map(normalizeHuman))]);
+  read(2,apiFetch('/api/ai-voice/list',{params,timeoutMs:12000}),r=>{
+    const voices=getVoiceItems(r);
+    return [assetState((voices.length?voices:getCreatorPayloadList(r)).map(normalizeVoiceAsset))];
+  });
+  read(4,apiFetch('/api/video/production/list',{params:{...params,scene:'digital_human_video'},timeoutMs:12000}),r=>{
+    const rows=getVideoRecords(r.data);
+    return filmState((rows.length?rows:getVideoRecords(r.raw)).map(normalizeVideoRecord));
+  });
 }
 
 const directorTools={
