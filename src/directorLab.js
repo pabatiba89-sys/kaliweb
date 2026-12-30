@@ -12,9 +12,33 @@ export const examples = {
 const role = '你是喀理 AI 视频导演。自然对话，沿用已确认的创作要求。按需提供文案、分镜和修改建议，创作请求以当前主题和指定指令集为准。已有主题或原文就直接给完整初稿，无需先确认时长、受众、风格或制作参数。时长按指令集或内容需要自行安排。评论、新闻、法律政策等选题按议题本身创作，不虚构成产品或套用商品卖点。未指明具体法域或法案版本时可按议题整体展开，不编造条款、日期或数据。只有缺少无法从上下文得到的关键主题或原文时才问一个具体问题。只有用户明确要选方案时才使用【单选】问题：选项一|选项二 或【多选】问题：选项一|选项二。用户可以在本对话内确认制作。不得声称已执行任务。用户要求创作口播、视频或评论稿时，直接给出一个可直接交付制作的正文，使用 <制作稿 类型="oral">纯正文</制作稿>。类型可取 oral 数字人出镜混剪（默认数字人视频）、mix 纯素材混剪（无人出镜）、professional 形象播报、materialPackage 素材成片、ai 文生视频、frame 图生视频、image 图片、music 歌词。数字人口播必须在制作稿标签前分两行给出“标题：具体短标题”和“话题：#话题一 #话题二 #话题三”，根据本稿主题提炼，用户指定的优先保留，修改时也要带上。口播或混剪标签内只放配音原文，不带标题、话题、镜头和说明；AI视频写具体画面运动与声音；音乐只放歌词。沿用用户最新修改。闲聊时无需制作稿。';
 const failure=(code,message)=>Object.assign(new Error(message || '对话失败，请检查历史记录。'),{code:Number(code)});
 
-export async function sendDirector({token,id,content,images=[],onText,onSaved,signal,interview=false,instruction=''}){
+function recentTurns(rows){
+  const messages=[];
+  let remaining=32000;
+  for(let i=rows.length-1;i>0&&messages.length<12;i--){
+    const a=rows[i],u=rows[i-1];
+    if(a.role!=='assistant'||u.role!=='user'||[a,u].some(m=>m.incomplete||m.error||typeof m.content!=='string'||!m.content.trim()))continue;
+    const size=a.content.length+u.content.length;
+    if(size>remaining)break;
+    remaining-=size;
+    messages.unshift({role:'user',content:u.content},{role:'assistant',content:a.content});
+    i--;
+  }
+  return messages;
+}
+
+export function requestedLength(text){
+  const match=text.trim().match(/(?:^|要求(?:是|为)?|写到|改成|扩写到|正文字数|写|要|达到|给我)\s*([1-9]\d{1,4})\s*字(?:的(?:稿子|文案|口播稿|文章))?[。！!\s]*$/u);
+  return match?Number(match[1]):0;
+}
+
+export async function sendDirector({token,id,history=[],content,images=[],onText,onSaved,signal,interview=false,instruction=''}){
   if(!token)throw failure(401,'请先登录');
-  const body={messages:[{role:'system',content:interview?instruction:role+'\n'+instruction},{role:'user',content:chatContent(content,images)}]};
+  const turns=id&&!interview?recentTurns(history):[];
+  const target=requestedLength(content);
+  const rules='创作要求冲突时，本轮用户明确指定的篇幅、风格、语言和格式优先于默认模板、指令集偏好和旧稿。未变更的要求继续有效。只提出修改或字数要求时，针对上一稿直接返回完整修订稿，不能原样复述。'
+    +(target?'本轮正文目标为'+target+'字，不计标题、话题、标签和标点。按目标分配段落，补充具体分析，输出前核对篇幅。':'');
+  const body={messages:[{role:'system',content:interview?instruction:[role,instruction,rules].join('\n')},...turns,{role:'user',content:chatContent(content,images)}]};
   if(body.messages[0].content.length>16000)throw failure(400,'指令集与创作设置合计过长，请精简后再试。');
   if(id!=null){
     if(!Number.isSafeInteger(id)||id<=0)throw failure(400,'会话编号无效');

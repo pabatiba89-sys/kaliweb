@@ -21,7 +21,7 @@ import {Job,ProductionPanel,QuickClip} from './DirectorProduction.jsx';
 import React,{useState,useRef,useEffect} from 'react';
 import {ScanLine,Film,Video,Image as Picture,AudioLines,MessagesSquare,MicVocal,Radio,CopyPlus as RemixIcon,ScanFace,Disc3,ImagePlus,X,Bot,BookOpen,UserRound,ArrowUp,Clapperboard,Plus,History,Play,ChevronDown} from 'lucide-react';
 import {uploadFile,apiFetch,getAccessToken} from './api.js';
-import {humanCopy,examples as baseExamples,sendDirector,restoreDraft,productionPlan,productionModes,reviewShortcut} from './directorLab.js';
+import {humanCopy,examples as baseExamples,requestedLength,sendDirector,restoreDraft,productionPlan,productionModes,reviewShortcut} from './directorLab.js';
 import './directorLab.css';
 import './directorWelcome.css';
 
@@ -392,7 +392,7 @@ export default function DirectorLab({home=false,onInterviewVideo,authed,onLogin,
         setNotice('');render();
       }
       submitted=true;
-      await sendDirector({images,instruction:instruction+directorLanguage(language),token:getAccessToken(),id,content,signal:controller.signal,
+      await sendDirector({history:rows,images,instruction:instruction+directorLanguage(language),token:getAccessToken(),id,content,signal:controller.signal,
         onText:part=>{reply+=part;render();},
         onSaved:value=>{
           if(attached.length)setPhotos([]);
@@ -401,6 +401,11 @@ export default function DirectorLab({home=false,onInterviewVideo,authed,onLogin,
           setAssistant(prepared.item);setBrief(null);drafts.current.delete(id);meta=value;setId(value.conversation_id);render();}});
       if(controller.signal.aborted)return;
       const draft=productionPlan(reply,content);
+      const target=requestedLength(content);
+      if(target&&draft.script&&zh){
+        const count=(draft.script.match(/[\p{L}\p{N}]/gu)||[]).length;
+        setNotice('正文 '+count+' 字，目标 '+target+' 字（不计标点）'+(count<target?'，还差 '+(target-count)+' 字。':'。'));
+      }
       const selection=media||draft.media||mediaStatus(draft.display)?null:modelSelection(reply);
       if(!speaking&&(media||draft.media)){setFlow(draft.media?draft.suggested:mode);setGuide(null);setPicker(null);setBrief(null);}
       if(selection){

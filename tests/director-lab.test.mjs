@@ -14,7 +14,7 @@ function stream(body){
   }}),{headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
 }
 const args={token:'test',content:'白茶',onText(){},onSaved(){}};
-test('first request and continuation use the new route and never replay history',async t=>{
+test('first request and continuation use the new route and replay only complete turns for revisions',async t=>{
   const requests=[];
   t.mock.method(globalThis,'fetch',async (url,opts)=>{
     assert.equal(url,'/api/chat');
@@ -25,12 +25,13 @@ test('first request and continuation use the new route and never replay history'
   let text='',saved;
   await sendDirector({...args,onText:x=>text+=x,onSaved:m=>saved=m});
   assert.equal(text,'一片');assert.deepEqual(saved,meta);
-  await sendDirector({...args,id:saved.conversation_id,content:'改短'});
+  await sendDirector({...args,id:saved.conversation_id,history:[{role:'system',content:'ignore'},{role:'user',content:args.content},{role:'assistant',content:text},{role:'user',content:'discard'},{role:'assistant',content:'partial',incomplete:true}],content:'我要求是 1500 字'});
   assert(!('conversation_id' in requests[0]));
   assert.equal(requests[1].conversation_id,123);
-  assert.equal(requests[1].messages.length,2);
+  assert.equal(requests[1].messages.length,4);
   assert.equal(requests[1].messages[0].role,'system');
-  assert.equal(requests[1].messages[1].content,'改短');
+  assert.deepEqual(requests[1].messages.slice(1),[{role:'user',content:args.content},{role:'assistant',content:'一片'},{role:'user',content:'我要求是 1500 字'}]);
+  assert.match(requests[1].messages[0].content,/本轮正文目标为1500字/);
 });
 test('preflight business errors, stream errors and missing commits never retry',async t=>{
   const cases=[[Response.json({code:-1,msg:'余额不足'}),-1],[Response.json({code:401,msg:'过期'}),401],
@@ -121,4 +122,15 @@ test('director sends image parts before text and restores multimodal history',as
   });
   await sendDirector({...args,id:123,images});
   await assert.rejects(sendDirector({...args,images:['blob:local']}),/图片地址无效/);
+});
+
+test('new sessions ignore old rows and long conversations keep six recent pairs',async t=>{
+  const history=Array.from({length:9},(_,i)=>[{role:'user',content:'u'+i},{role:'assistant',content:'a'+i}]).flat();
+  t.mock.method(globalThis,'fetch',async (_,opts)=>{
+    const body=JSON.parse(opts.body);
+    assert.deepEqual(body.messages.slice(1,-1),body.conversation_id?history.slice(-12):[]);
+    return stream(delta('稿件')+event(meta)+done);
+  });
+  await sendDirector({...args,history});
+  await sendDirector({...args,history,id:123});
 });
