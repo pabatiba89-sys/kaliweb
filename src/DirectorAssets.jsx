@@ -9,6 +9,7 @@ export default function DirectorAssets({tools,request,change,assets,save,onLogin
   const [more,setMore]=useState(false);
   const [loading,setLoading]=useState(false);
   const next=useRef({page:1}),locked=useRef(false),alive=useRef(true);
+  const panel=useRef(null),sentinel=useRef(null),lastEmpty=useRef(null);
   const visible=items.filter(x=>{
     const term=filter.trim().toLowerCase();
     const gender=String(x.meta||'').split(' · ')[0].toLowerCase();
@@ -19,16 +20,20 @@ export default function DirectorAssets({tools,request,change,assets,save,onLogin
   const selected=kind==='material'?assets.material||[]:[assets[kind]].filter(Boolean);
   function choose(item){save(chooseAsset(assets,kind,item));setNotice('');}
   async function load(){
-    if(locked.current)return;
+    if(locked.current||!alive.current)return;
     locked.current=true;setLoading(true);setNotice('');
     try{
       const page=await tools.assets(kind,next.current);
       if(!alive.current)return;
       const seen=new Set(items.map(assetKey));
       const fresh=page.items.filter(x=>!seen.has(assetKey(x))&&seen.add(assetKey(x)));
-      setItems([...items,...fresh]);setMore(page.more&&(fresh.length>0||page.items.length===0));
+      // A page containing only non-video materials can still lead to usable clips.
+      const emptyKey=page.items.length===0?page.filteredPageKey:null;
+      const advanced=fresh.length>0||(emptyKey!=null&&emptyKey!==lastEmpty.current);
+      lastEmpty.current=emptyKey;
+      setItems([...items,...fresh]);setMore(Boolean(page.more&&advanced));
       next.current={page:next.current.page+1,cursor:page.cursor};
-    }catch(e){if(alive.current){if(e.code===401)onLogin();setNotice(e.message);}}
+    }catch(e){if(alive.current){if(e.code===401)onLogin();setNotice(e.message||'资产读取失败');}}
     finally{locked.current=false;if(alive.current)setLoading(false);}
   }
   useEffect(()=>{alive.current=true;load();return()=>{alive.current=false;};},[]);
@@ -39,7 +44,28 @@ export default function DirectorAssets({tools,request,change,assets,save,onLogin
       if(item)choose(item);else setNotice('当前列表没有这个编号，请按显示的序号选择。');
     }
   },[request.action]);
-  return <section className="kdl-assets">
+  useEffect(()=>{
+    const root=panel.current, target=sentinel.current;
+    if(!root||!target||loading||notice||!more)return;
+    let active=true;
+    const requestNext=()=>{
+      if(!active)return;
+      active=false;
+      load();
+    };
+    if(typeof IntersectionObserver==='undefined'){
+      const check=()=>{if(root.scrollHeight-root.scrollTop-root.clientHeight<=160)requestNext();};
+      root.addEventListener('scroll',check);
+      check();
+      return ()=>{active=false;root.removeEventListener('scroll',check);};
+    }
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting))requestNext();
+    },{root,rootMargin:'0px 0px 160px 0px'});
+    observer.observe(target);
+    return ()=>{active=false;observer.disconnect();};
+  },[items,more,loading,notice,filter]);
+  return <section ref={panel} className="kdl-assets">
     <div className="kdl-tabs">{[...new Set([...request.kinds,...Object.keys(labels)])].map(k=>
       <button key={k} aria-pressed={k===kind} onClick={()=>change(k)}>{labels[k]}</button>)}
       <button onClick={close}>收起</button></div>
@@ -56,6 +82,6 @@ export default function DirectorAssets({tools,request,change,assets,save,onLogin
       </div>;
     })}</div>
     {loading?'正在读取资产…':notice?<span role="status">{notice} <button onClick={load}>重新查询</button></span>:!visible.length?'当前没有匹配项':''}
-    {more&&!loading&&<button onClick={load}>加载更多</button>}
+    {more&&!loading&&!notice&&<div ref={sentinel} aria-hidden="true" style={{height:1}}/>}
   </section>;
 }

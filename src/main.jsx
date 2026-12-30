@@ -15522,7 +15522,9 @@ const directorTools={
       items=raw.map(normalizeMaterial).filter(x=>x.type==='video'&&x.url);
     }
     const total=Number(r.data?.total||r.raw?.total);
-    return {items,cursor:template?getTemplateNextCursor(r):kind==='material'?getMaterialNextCursor(r):null,
+    // Identify repeated pages even when filtering removed every result.
+    const filteredPageKey=!items.length&&raw.length?JSON.stringify(raw.map(x=>x?.id??x?.url??x)):null;
+    return {items,filteredPageKey,cursor:template?getTemplateNextCursor(r):kind==='material'?getMaterialNextCursor(r):null,
       more:template?getTemplateHasMore({result:r,cursor:cursor||'',list:raw,page}):kind==='material'?raw.length>0:total>0?page*size<total:raw.length>=size};
   },
   VideoCreatorPage,AIVideoLabPage,MusicStudioPage,ImageStudioPage,AIVideoPackagingPage,PublicInfoPage,
