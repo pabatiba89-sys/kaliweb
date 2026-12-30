@@ -57,3 +57,12 @@
  .daily-bar>div{width:100%;justify-content:space-between}
  .daily-actions button{padding:10px}
 }
+.daily-start{display:grid;grid-template-columns:1.2fr 1fr;gap:7%;align-items:start}
+.daily-start>div{background:var(--paper);border:1px solid var(--line);padding:10px clamp(16px,3cqi,32px) 20px;border-radius:18px}
+.daily label select{width:100%;margin-top:8px;background:var(--paper);color:var(--ink);border-radius:10px;border:1px solid var(--line);padding:12px;font-size:15px}
+.daily-start p{font-size:13px;color:var(--muted)}
+.daily-start aside>div{border-top:1px solid var(--line);padding:12px 0;margin-top:10px}
+.daily-start a{color:var(--ink);text-decoration:none}
+.daily-start a:hover{text-decoration:underline}
+.daily-start>div>.daily-action{margin-top:16px}
+@container(max-width:760px){.daily-start{grid-template-columns:1fr;gap:24px}}
