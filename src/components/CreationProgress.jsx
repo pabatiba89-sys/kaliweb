@@ -32,8 +32,10 @@ export default function CreationProgress({
   authed,
   scope,
   revision,
+  toolbarRef,
+  expanded,
 }) {
-  const [fold, setFold] = useState(false);
+  const [manual, setFold] = useState(null);
   const [tick, refresh] = useState(0);
   const [state, setState] = useState([]);
   useEffect(() => {
@@ -60,7 +62,9 @@ export default function CreationProgress({
   }, [processing, authed, state]);
   const done = state.filter((v) => v === "done").length;
   const current = steps.findIndex((_, i) => state[i] !== "done");
-  const loading = state.includes("loading");
+  const loading = authed && (!state.length || state.includes("loading"));
+  const fold = manual ?? (!expanded && (loading || done === steps.length));
+  useEffect(() => setFold(null), [expanded]);
   const text =
     state[current] === "training"
       ? "训练完成后自动更新，可先准备其他步骤"
@@ -78,32 +82,33 @@ export default function CreationProgress({
   return (
     <section className="creation-path" aria-label="数字人视频创作进度">
       <div className="cp-heading">
-        <button aria-expanded={!fold} onClick={() => setFold(!fold)}>
-          <strong>数字人创作流程</strong>
+        <button
+          className="cp-toggle"
+          aria-expanded={!fold}
+          onClick={() => setFold(!fold)}
+        >
+          <span
+            className="cp-ring"
+            aria-hidden="true"
+            style={{ "--portion": done * 60 + "deg" }}
+          >
+            {done === 6 && <Check size={13} />}
+          </span>
+          <strong>创作流程</strong>
+          {authed && (
+            <span className="cp-count" aria-live="polite">
+              {loading ? "…" : done + "/6"}
+            </span>
+          )}
           <ChevronDown
-            size={15}
+            size={14}
             style={{ transform: fold ? "" : "rotate(180deg)" }}
           />
         </button>
-        <span className="cp-hint">{text}</span>
-        {authed && (
-          <>
-            <span className="cp-count" aria-live="polite">
-              {loading ? "…" : done} / 6 已完成
-            </span>
-            <button
-              disabled={loading}
-              aria-label="刷新进度"
-              title="刷新进度"
-              onClick={() => refresh((n) => n + 1)}
-            >
-              <RefreshCw size={15} />
-            </button>
-          </>
-        )}
+        <div ref={toolbarRef} className="cp-slot" />
       </div>
       {!fold && (
-        <>
+        <div className="cp-details">
           <ol>
             {steps.map(([title, hint, Icon], i) => {
               const value = state[i],
@@ -124,12 +129,11 @@ export default function CreationProgress({
                     </span>
                     <span>
                       <strong>{title}</strong>
-                      <small>
-                        {ready
-                          ? "已完成"
-                          : labels[value] ||
-                            (next ? "从这里开始" : "第 " + (i + 1) + " 步")}
-                      </small>
+                      {ready ? (
+                        <span className="cp-sr">已完成</span>
+                      ) : (
+                        labels[value] && <small>{labels[value]}</small>
+                      )}
                     </span>
                   </button>
                 </li>
@@ -137,12 +141,19 @@ export default function CreationProgress({
             })}
           </ol>
           <div className="cp-note">
-            {authed
-              ? "按账号可用资源、本机设置和最近 50 条数字人视频记录显示。"
-              : "登录后查看自己的进度。"}
-            已有素材可直接跳到创作。
+            <span>{current === -1 ? "可选择任一步骤重新制作" : text}</span>
+            {authed && (
+              <button
+                disabled={loading}
+                aria-label="刷新进度"
+                title="依据账号资源、本机流程设置和最近 50 条数字人视频记录刷新"
+                onClick={() => refresh((n) => n + 1)}
+              >
+                <RefreshCw size={14} />
+              </button>
+            )}
           </div>
-        </>
+        </div>
       )}
     </section>
   );

@@ -15240,7 +15240,7 @@ export default function App() {
               authVersion={authVersion}
               language={language}
               onLogin={() => setLoginOpen(true)}
-              progress={language==='zh-CN' ? showCreator=><CreationProgress
+              progress={language==='zh-CN' ? (showCreator,toolbarRef,expanded)=><CreationProgress toolbarRef={toolbarRef} expanded={expanded}
                 key={authVersion+':'+lifeScope()} authed={authed} scope={lifeScope()}
                 revision={agentVersion+':'+pathVersion} load={loadCreationPath}
                 open={(step,ready)=>{

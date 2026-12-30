@@ -18,8 +18,9 @@ import {flows,buildSettings,flowSteps,missingSteps,flowInstruction} from './dire
 import DirectorAssets from './DirectorAssets.jsx';
 import {labels,chooseAsset,readyMode} from './directorAssets.js';
 import {Job,ProductionPanel,QuickClip} from './DirectorProduction.jsx';
+import {createPortal} from 'react-dom';
 import React,{useState,useRef,useEffect} from 'react';
-import {ScanLine,Film,Video,Image as Picture,AudioLines,MessagesSquare,MicVocal,Radio,CopyPlus as RemixIcon,ScanFace,Disc3,ImagePlus,X,Bot,BookOpen,UserRound,ArrowUp,Clapperboard,Plus,History,Play,ChevronDown} from 'lucide-react';
+import {ScanLine,Film,Video,Image as Picture,AudioLines,MessagesSquare,MicVocal,Radio,CopyPlus as RemixIcon,ScanFace,Disc3,ImagePlus,X,Bot,BookOpen,UserRound,ArrowUp,Clapperboard,Plus,History,Play,SlidersHorizontal,ChevronDown} from 'lucide-react';
 import {uploadFile,apiFetch,getAccessToken} from './api.js';
 import {humanCopy,examples as baseExamples,requestedLength,sendDirector,restoreDraft,productionPlan,productionModes,reviewShortcut} from './directorLab.js';
 import './directorLab.css';
@@ -45,7 +46,7 @@ const studios=[
   {name:'音乐 MV',Icon:Disc3,text:'跟着歌曲节奏，把音乐变成画面'}
 ];
 
-export default function DirectorLab({progressRef,onConfigured,home=false,onInterviewVideo,authed,onLogin,scope,tools,authVersion,language}){
+export default function DirectorLab({toolbar,progressRef,onConfigured,home=false,onInterviewVideo,authed,onLogin,scope,tools,authVersion,language}){
   const [interview,setInterview]=useState(false);
   const requestedInterview=useRef(language==='zh-CN'&&typeof window!=='undefined'&&window.location.hash==='#interview');
   useEffect(()=>{
@@ -469,7 +470,7 @@ export default function DirectorLab({progressRef,onConfigured,home=false,onInter
     {controls}
     <div className="kdl-interviews">
     {home&&zh&&<button className="ki-entry" disabled={!canPlan} onClick={()=>authed?topicsDialog.current.showModal():onLogin()}><Clapperboard size={16}/>客户问题变选题</button>}
-    {language==='zh-CN'&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('text'):onLogin()}><MessagesSquare size={16}/>不知道拍什么？通过文字对话帮你写稿</button>}
+    {language==='zh-CN'&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('text'):onLogin()}><MessagesSquare size={16}/>文字对话写稿</button>}
     {language==='zh-CN'&&typeof window!=='undefined'&&window.speechSynthesis&&(window.SpeechRecognition||window.webkitSpeechRecognition)&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('voice'):onLogin()}><MicVocal size={16}/>语音采访 · 自动发送</button>}
     </div>
     {guided&&!scriptMode&&<button type="button" className="kdl-formats" aria-expanded={formatsOpen}
@@ -570,7 +571,7 @@ export default function DirectorLab({progressRef,onConfigured,home=false,onInter
       </span>)}</div>}
       {flow==='music'&&!picker&&<DirectorMusic options={musicOptions} change={setMusic} disabled={busy||working||check}/>}
       <textarea onPaste={e=>{if(!scriptMode&&e.clipboardData.files.length){e.preventDefault();attach(e.clipboardData.files);}}} rows={1} ref={composer} disabled={busy||working||check} aria-label="创作需求" maxLength={16000} value={input} onChange={e=>setInput(e.target.value)}
-      placeholder={scriptMode?(zh?'粘贴口播正文。保留原文，回车换行。':'请输入数字人口播文案'):guided&&zh&&!flow?'比如，帮我写一条 30 秒口播，聊聊为什么越忙越没进步。':t(picker?'输入「选第2个」或「下一页」':id?'继续修改这条方案…':'输入想法、粘贴原稿，或试试「调取我的数字人」')}
+      placeholder={scriptMode?(zh?'粘贴口播正文。保留原文，回车换行。':'请输入数字人口播文案'):guided&&zh&&!flow?'说说你想讲的事，或贴一条客户常问的问题。':t(picker?'输入「选第2个」或「下一页」':id?'继续修改这条方案…':'输入想法、粘贴原稿，或试试「调取我的数字人」')}
       onKeyDown={e=>{if(scriptMode)return;if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!speaking&&!confirming&&!composerMode&&!photos.length&&cfg?.direct&&!picker&&!reviewShortcut(input,plan)&&input.trim())start(modeForFlow,input.trim());else send();}}}/>
       {scriptMode?<div className="kdl-send">
         {zh&&<small>下一步确认数字人、声音和包装</small>}
@@ -597,13 +598,15 @@ export default function DirectorLab({progressRef,onConfigured,home=false,onInter
         <button disabled={busy||working||check||(!musicChanged&&!photos.length&&!input.trim())} aria-label="发送" title="发送" onClick={()=>send()}>{musicChanged?t('更新提示词'):confirming?'确认制作':(speaking||composerMode)?t('生成提示词'):(cfg?.direct||(guided&&zh))?'发给 AI':null}<ArrowUp size={17}/></button>
       </div>}</footer>}
   </>;
-  return <><section className={'kdl'+(!rows.length&&!list?' kdl-start':'')}>
-    <header>{!guided&&<><span className="kdl-logo"><Clapperboard size={19}/></span>{t('AI 导演实验室')}</>}
+  const inlineTools=guided&&!editing&&toolbar;
+  const actions=<header className={inlineTools?'cp-tools':undefined}>{!guided&&<><span className="kdl-logo"><Clapperboard size={19}/></span>{t('AI 导演实验室')}</>}
       {home&&zh&&!welcome&&<button disabled={!canPlan} onClick={()=>topicsDialog.current.showModal()}>获客选题</button>}
-      <button disabled={busy||working} onClick={()=>{setEditing(!editing);setPicker(null);setGuide(null);}}>{t('流程设置')}</button>
+      <button disabled={busy||working} onClick={()=>{setEditing(!editing);setPicker(null);setGuide(null);}}>{inlineTools&&<SlidersHorizontal size={15}/>}{t('流程设置')}</button>
       <button disabled={busy||working} onClick={()=>list?setList(null):history()}><History size={15}/>{list?'返回对话':t('历史')}</button>
       {!guided&&<button disabled={busy||working} onClick={reset}><Plus size={15}/>新对话</button>}
-    </header>
+    </header>;
+  return <><section className={'kdl'+(!rows.length&&!list?' kdl-start':'')}>
+    {inlineTools?createPortal(actions,toolbar):actions}
     {editing?<FlowSettings tools={tools} initial={flow} settings={settings} save={saveSettings} cancel={()=>setEditing(false)}/>:<>
     {list?<div className="kdl-feed kdl-history">
       <small>最近对话 · 含文案助手记录</small>

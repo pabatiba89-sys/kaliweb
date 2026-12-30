@@ -4,6 +4,7 @@ import ProductionDashboard from './ProductionDashboard.jsx';
 
 export default function WorkspaceStart({ language, authVersion, onLogin, onVideo, director, progress, children }) {
   const [view, setView] = useState('create');
+  const [toolbar,setToolbar] = useState(null);
   const [loaded, setLoaded] = useState(false);
   return <div className="workspace-home">
     <div className="studio-switch">
@@ -17,9 +18,9 @@ export default function WorkspaceStart({ language, authVersion, onLogin, onVideo
         <ChartColumn size={16} aria-hidden="true"/><span>创作数据大屏</span>
       </button>
     </div>
-    {view !== 'stats' && progress?.(()=>setView('create'))}
+    {view !== 'stats' && progress?.(()=>setView('create'),setToolbar,view==='tools')}
     {/* Switching views preserves drafts, pending replies and selected report filters. */}
-    <div className="studio-editor" hidden={view !== 'create'}>{director}</div>
+    <div className="studio-editor" hidden={view !== 'create'}>{progress && React.isValidElement(director) ? React.cloneElement(director,{toolbar:view==='create'?toolbar:null}) : director}</div>
     {view === 'tools' && children}
     {loaded && <div hidden={view !== 'stats'}>
       <ProductionDashboard authVersion={authVersion} language={language} onLogin={onLogin} onCreate={onVideo}/>
