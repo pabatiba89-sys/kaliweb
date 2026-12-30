@@ -188,7 +188,7 @@ import './styles.css';
 import './director.css';
 import './workbench-theme.css';
 import './components/workspace-home.css';
-import ProductionDashboard from './components/ProductionDashboard.jsx';
+import WorkspaceStart from './components/WorkspaceStart.jsx';
 import WorkspaceWorkflow from './components/WorkspaceWorkflow.jsx';
 import { useWorkspaceMotion } from './components/WorkspaceMotion.jsx';
 
@@ -15191,7 +15191,13 @@ export default function App() {
             null
           ) : isHome ? (
             <div className="workspace-home">
-              <ProductionDashboard authVersion={authVersion} language={language} onLogin={() => setLoginOpen(true)} onCreate={() => openVideoCreator()} />
+              <WorkspaceStart
+                authVersion={authVersion}
+                language={language}
+                onLogin={() => setLoginOpen(true)}
+                onDirector={() => selectNav('director-lab')}
+                onVideo={() => openVideoCreator({ productionType: 'oral' })}
+              />
               <WorkspaceWorkflow onSelect={selectNav} onStartVideo={openVideoCreator} />
               <SupportGrid active={active} onSelect={selectNav} showTrends={showTrends} />
             </div>
