@@ -15089,6 +15089,13 @@ export default function App() {
     selectNav('password-reset');
   };
 
+  const directorView = (isHome || active === 'director-lab') && (
+    <DirectorLab onInterviewVideo={(draft) => {
+      localStorage.setItem(VIDEO_PREFILL_KEY, JSON.stringify(draft));
+      openVideoCreator({prefill:true,returnTo:active,productionType:'oral'});
+    }} tools={directorTools} authVersion={authVersion} language={language} authed={authed} onLogin={() => setLoginOpen(true)} key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
+  );
+
   return (
     <div className="app-shell" data-theme={theme}>
       {AFFILIATE_UI_ENABLED && inviteAttributionNotice.text && (
@@ -15190,17 +15197,16 @@ export default function App() {
           ) : generatorAgent ? (
             null
           ) : isHome ? (
-            <div className="workspace-home">
-              <WorkspaceStart
-                authVersion={authVersion}
-                language={language}
-                onLogin={() => setLoginOpen(true)}
-                onDirector={() => selectNav('director-lab')}
-                onVideo={() => openVideoCreator({ productionType: 'oral' })}
-              />
+            <WorkspaceStart
+              authVersion={authVersion}
+              language={language}
+              onLogin={() => setLoginOpen(true)}
+              director={directorView}
+              onVideo={() => openVideoCreator({ productionType: 'oral' })}
+            >
               <WorkspaceWorkflow onSelect={selectNav} onStartVideo={openVideoCreator} />
               <SupportGrid active={active} onSelect={selectNav} showTrends={showTrends} />
-            </div>
+            </WorkspaceStart>
           ) : (
             active === 'trends' ? (
               <HotTrendsPage onTopicSelect={() => selectNav('assistant', { preserveHotTopic: true })} />
@@ -15213,11 +15219,8 @@ export default function App() {
                 onOpenGenerator={(agent) => setGeneratorAgent(agent)}
               />
             ) : active === 'director-lab' ? (
-              <DirectorLab onInterviewVideo={(draft) => {
-                localStorage.setItem(VIDEO_PREFILL_KEY, JSON.stringify(draft));
-                openVideoCreator({prefill:true,returnTo:'director-lab',productionType:'oral'});
-              }} tools={directorTools} authVersion={authVersion} language={language} authed={authed} onLogin={() => setLoginOpen(true)} key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
-            ) : active === 'life-story' && showTrends ? (
+              directorView
+          ) : active === 'life-story' && showTrends ? (
               <LifeStoryPage key={authVersion + ":" + lifeScope()} service={lifeMusicService} scope={lifeScope()}
                 onLogin={() => setLoginOpen(true)} getUploadedUrl={getUploadedUrl}
                 normalizeVideo={normalizeAIVideoRecord} normalizeVoice={normalizeTtsTask}

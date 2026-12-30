@@ -179,54 +179,38 @@ button.workspace-workflow__card:hover, .workspace-workflow__choices button:hover
 }
 @media (prefers-reduced-motion: reduce) { .workspace-workflow *, .workspace-workflow *::before { animation: none !important; transition: none !important; } }
 
-/* Keep the brand artwork local to the launch area, independent of app theme. */
-.workspace-home { container: studio / inline-size; }
-.studio-start {
-  border-radius: 20px;
-  background: linear-gradient(90deg,#050d21 0%,#050d21ee 35%,transparent 74%),
-    url('/films/global.webp') right 44% / 78% auto no-repeat #050d21;
-  color: #fff;
-  padding: clamp(24px,3.2cqi,44px);
+/* The home view hosts the same composer as Director Lab. */
+.studio-switch {
+  display: flex; gap: clamp(14px, 3vw, 36px); align-items: stretch;
+  border-bottom: 1px solid var(--line); margin-bottom: 18px;
 }
-.studio-start__intro { width: min(100%,max(430px,58%)); overflow-wrap: anywhere; }
-.studio-start__intro > span { color: #f6d79e; font-size: 12px; font-weight: 650; letter-spacing: .17em; }
-.studio-start h1 { color: white; font-size: clamp(26px,3.3cqi,42px); font-weight: 600; letter-spacing: -.03em; line-height: 1.25; margin: 12px 0 26px; }
-.studio-start__actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.studio-start__actions button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-  padding: 11px 19px; min-height: 44px; max-width: 100%; line-height: 1.45;
-  background: #0c1930e8; color: white; border: 1px solid #ffffff57;
-  cursor: pointer; font-size: 14px; font-weight: 550; border-radius: 24px;
+.studio-switch button {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 10px 2px 13px; margin-bottom: -1px; background: transparent;
+  color: var(--muted); font: inherit; font-size: 14px; line-height: 1.4;
+  text-align: start; overflow-wrap: anywhere; cursor: pointer;
+  border: 0; border-bottom: 2px solid transparent;
 }
-.studio-start__actions button:first-child { color: #0b1528; background: #f6d79e; border-color: transparent; }
-.studio-start__actions button:hover { filter: brightness(1.15); border-color: #fff; }
-.studio-start__actions button:focus-visible { outline: 2px solid white; outline-offset: 4px; }
-.studio-start__actions svg, .studio-stats summary svg { flex: none; }
-.studio-stats > summary {
-  cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 50px;
-  color: var(--green-dark); font-size: 14px; font-weight: 550; list-style: none;
+.studio-switch svg { flex: none; }
+.studio-switch button:hover { color: var(--ink); }
+.studio-switch button[aria-pressed=true] {
+  color: var(--green-dark); border-color: currentColor; font-weight: 600;
 }
-.studio-stats > summary::-webkit-details-marker { display: none; }
-.studio-stats > summary svg:last-child { margin-inline-start: auto; }
-.studio-stats[open] > summary svg:last-child { transform: rotate(180deg); }
-.studio-stats > summary:hover { color: var(--ink); }
-.studio-stats > .production-dashboard:not(.is-fullscreen) .production-dashboard__intro { display: none; }
-.studio-stats > .production-dashboard:not(.is-fullscreen) .production-dashboard__header { justify-content: flex-end; }
+.studio-switch button:focus-visible { outline: 2px solid var(--green-dark); outline-offset: 2px; }
+.workspace-home > [hidden] { display: none; }
+.studio-editor .kdl { width: min(100%, 980px); height: calc(100dvh - 186px); }
+.studio-editor .kdl:has(.kdl-welcome) { height: auto; min-height: max(440px, calc(100dvh - 186px)); }
+.studio-editor .kdl-feed:has(> .kdl-welcome) { flex: 1 0 auto; overflow: visible; }
+.studio-editor .kdl .kdl-welcome { padding-block: clamp(22px, 5vh, 64px); }
+.studio-editor .kdl .kdl-welcome h2 { font-weight: 550; letter-spacing: -.025em; }
+.studio-editor .kdl .kdl-iris { width: 36px; }
+.studio-editor .kdl > small:last-child { align-self: center; }
 .workspace-home .workspace-launcher__card { min-height: 74px; padding: 14px; }
-@container studio (max-width: 680px) {
-  .studio-start {
-    padding: 24px 18px;
-    background: linear-gradient(90deg,#050d21 2%,#050d21dc 35%,#050d2126),
-      url('/films/global-mobile.webp') right center / auto 115% no-repeat #050d21;
-  }
-  .studio-start__intro { width: 100%; }
-  .studio-start h1 { font-size: clamp(22px,6cqi,30px); max-width: 90%; text-shadow: 0 1px 6px #03091f; }
-  .studio-start__actions { gap: 8px; }
-  .studio-start__actions button { padding: 10px 13px; font-size: 13px; gap: 6px; }
-}
-@container studio (max-width: 400px) {
-  .studio-start__actions { display: grid; justify-content: start; }
-  .studio-start__actions button { padding: 10px; }
-  .studio-start__actions svg { display: none; }
+@media (max-width: 680px) {
+  .studio-switch { gap: 12px; justify-content: space-between; margin-bottom: 12px; }
+  .studio-switch button { font-size: 13px; padding-inline: 0; }
+  .studio-switch svg { display: none; }
+  .studio-editor .kdl { height: calc(100dvh - 158px); }
+  .studio-editor .kdl .kdl-welcome { padding-block: 22px; }
   .workspace-home .workspace-launcher__card { padding: 10px; gap: 6px; }
 }
