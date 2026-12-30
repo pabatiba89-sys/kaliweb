@@ -8,8 +8,8 @@ test('opening Director Lab starts fresh even with legacy unscoped images',async(
       import React from 'react';
       import {renderToStaticMarkup} from 'react-dom/server';
       import DirectorLab from './src/DirectorLab.jsx';
-      export default ()=> {
-        return renderToStaticMarkup(React.createElement(DirectorLab,{scope:'demo',authed:true,language:'zh-CN',tools:{}}));
+      export default (home=false)=> {
+        return renderToStaticMarkup(React.createElement(DirectorLab,{home,scope:'demo',authed:true,language:'zh-CN',tools:{}}));
       };
     `},
     platform:'node',bundle:true,format:'cjs',write:false,packages:'external',
@@ -36,4 +36,10 @@ test('opening Director Lab starts fresh even with legacy unscoped images',async(
   assert.match(html,/文字对话/);
   assert.match(html,/语音采访/);
   assert.doesNotMatch(html,/old-image|图片记录/);
+  const home=mod.exports.default(true);
+  assert.match(home,/让 AI 帮我写/);
+  assert.match(home,/我有现成文案/);
+  assert.match(home,/更多创作方式/);
+  assert.doesNotMatch(home,/class="kdl-cards"|class="kdl-direct"/);
+  assert.equal(home.match(/class="kdl-composer"/g)?.length,1);
 });

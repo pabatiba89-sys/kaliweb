@@ -88,3 +88,34 @@
   .kdl:has(.kdl-welcome)>header button {padding:5px;font-size:11px}
   .kdl .kdl-composer .kdl-send {gap:3px}
 }
+
+/* Separate drafting from using a finished script on the workspace home. */
+.studio-editor .kdl .kdl-intent {
+  display:flex; gap:18px; align-items:center; margin:0 4px 14px;
+  border-bottom:1px solid var(--line);
+}
+.studio-editor .kdl .kdl-intent button {
+  background:transparent; border:0; border-radius:0; border-bottom:2px solid transparent;
+  padding:4px 0 10px; margin-bottom:-1px; color:var(--muted); font-size:14px;
+}
+.studio-editor .kdl .kdl-intent button[aria-pressed=true] {
+  color:var(--green-dark); border-color:currentColor; font-weight:600;
+}
+.studio-editor .kdl .kdl-welcome .kdl-composer textarea {
+  min-height:84px; max-height:clamp(140px,28dvh,340px); line-height:1.65;
+}
+.studio-editor .kdl .kdl-welcome > .kdl-formats {
+  display:inline-flex; gap:5px; align-items:center; margin-top:10px; padding:7px 12px;
+  background:transparent; color:var(--muted); border:0; font-size:13px;
+}
+.studio-editor .kdl .kdl-formats[aria-expanded=true] svg {transform:rotate(180deg)}
+.studio-editor .kdl .kdl-formats:hover {color:var(--green-dark);background:var(--paper)}
+.studio-editor .kdl .kdl-cards {margin-top:8px}
+.studio-editor .kdl .kdl-composer .kdl-send > small {color:var(--muted);font-size:12px}
+.studio-editor .kdl .kdl-composer .kdl-send button:last-child {padding-inline:14px}
+@container (max-width:480px) {
+  .studio-editor .kdl .kdl-intent {gap:14px}
+  .studio-editor .kdl .kdl-intent button {font-size:13px}
+  .studio-editor .kdl .kdl-composer .kdl-send button:last-child {padding-inline:9px}
+  .studio-editor .kdl .kdl-composer .kdl-send > small {width:100%}
+}

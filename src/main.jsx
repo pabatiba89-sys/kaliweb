@@ -561,13 +561,12 @@ function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, language }
               onClick={() => onSelect(item.id)}
             >
               <Icon size={19} />
-              <span className="sidebar__labels" translate="no"><span lang={language}>{label}</span>{!english && label !== item.en && <small lang="en">{item.en}</small>}</span>
-              {item.ai && <span className="ai-nav-dot" aria-hidden="true" />}
+              <span className="sidebar__labels" translate="no"><span lang={language}>{label}</span></span>
             </button>
           );
         })}
       </nav>
-      <a className="nav-item" href={docsPath(locale)} title={english ? docsLabel : `${docsLabel} · Docs`}><BookOpen size={19} /><span className="sidebar__labels" translate="no"><span lang={language}>{docsLabel}</span>{!english && <small lang="en">Docs</small>}</span></a>
+      <a className="nav-item" href={docsPath(locale)} title={english ? docsLabel : `${docsLabel} · Docs`}><BookOpen size={19} /><span className="sidebar__labels" translate="no"><span lang={language}>{docsLabel}</span></span></a>
       <div className="sidebar__version" aria-label={`Version ${APP_VERSION}`}>
         <span>{APP_VERSION}</span>
       </div>
@@ -15090,7 +15089,7 @@ export default function App() {
   };
 
   const directorView = (isHome || active === 'director-lab') && (
-    <DirectorLab onInterviewVideo={(draft) => {
+    <DirectorLab home={isHome} onInterviewVideo={(draft) => {
       localStorage.setItem(VIDEO_PREFILL_KEY, JSON.stringify(draft));
       openVideoCreator({prefill:true,returnTo:active,productionType:'oral'});
     }} tools={directorTools} authVersion={authVersion} language={language} authed={authed} onLogin={() => setLoginOpen(true)} key={authVersion + ':' + lifeScope()} scope={lifeScope()} />
