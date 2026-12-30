@@ -2,6 +2,7 @@ import {directorCopy} from './directorLocale.js';
 import {humanDefaults,fillHumanDefaults,humanRequirements} from './directorHuman.js';
 import {applyAssets} from './directorAssets.js';
 import { matchRecord } from './directorLab.js';
+import FirstCut from './FirstCut.jsx';
 import DirectorLab from './DirectorLab.jsx';
 import { isVoiceVideo, prepareVoiceFile } from './voiceTrainingFile.js';
 import { trainingAuthText } from './trainingAuth.js';
@@ -14888,6 +14889,8 @@ export default function App() {
   const [videoStudioInitialSection, setVideoStudioInitialSection] = useState('oral');
   const t = useMemo(() => getCopy(language), [language]);
   const showTrends = language === 'zh-CN' || language === 'zh-TW';
+  const cutDraft=useRef(null);
+  const [tryCut,setTryCut]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('studio')==='try');
   const isHome = active === 'home' || (active === 'trends' && !showTrends);
 
   useEffect(() => {
@@ -14985,6 +14988,7 @@ export default function App() {
   };
   const refreshAuth = () => setAuthVersion((value) => value + 1);
   const logout = () => {
+    cutDraft.current=null;setTryCut(false);
     clearSession();
     refreshAuth();
   };
@@ -15195,6 +15199,17 @@ export default function App() {
             />
           ) : generatorAgent ? (
             null
+          ) : isHome && tryCut ? (
+            <FirstCut initial={cutDraft.current} onLogin={()=>setLoginOpen(true)} leave={()=>{
+              const url=new URL(window.location.href);
+              url.searchParams.delete('studio');
+              window.history.replaceState(window.history.state,'',url);
+              cutDraft.current=null;setTryCut(false);
+            }} make={(draft,snapshot)=>{
+              cutDraft.current=snapshot;
+              localStorage.setItem(VIDEO_PREFILL_KEY,JSON.stringify(draft));
+              openVideoCreator({prefill:true,returnTo:'home',productionType:'oral'});
+            }}/>
           ) : isHome ? (
             <WorkspaceStart
               authVersion={authVersion}
