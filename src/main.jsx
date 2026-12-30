@@ -2,6 +2,8 @@ import {directorCopy} from './directorLocale.js';
 import {humanDefaults,fillHumanDefaults,humanRequirements} from './directorHuman.js';
 import {applyAssets} from './directorAssets.js';
 import { matchRecord } from './directorLab.js';
+import DailyDesk from './DailyDesk.jsx';
+import {nickname as dailyName} from './directorSpeakers.js';
 import FirstCut from './FirstCut.jsx';
 import DirectorLab from './DirectorLab.jsx';
 import { isVoiceVideo, prepareVoiceFile } from './voiceTrainingFile.js';
@@ -12079,6 +12081,11 @@ const normalizeHotSearch = (response = {}) => {
     hasMore: summary.hasMore !== undefined ? Boolean(summary.hasMore) : items.length >= HOT_PAGE_SIZE,
   };
 };
+async function loadDeskNews(){
+  const result=await apiFetch('/api/hotlist/search',{method:'POST',auth:false,timeoutMs:12000,
+    body:{mode:'REALTIME',rootCategories:['新闻','媒体'],keywords:[],limit:0,offset:0,distinct:false}});
+  return result.ok?normalizeHotSearch(result).items.filter(item=>!isHotSourceExcluded(item.source)):[];
+}
 const normalizeHotList = (response = {}) => toList(response.data || response.raw?.data).map(normalizeTopic);
 const hotSourceIcon = (rootCategory) => (rootCategory === '媒体' ? '📣' : '📰');
 const excludedHotSources = new Set(['索比光伏', '储能中国网', '能源界', '国家能源局', '电视猫']);
@@ -14890,6 +14897,7 @@ export default function App() {
   const t = useMemo(() => getCopy(language), [language]);
   const showTrends = language === 'zh-CN' || language === 'zh-TW';
   const cutDraft=useRef(null);
+  const [daily,setDaily]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('studio')==='today');
   const [tryCut,setTryCut]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('studio')==='try');
   const isHome = active === 'home' || (active === 'trends' && !showTrends);
 
@@ -15199,6 +15207,19 @@ export default function App() {
             />
           ) : generatorAgent ? (
             null
+          ) : isHome && daily ? (
+            <DailyDesk scope={lifeScope()} key={lifeScope()||String(authed)} name={authed?dailyName(getStoredUserInfo()):''}
+              tools={directorTools} loadNews={loadDeskNews} onLogin={()=>setLoginOpen(true)}
+              leave={()=>{
+                const url=new URL(window.location.href);
+                url.searchParams.delete('studio');
+                window.history.replaceState(window.history.state,'',url);
+                setDaily(false);
+              }}
+              make={draft=>{
+                localStorage.setItem(VIDEO_PREFILL_KEY,JSON.stringify(draft));
+                openVideoCreator({prefill:true,returnTo:'home',productionType:'oral'});
+              }}/>
           ) : isHome && tryCut ? (
             <FirstCut initial={cutDraft.current} onLogin={()=>setLoginOpen(true)} leave={()=>{
               const url=new URL(window.location.href);
