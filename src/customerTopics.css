@@ -1,0 +1,27 @@
+.customer-topics {
+  margin:auto; width:min(720px,94vw); max-height:88dvh; padding:clamp(18px,3vw,32px);
+  border:1px solid var(--line); border-radius:20px; background:var(--paper); color:var(--ink);
+  overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; line-height:1.55;
+}
+.customer-topics::backdrop { background:#071b1a70; backdrop-filter:blur(4px) }
+.customer-topics header,.customer-topics section {display:flex;align-items:center;justify-content:space-between;gap:16px}
+.customer-topics h2,.customer-topics h3 {margin:0;font-size:clamp(18px,3vw,24px);font-weight:600}
+.customer-topics label {display:block;min-width:0;margin-top:16px;font-size:14px}
+.customer-topics input {display:block;width:100%;margin-top:7px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper-soft);color:var(--ink);font-size:15px}
+.customer-topics button {display:inline-flex;gap:4px;align-items:center;justify-content:center;cursor:pointer;background:var(--paper-soft);color:var(--green-dark);border:1px solid var(--line);font-size:13px;min-height:36px;padding:6px 12px;border-radius:20px;flex:none}
+.customer-topics button:hover {background:var(--mint)}
+.customer-topics header button {border:none;padding:8px;background:none}
+.customer-topics .topic-context {display:grid;grid-template-columns:1fr 1.4fr;gap:12px}
+.customer-topics .topic-samples {display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.customer-topics p {font-size:13px;margin:6px 0 0;color:var(--muted)}
+.customer-topics p[role] {margin:18px 0 12px}
+.customer-topics section {border-top:1px solid var(--line);padding:16px 0}
+.customer-topics section small {color:var(--green-dark);font-size:12px}
+.customer-topics section h3 {font-size:17px;margin:4px 0}
+.customer-topics section button {color:var(--paper);background:var(--ink)}
+.customer-topics section button:hover {background:var(--green-dark)}
+@media(max-width:580px){
+ .customer-topics .topic-context {grid-template-columns:1fr;gap:0}
+ .customer-topics section {flex-direction:column;align-items:start;gap:10px}
+ .customer-topics input {font-size:16px}
+}

@@ -1,3 +1,4 @@
+import CustomerTopics from './CustomerTopics.jsx';
 import Interview from './Interview.jsx';
 import {directorCopy,directorLanguage} from './directorLocale.js';
 import {CONTACT_EMAIL} from './contact.js';
@@ -79,6 +80,7 @@ export default function DirectorLab({home=false,onInterviewVideo,authed,onLogin,
   const cfg=flow?buildSettings(flow,settings[flow]):null;
   const musicOptions={song:settings.music?.song||'lyrics',...music};
   const liveContact=useRef(null);
+  const topicsDialog=useRef(null);
   const speaking=flow==='dialogue'||flow==='solo';
   const modeForFlow=speaking?'ai':flow==='ai'&&cfg.frame?'frame':flow;
   const [brief,setBrief]=useState(null);
@@ -445,12 +447,23 @@ export default function DirectorLab({home=false,onInterviewVideo,authed,onLogin,
     setFormatsOpen(false);
     composer.current?.focus();
   }
+  const canPlan=home&&zh&&!busy&&!working&&!check&&!picker&&!guide&&!photos.length&&!editing&&!list;
+  function insertBrief(brief){
+    const next=input.trim()?input+'\n\n'+brief:brief;
+    if(next.length>16000)return false;
+    chooseFlow('');
+    setInput(next);
+    setFormatsOpen(false);
+    requestAnimationFrame(()=>composer.current?.focus());
+    return true;
+  }
   const renderWelcome=(controls)=> <div className="kdl-welcome">
     {directorIris}
     <h2>{t(authed?'今天想创作什么？':'AI 导演实验室')}</h2>
     {!authed&&<p>{t('选择一种创作方式，登录后开始体验。')}</p>}
     {controls}
     <div className="kdl-interviews">
+    {home&&zh&&<button className="ki-entry" disabled={!canPlan} onClick={()=>authed?topicsDialog.current.showModal():onLogin()}><Clapperboard size={16}/>客户问题变选题</button>}
     {language==='zh-CN'&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('text'):onLogin()}><MessagesSquare size={16}/>AI 采访师 · 文字对话</button>}
     {language==='zh-CN'&&typeof window!=='undefined'&&window.speechSynthesis&&(window.SpeechRecognition||window.webkitSpeechRecognition)&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('voice'):onLogin()}><MicVocal size={16}/>语音采访 · 自动发送</button>}
     </div>
@@ -570,6 +583,7 @@ export default function DirectorLab({home=false,onInterviewVideo,authed,onLogin,
   </>;
   return <><section className={'kdl'+(!rows.length&&!list?' kdl-start':'')}>
     <header>{!guided&&<><span className="kdl-logo"><Clapperboard size={19}/></span>{t('AI 导演实验室')}</>}
+      {home&&zh&&!welcome&&<button disabled={!canPlan} onClick={()=>topicsDialog.current.showModal()}>获客选题</button>}
       <button disabled={busy||working} onClick={()=>{setEditing(!editing);setPicker(null);setGuide(null);}}>{t('流程设置')}</button>
       <button disabled={busy||working} onClick={()=>list?setList(null):history()}><History size={15}/>{list?'返回对话':t('历史')}</button>
       {!guided&&<button disabled={busy||working} onClick={reset}><Plus size={15}/>新对话</button>}
@@ -643,6 +657,7 @@ export default function DirectorLab({home=false,onInterviewVideo,authed,onLogin,
     {!welcome&&!(home&&original&&picker&&guide)&&controls}
     <small>{t('限时免费')}</small></>}
   </section>
+    {home&&zh&&<CustomerTopics dialog={topicsDialog} hasDraft={!!input.trim()} insert={insertBrief} disabled={!canPlan}/>}
     {panel&&<ProductionPanel key={panel.revision} draft={panel} tools={tools} language={language} authVersion={authVersion}
       onLogin={onLogin} open={open} close={()=>setPanel(null)} created={created}
       remix={draft=>{setPanel(null);chooseFlow('oral');start('oral',draft.script,assets,draft);}}
