@@ -469,7 +469,7 @@ export default function DirectorLab({home=false,onInterviewVideo,authed,onLogin,
     {controls}
     <div className="kdl-interviews">
     {home&&zh&&<button className="ki-entry" disabled={!canPlan} onClick={()=>authed?topicsDialog.current.showModal():onLogin()}><Clapperboard size={16}/>客户问题变选题</button>}
-    {language==='zh-CN'&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('text'):onLogin()}><MessagesSquare size={16}/>AI 采访师 · 文字对话</button>}
+    {language==='zh-CN'&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('text'):onLogin()}><MessagesSquare size={16}/>不知道拍什么？通过文字对话帮你写稿</button>}
     {language==='zh-CN'&&typeof window!=='undefined'&&window.speechSynthesis&&(window.SpeechRecognition||window.webkitSpeechRecognition)&&<button className="ki-entry" disabled={busy||working||check} onClick={()=>authed?setInterview('voice'):onLogin()}><MicVocal size={16}/>语音采访 · 自动发送</button>}
     </div>
     {guided&&!scriptMode&&<button type="button" className="kdl-formats" aria-expanded={formatsOpen}

@@ -1,0 +1,59 @@
+---
+import { CONTACT_EMAIL } from '../contact.js';
+const {locale}=Astro.props;
+const zh=locale.startsWith('zh');
+const label=({es:'Ayuda',fr:'Aide',de:'Hilfe',pt:'Ajuda',ar:'مساعدة',it:'Aiuto',ja:'ヘルプ',ko:'도움말',id:'Bantuan',vi:'Trợ giúp',tr:'Yardım',ru:'Помощь',th:'ช่วยเหลือ',pl:'Pomoc',ro:'Ajutor',el:'Βοήθεια',nl:'Hulp',uk:'Допомога',cs:'Nápověda',fi:'Ohje',hi:'सहायता','zh-cn':'帮助','zh-tw':'幫助'} as Record<string,string>)[locale]||'Help';
+---
+<aside id="k-support" data-locale={locale}>
+<button class="ks-open" aria-haspopup="dialog" aria-controls="ks-dialog"><span>?</span>{label}</button>
+<dialog id="ks-dialog" aria-labelledby="ks-title">
+<header><strong id="ks-title">{zh?'喀理帮助':label}</strong><button class="ks-close" aria-label={zh?'关闭':'Close'}>×</button></header>
+<nav>
+<button aria-pressed="true">{zh?'问 AI':'Ask AI'}</button>
+<button aria-pressed="false">{zh?'联系人工':'Contact'}</button>
+</nav>
+<section>
+{locale==='zh-cn'&&<a class="ks-start" href="/app/zh-cn/#interview" target="_blank" rel="noopener">不知道拍什么？跟我聊聊，我来帮你写稿 ↗</a>}
+<form>
+<label for="ks-q">{zh?'你在哪一步卡住了？':'Where are you stuck?'}</label>
+<textarea id="ks-q" required maxlength="600" rows="3" placeholder={zh?'用自己的话说就行，请勿填写密码或验证码。':'Describe the problem. Never include passwords or codes.'}></textarea>
+<small>{zh?'AI 会参考喀理教程回答。每次提问消耗 1 积分并保存对话。':'Answers use Kali guides. Each question costs 1 credit and saves a chat.'}</small>
+<button type="submit">{zh?'提问':'Ask AI'}</button>
+</form>
+<div role="status"></div>
+<div class="ks-links"></div>
+<a href={'/'+locale+'/docs/'} target="_blank" rel="noopener">{zh?'免费查看全部教程':'Browse free guides'} ↗</a>
+</section>
+<section hidden>
+<strong>{zh?'微信扫码添加「岳同学」':'WeChat · 岳同学'}</strong>
+<a href="/contact/wechat-card.png" target="_blank" rel="noopener"><img src="/contact/wechat-card.png" width="180" height="250" loading="lazy" alt={zh?'点击查看微信二维码原图':'Open WeChat QR code'}/></a>
+<strong>{zh?'发邮件':'Email'}</strong>
+<a href={'mailto:'+CONTACT_EMAIL}>{CONTACT_EMAIL}</a>
+</section>
+</dialog>
+</aside>
+<script>
+import '../helpPanel.js';
+</script>
+<style is:global>
+#k-support{font:15px/1.6 system-ui,sans-serif;color:#142e29}
+#k-support button{cursor:pointer;font:inherit;color:inherit;border:none;background:transparent;padding:7px 12px;min-height:38px;border-radius:22px}
+#k-support .ks-open{position:fixed;z-index:990;inset-inline-end:14px;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:5px;background:white;color:#125747;box-shadow:0 3px 18px #09292124;border:1px solid #d6e6e0;font-size:14px}
+#k-support .ks-open span{border:1.6px solid;border-radius:50%;width:18px;line-height:17px;font-weight:bold}
+#ks-dialog{position:fixed;inset:0;margin:auto;border:0;border-radius:22px;padding:22px;width:min(420px,94vw);box-sizing:border-box;max-height:88dvh;background:#fff;color:#142e29;text-align:start;overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 80px #00251d30}
+#ks-dialog::backdrop{background:#061c1960}
+#ks-dialog header,#ks-dialog nav{position:static;display:flex;align-items:center;gap:6px;justify-content:space-between;padding:0;background:none;border:none;width:auto;height:auto;font-size:19px}
+#ks-dialog nav{justify-content:start;font-size:15px;border-bottom:1px solid #deeae5;padding:10px 0}
+#k-support button[aria-pressed=true],#k-support button:hover,#ks-dialog .ks-start{background:#eaf6f1;color:#095d4b}
+#ks-dialog section:not([hidden]),#ks-dialog form{display:grid;gap:12px;margin:0;padding:14px 0 0;background:none;border:0}
+#ks-dialog section[hidden],#ks-dialog div:empty{display:none}
+#ks-dialog textarea{width:100%;box-sizing:border-box;padding:12px;background:white;border:1px solid #adccc1;border-radius:12px;color:inherit;font:inherit;resize:vertical}
+#ks-dialog small{font-size:13px;color:#48615a}
+#k-support button[type=submit]{background:#096954;color:white}
+#k-support button:disabled{opacity:.55;cursor:wait}
+#ks-dialog a{display:block;color:#096954;overflow-wrap:anywhere}
+#ks-dialog .ks-start{border-radius:12px;padding:10px}
+#ks-dialog [role=status]{white-space:pre-wrap;overflow-wrap:anywhere}
+#ks-dialog img{display:block;margin:auto;width:180px;height:auto}
+@media(max-width:640px){#k-support .ks-open{font-size:12px;bottom:calc(122px + env(safe-area-inset-bottom));inset-inline-end:5px;padding:5px 8px}}
+</style>

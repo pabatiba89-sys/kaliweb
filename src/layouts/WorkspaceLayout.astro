@@ -1,4 +1,5 @@
 ---
+import Help from "../components/Help.astro";
 import WorkspaceApp from '../main.jsx';
 import '../styles.css';
 import { localeMeta, supportedLocales } from '../site/localization.js';
@@ -58,6 +59,7 @@ const schema = { '@context': 'https://schema.org', '@graph': [
         <nav class="workspace-guide__grid workspace-guide__panel" aria-label="Languages">{supportedLocales.map((code) => <a href={workspacePath(code, workspacePagesForLocale(code).some((entry) => entry.id === page) ? page : 'home')} lang={localeMeta[code].hreflang} dir={localeMeta[code].dir} aria-current={code === locale ? 'page' : undefined}>{localeMeta[code].label}</a>)}</nav>
       </details>
     </section>
+    <Help locale={locale} />
   </body>
 </html>
 <style>

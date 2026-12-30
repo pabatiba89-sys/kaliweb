@@ -1,4 +1,5 @@
 ---
+import Help from "../components/Help.astro";
 import { homeSolutionsZh } from '../site/home-solutions.js';
 import {
   LEGAL_COMPANY_ADDRESS,
@@ -183,5 +184,6 @@ const jsonLd = {
     <script>
       import '../site/brand-motion.js';
     </script>
+    <Help locale={locale} />
   </body>
 </html>
