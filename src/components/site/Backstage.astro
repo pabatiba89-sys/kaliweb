@@ -38,21 +38,32 @@ const tools=[
 ];
 ---
 <div class="editorial">
-  <section class="opening section-wrap">
-    <div>
-      <p class="kicker">喀理 Kali　 /　 个人 IP 创作平台</p>
-      <h1>让你的判断，<br/>影响更多人。</h1>
-      <p>从一次 AI 采访，到一档持续更新的个人栏目。</p>
-      <div class="actions"><a class="start" href={interview}>开始 IP 访谈 ↗</a><a href="#films">看完整视频 ↓</a></div>
-      <aside class="credit" aria-label="喀理客户"><span>喀理客户</span><strong>老陆</strong><span>千万粉丝博主 · 平民商学院</span></aside>
+  <section class="opening">
+    <picture>
+      <source media="(max-width: 760px)" srcset="/films/global-mobile.webp"/>
+      <img src="/films/global.webp" fetchpriority="high" alt="影像与剪辑时间线环绕地球，连接上海与世界"/>
+    </picture>
+    <div class="section-wrap lead">
+      <p class="signature">喀理 KALI AI <span>个人影响力操作系统</span></p>
+      <h1>不拍，不剪，不内耗。<br/><em>轻松打造 IP。</em></h1>
+      <p>AI 智能体把你的经历写成口播稿，<br/>数字人替你出镜，喀理帮你剪辑、发布。</p>
+      <div class="actions">
+        <a class="start" href={interview}>开始 AI 访谈　↗</a>
+        <button class="watch" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5 3v14l12-7z"/></svg>观看样片</button>
+      </div>
     </div>
-    <figure class="preview">
-      <video id="ip-preview" muted playsinline loop controls preload="none" poster="/films/kali-reel.jpg" src="/films/kali-reel.mp4" aria-label="喀理模板短片，人物口播与沙龙现场混剪，无声"></video>
-      <figcaption>模板选片　 /　 12 秒 · 无声</figcaption>
-    </figure>
+    <aside class="section-wrap credit" aria-label="喀理客户">
+      <span>他们的视频后台，有喀理</span>
+      <div><strong>老陆 · 平民商学院</strong><small>千万级粉丝博主</small></div>
+      <div><strong>医美头部 IP</strong></div>
+    </aside>
+    <dialog aria-label="喀理视频模板预览">
+      <form method="dialog"><span>喀理模板样片 · 12 秒 · 无声</span><button aria-label="关闭样片">×</button></form>
+      <video id="ip-preview" muted playsinline loop controls preload="none" poster="/films/kali-reel.jpg" src="/films/kali-reel.mp4"></video>
+    </dialog>
   </section>
   <section class="films" id="films"><div class="section-wrap">
-    <div class="intro"><div><p class="kicker">视频模板演示</p><h2>口播与现场混剪</h2></div><a href="/zh-cn/docs/#video-demos">查看全部案例 →</a></div>
+    <div class="intro"><div><p class="kicker">视频模板演示</p><h2>口播与现场混剪</h2></div><a href="/zh-cn/docs/#video-demos">查看全部模板 →</a></div>
     <div class="reels">{clips.map((clip,i)=><figure><video controls playsinline preload="none" poster={'/films/cover-'+i+'.jpg'} src={clip.demoUrl} aria-label={captions[i]}></video><figcaption>{captions[i]}</figcaption></figure>)}</div>
     <div class="actions"><a href="/app/zh-cn/templates/">选剪辑模板 ↗</a><a href="/app/zh-cn/video/">制作数字人口播 ↗</a></div>
   </div></section>
@@ -104,49 +115,41 @@ const tools=[
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const sequence=document.querySelector<HTMLElement>('[data-sequence]')!;
   const toggle=sequence.querySelector('button')!;
-  let auto=!motion.matches && !(navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData;
-  let animate=!motion.matches, visible=false, inFrame=false;
+  const modal=preview.closest('dialog')!;
+  document.querySelector<HTMLButtonElement>('.watch')!.onclick=()=>{
+    modal.showModal();
+    preview.play().catch(()=>{ /* Native controls remain available. */ });
+  };
+  modal.addEventListener('close',()=>preview.pause());
+  preview.addEventListener('play',()=>films.forEach(f=>f.pause()));
+  films.forEach(video=>video.addEventListener('play',()=>{
+    films.forEach(other=>{if(other!==video)other.pause()});
+  }));
+  let animate=!motion.matches, inFrame=false;
   function sync(){
-    if(!visible || document.hidden) {
-      if(!preview.paused){preview.dataset.suspend='1';preview.pause()}
-    }else if(auto && preview.paused && !Array.from(films).some(f=>!f.paused)) {
-      preview.play().catch(()=>{auto=false});
-    }
+    if(document.hidden)preview.pause();
     sequence.classList.toggle('running',animate && inFrame && !document.hidden);
     toggle.textContent=animate?'暂停动画':'播放动画';
   }
-  preview.addEventListener('pause',()=>{
-    if(!preview.dataset.suspend)auto=false;
-    delete preview.dataset.suspend;
-  });
-  preview.addEventListener('play',()=>films.forEach(f=>f.pause()));
-  films.forEach(video=>video.addEventListener('play',()=>{
-    preview.pause();
-    films.forEach(other=>{if(other!==video)other.pause()});
-  }));
   toggle.hidden=false;
   toggle.onclick=()=>{animate=!animate;sync()};
   const observer=new IntersectionObserver(entries=>{
     for(const entry of entries){
-      if(entry.target===preview)visible=entry.intersectionRatio>=0.25;
-      else inFrame=entry.isIntersecting;
+      inFrame=entry.isIntersecting;
     }
     sync();
   },{threshold:[0,.25]});
-  observer.observe(preview);
+
   observer.observe(sequence);
   document.addEventListener('visibilitychange',sync);
   motion.addEventListener('change',()=>{
-    if(motion.matches){auto=false;animate=false;preview.pause();sync()}
+    if(motion.matches){animate=false;preview.pause();sync()}
   });
 </script>
 <style>
 .editorial{color:#152623;background:#fbfbf8;line-height:1.7}
-.opening,.production{display:grid;grid-template-columns:0.9fr 1.3fr;align-items:center;gap:5%;padding-block:clamp(40px,5vw,78px)}
+.production{display:grid;grid-template-columns:0.9fr 1.3fr;align-items:center;gap:5%;padding-block:clamp(40px,5vw,78px)}
 figure,h1,h2,h3,p{margin:0}
-.preview{min-width:0}
-.preview video{aspect-ratio:16/9;border-radius:10px;width:100%;display:block;background:#0d1d1c}
-.preview figcaption{color:#49655d}
 .sequence{background:#102724;color:white;padding:clamp(17px,3vw,40px);border-radius:10px;min-width:0}
 .sequence figcaption{display:flex;align-items:center;justify-content:space-between;margin:0;gap:6px}
 .sequence button{color:#b9ebd9;font:inherit;cursor:pointer;white-space:nowrap;background:none;border:none;padding:6px 0}
@@ -175,8 +178,6 @@ a:hover{text-decoration:underline;text-underline-offset:5px}
 .actions{margin-top:30px}
 .start{background:#122d26;color:white;padding:13px 24px;border-radius:28px}
 .sub{font-size:16px;margin-top:12px}
-.credit{border-top:1px solid #ccd6d1;padding-top:21px;margin-top:36px;font-size:14px;color:#4e625d;gap:14px}
-.credit strong{font-size:26px;line-height:1.15;color:#152623;border-left:1px solid #ccd6d1;padding-left:18px}
 .production{border-top:1px solid #ccd6d1}
 .desk,.films,.production,.directory,.end{padding-block:clamp(36px,4vw,64px)}
 .intro,.end{justify-content:space-between}
@@ -190,9 +191,9 @@ details[open] summary:after{content:'−'}
 summary strong{font-size:clamp(19px,2vw,29px);font-weight:550;line-height:1.45}
 .paper{display:grid;grid-template-columns:1fr 1.8fr;gap:8%;padding:10px 4% 42px 18%}
 .paper p,.production p:not(.kicker){margin:6px 0 22px}
-.films{background:#101d1c;color:white}
+.films{background:#091328;color:white}
 .films h2{color:white}
-.films a,.films .kicker{color:#ade4cc}
+.films a,.films .kicker{color:#f6d79e}
 .reels{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
 .reels video{width:100%;aspect-ratio:9/16;background:#06110f;display:block}
 figcaption{font-size:14px;color:#c6d6d1;margin-top:12px}
@@ -207,16 +208,59 @@ figcaption{font-size:14px;color:#c6d6d1;margin-top:12px}
 .directory div{display:grid;grid-template-columns:repeat(3,1fr);gap:0 32px}
 .directory a{display:flex;justify-content:space-between;padding:15px 0;border-bottom:1px solid #dce3df}
 @media(max-width:850px){
-.opening,.production,.directory,.paper,.answers{grid-template-columns:1fr;gap:24px}
-.opening{padding-block:26px}.preview{grid-row:1}.credit{margin-top:20px}.actions{margin-top:20px}
-h1{font-size:clamp(38px,10vw,60px)}
-.credit{display:grid;grid-template-columns:auto 1fr;gap:12px;font-size:13px}
-.credit span:first-child{grid-column:1/-1}
-.credit strong{border:0;padding:0;font-size:23px}
+.production,.directory,.paper,.answers{grid-template-columns:1fr;gap:24px}
+.actions{margin-top:20px}
 summary{grid-template-columns:1fr auto;gap:6px}
 summary small{grid-column:1/-1}
 .paper{padding:0 0 28px;gap:0}
 .reels,.directory div{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 figcaption{font-size:12px}
+}
+
+:global(body:has(.opening .signature) .site-header){color:white;border-color:#ffffff24}
+:global(body:has(.opening .signature) .site-header :is(nav,.brand,.brand small,.language-switcher summary)){color:#eef2fa}
+:global(body:has(.opening .signature) .site-header :is(.brand-mark,.header-cta)){background:#f6d79e;color:#091226;border-color:transparent}
+:global(body:has(.opening .signature) .site-header .language-switcher summary){background:#081328;border-color:#ffffff4d}
+:global(body:has(.opening .signature) .site-header nav a:hover){color:#f6d79e}
+:global(body:has(.opening .signature) .language-menu){color:#122420}
+.opening{position:relative;isolation:isolate;background:#030c21;color:white;margin-top:-84px;padding-top:84px}
+picture{position:absolute;inset:0;z-index:-1;overflow:hidden}
+picture img{height:100%;width:100%;object-fit:cover;object-position:center}
+picture:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#030b20 1%,#030b20b0 35%,transparent 60%),linear-gradient(#02091d99,transparent 26%,transparent 64%,#030b20 98%)}
+.lead{padding-block:clamp(72px,7vw,128px)}
+.lead p{color:#c2cede;line-height:1.75;font-size:clamp(16px,1.3vw,20px)}
+.lead .signature{color:#f6d79e;font-size:15px;font-weight:600;letter-spacing:.07em}
+.signature span{border-left:1px solid #ffffff60;margin-left:12px;padding-left:16px;font-weight:400;color:#e5e9ef}
+.lead h1{color:white;font-size:clamp(36px,4.45vw,70px);line-height:1.25;margin:26px 0 20px;letter-spacing:-.045em}
+em{color:#f6d79e;font-style:normal}
+.lead .start,.watch{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:40px;padding:0 24px;height:50px;font:inherit;font-weight:550;font-size:16px;cursor:pointer}
+.lead .start{background:#f6d79e;color:#091226}
+.lead .start:hover{background:#ffe7be;text-decoration:none}
+.watch{border:1px solid #ffffff66;color:white;background:#07142880}
+.watch:hover{background:#ffffff24}
+.credit{border-top:1px solid #ffffff30;padding-block:30px;gap:5%;color:#bdc9db}
+.credit div{display:flex;align-items:center;gap:16px}
+.credit strong{color:white;font-size:clamp(19px,1.65vw,26px);font-weight:550}
+.credit small{color:#f6d79e}
+dialog{margin:auto;width:min(90vw,940px);padding:0;border:0;border-radius:14px;color:white;background:#091226}
+dialog::backdrop{background:#010514da}
+dialog video{width:100%;max-height:72dvh;display:block}
+dialog form{display:flex;align-items:center;justify-content:space-between;padding:8px 18px;font-size:14px}
+dialog button{background:none;color:white;border:none;cursor:pointer;font-size:28px;width:44px}
+@media(max-width:760px){
+@media(max-width:560px){.opening{padding-top:72px;margin-top:-72px}}
+.lead{padding:50px 0 clamp(235px,64vw,385px)}
+.lead h1{font-size:clamp(30px,9.6vw,54px);margin:18px 0}
+.lead .signature{font-size:13px}
+.lead p{font-size:15px}
+.lead .actions{gap:12px}
+.lead .start,.watch{height:45px;font-size:14px;padding:0 16px}
+picture{top:auto;bottom:119px;height:clamp(300px,84vw,460px)}
+picture:after{background:linear-gradient(#030c21,transparent 28%,transparent 70%,#030c21)}
+.credit{display:grid;grid-template-columns:auto auto;gap:10px;padding-block:18px;font-size:14px}
+.credit span{grid-column:1/-1}
+.credit div{display:grid;align-self:start;gap:2px}
+.credit strong{font-size:17px}
+.credit small{font-size:12px}
 }
 </style>
