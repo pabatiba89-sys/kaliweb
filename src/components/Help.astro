@@ -7,22 +7,22 @@ const label=({es:'Ayuda',fr:'Aide',de:'Hilfe',pt:'Ajuda',ar:'مساعدة',it:'A
 <aside id="k-support" data-locale={locale}>
 <button class="ks-open" aria-haspopup="dialog" aria-controls="ks-dialog"><span>?</span>{label}</button>
 <dialog id="ks-dialog" aria-labelledby="ks-title">
-<header><strong id="ks-title">{zh?'喀理帮助':label}</strong><button class="ks-close" aria-label={zh?'关闭':'Close'}>×</button></header>
+<header><strong id="ks-title">{zh?'喀理小助手':label}</strong><button class="ks-close" aria-label={zh?'关闭':'Close'}>×</button></header>
 <nav>
-<button aria-pressed="true">{zh?'问 AI':'Ask AI'}</button>
-<button aria-pressed="false">{zh?'联系人工':'Contact'}</button>
+<button aria-pressed="true">{zh?'使用帮助':'Get help'}</button>
+<button aria-pressed="false">{zh?'微信与邮箱':'Contact'}</button>
 </nav>
 <section>
-{locale==='zh-cn'&&<a class="ks-start" href="/app/zh-cn/#interview" target="_blank" rel="noopener">不知道拍什么？跟我聊聊，我来帮你写稿 ↗</a>}
+<div class="ks-intro">
+<strong>{zh?'你想先做什么？':'What would you like to do?'}</strong>
+{(zh?['第一次用，带我做条视频','我有文案，想做成视频','视频制作失败了']:['Make my first video','Turn a script into a video','Fix a failed video']).map((text,i)=><button type="button" data-task={i}>{text}<span>›</span></button>)}
+</div>
+<div class="ks-thread" aria-live="polite"></div>
 <form>
-<label for="ks-q">{zh?'你在哪一步卡住了？':'Where are you stuck?'}</label>
-<textarea id="ks-q" required maxlength="600" rows="3" placeholder={zh?'用自己的话说就行，请勿填写密码或验证码。':'Describe the problem. Never include passwords or codes.'}></textarea>
-<small>{zh?'AI 会参考喀理教程回答。每次提问消耗 1 积分并保存对话。':'Answers use Kali guides. Each question costs 1 credit and saves a chat.'}</small>
-<button type="submit">{zh?'提问':'Ask AI'}</button>
+<textarea aria-label={zh?'使用问题':'Question'} required maxlength="600" rows="2" placeholder={zh?'也可以直接问我…':'Ask a question…'}></textarea>
+<button type="submit" aria-label={zh?'发送':'Send'}>↑</button>
 </form>
-<div role="status"></div>
-<div class="ks-links"></div>
-<a href={'/'+locale+'/docs/'} target="_blank" rel="noopener">{zh?'免费查看全部教程':'Browse free guides'} ↗</a>
+<footer><small>{zh?'帮助问答免费，不扣积分':'Free help · No credits'}</small><a href={'/'+locale+'/docs/'} target="_blank" rel="noopener">{zh?'全部教程':'Guides'} ↗</a></footer>
 </section>
 <section hidden>
 <strong>{zh?'微信扫码添加「岳同学」':'WeChat · 岳同学'}</strong>
@@ -56,4 +56,18 @@ import '../helpPanel.js';
 #ks-dialog [role=status]{white-space:pre-wrap;overflow-wrap:anywhere}
 #ks-dialog img{display:block;margin:auto;width:180px;height:auto}
 @media(max-width:640px){#k-support .ks-open{font-size:12px;bottom:calc(122px + env(safe-area-inset-bottom));inset-inline-end:5px;padding:5px 8px}}
+
+#ks-dialog{width:min(410px,94vw);padding:20px}
+#ks-dialog header strong{font-size:18px}
+#ks-dialog .ks-intro strong{display:block;margin:4px 0 12px;font-size:20px}
+#ks-dialog .ks-intro button{display:flex;justify-content:space-between;width:100%;margin:6px 0;padding:12px 15px;background:#f3f8f6;border-radius:12px;text-align:start}
+#ks-dialog .ks-intro button:hover{background:#e3f4eb}
+#ks-dialog .ks-thread{max-height:38dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#ks-dialog .ks-thread p{margin:5px 0 12px;line-height:1.7;color:inherit;font-size:15px}
+#ks-dialog .ks-thread .ks-user{background:#e6f5ee;padding:8px 14px;border-radius:15px 15px 3px;margin-inline-start:auto;width:fit-content;max-width:85%}
+#ks-dialog .ks-thread a{display:inline-block;background:#096954;color:white;text-decoration:none;border-radius:10px;padding:8px 14px;margin-bottom:8px}
+#ks-dialog form{position:relative;padding:0}
+#ks-dialog textarea{padding-inline-end:58px;resize:none}
+#ks-dialog button[type=submit]{position:absolute;inset-inline-end:10px;bottom:10px;font-size:21px;line-height:1;width:38px}
+#ks-dialog footer{display:flex;align-items:center;justify-content:space-between;font-size:13px;padding:0;margin:0;background:none}
 </style>
