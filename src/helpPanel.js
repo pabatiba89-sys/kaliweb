@@ -18,12 +18,29 @@ function switchTab(index) {
   dialog.scrollTop = 0;
 }
 tabs.forEach((tab, i) => (tab.onclick = () => switchTab(i)));
-root.querySelector(".ks-open").onclick = () => {
-  switchTab(0);
-  dialog.showModal();
+const launcher = root.querySelector(".ks-open");
+launcher.onclick = () => {
+  dialog.show();
+  launcher.hidden = true;
+  launcher.setAttribute("aria-expanded", "true");
 };
-dialog.querySelector(".ks-close").onclick = () => dialog.close();
-dialog.onclose = () => {
+function minimize() {
+  dialog.close();
+  launcher.hidden = false;
+  launcher.setAttribute("aria-expanded", "false");
+  launcher.focus({ preventScroll: true });
+}
+dialog.querySelector(".ks-min").onclick = minimize;
+dialog.onkeydown = (event) => {
+  if (event.key === "Escape" && !event.isComposing) {
+    event.preventDefault();
+    event.stopPropagation();
+    minimize();
+  }
+};
+dialog.querySelector(".ks-close").onclick = () => {
+  minimize();
+  switchTab(0);
   current?.abort();
   current = null;
   form.reset();

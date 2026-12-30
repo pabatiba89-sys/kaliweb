@@ -5,9 +5,9 @@ const zh=locale.startsWith('zh');
 const label=({es:'Ayuda',fr:'Aide',de:'Hilfe',pt:'Ajuda',ar:'مساعدة',it:'Aiuto',ja:'ヘルプ',ko:'도움말',id:'Bantuan',vi:'Trợ giúp',tr:'Yardım',ru:'Помощь',th:'ช่วยเหลือ',pl:'Pomoc',ro:'Ajutor',el:'Βοήθεια',nl:'Hulp',uk:'Допомога',cs:'Nápověda',fi:'Ohje',hi:'सहायता','zh-cn':'帮助','zh-tw':'幫助'} as Record<string,string>)[locale]||'Help';
 ---
 <aside id="k-support" data-locale={locale}>
-<button class="ks-open" aria-haspopup="dialog" aria-controls="ks-dialog"><span>?</span>{label}</button>
+<button class="ks-open" aria-expanded="false" aria-haspopup="dialog" aria-controls="ks-dialog"><span>?</span>{label}</button>
 <dialog id="ks-dialog" aria-labelledby="ks-title">
-<header><strong id="ks-title">{zh?'喀理小助手':label}</strong><button class="ks-close" aria-label={zh?'关闭':'Close'}>×</button></header>
+<header><strong id="ks-title">{zh?'喀理小助手':label}</strong><button class="ks-min" title={zh?'最小化':'Minimize'} aria-label={zh?'最小化':'Minimize'}>−</button><button class="ks-close" aria-label={zh?'关闭':'Close'}>×</button></header>
 <nav>
 <button aria-pressed="true">{zh?'使用帮助':'Get help'}</button>
 <button aria-pressed="false">{zh?'微信与邮箱':'Contact'}</button>
@@ -40,8 +40,11 @@ import '../helpPanel.js';
 #k-support button{cursor:pointer;font:inherit;color:inherit;border:none;background:transparent;padding:7px 12px;min-height:38px;border-radius:22px}
 #k-support .ks-open{position:fixed;z-index:990;inset-inline-end:14px;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:5px;background:white;color:#125747;box-shadow:0 3px 18px #09292124;border:1px solid #d6e6e0;font-size:14px}
 #k-support .ks-open span{border:1.6px solid;border-radius:50%;width:18px;line-height:17px;font-weight:bold}
-#ks-dialog{position:fixed;inset:0;margin:auto;border:0;border-radius:22px;padding:22px;width:min(420px,94vw);box-sizing:border-box;max-height:88dvh;background:#fff;color:#142e29;text-align:start;overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 80px #00251d30}
-#ks-dialog::backdrop{background:#061c1960}
+#ks-dialog{position:fixed;inset:auto 16px calc(20px + env(safe-area-inset-bottom)) auto;margin:0;z-index:991;border:1px solid #dce9e5;border-radius:22px;padding:16px;width:min(360px,calc(100vw - 32px));box-sizing:border-box;max-height:min(620px,calc(100dvh - 48px - env(safe-area-inset-bottom)));background:#fff;color:#142e29;text-align:start;overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 80px #00251d30}
+#k-support .ks-open[hidden],#ks-dialog:not([open]){display:none}
+#ks-dialog .ks-min{margin-inline-start:auto}
+#ks-dialog .ks-min,#ks-dialog .ks-close{font-size:22px;line-height:1;padding:0;width:34px;min-height:34px}
+@media(max-width:640px){#ks-dialog{right:8px;bottom:calc(10px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 16px));padding:14px}}
 #ks-dialog header,#ks-dialog nav{position:static;display:flex;align-items:center;gap:6px;justify-content:space-between;padding:0;background:none;border:none;width:auto;height:auto;font-size:19px}
 #ks-dialog nav{justify-content:start;font-size:15px;border-bottom:1px solid #deeae5;padding:10px 0}
 #k-support button[aria-pressed=true],#k-support button:hover,#ks-dialog .ks-start{background:#eaf6f1;color:#095d4b}
@@ -57,12 +60,12 @@ import '../helpPanel.js';
 #ks-dialog img{display:block;margin:auto;width:180px;height:auto}
 @media(max-width:640px){#k-support .ks-open{font-size:12px;bottom:calc(122px + env(safe-area-inset-bottom));inset-inline-end:5px;padding:5px 8px}}
 
-#ks-dialog{width:min(410px,94vw);padding:20px}
+
 #ks-dialog header strong{font-size:18px}
 #ks-dialog .ks-intro strong{display:block;margin:4px 0 12px;font-size:20px}
 #ks-dialog .ks-intro button{display:flex;justify-content:space-between;width:100%;margin:6px 0;padding:12px 15px;background:#f3f8f6;border-radius:12px;text-align:start}
 #ks-dialog .ks-intro button:hover{background:#e3f4eb}
-#ks-dialog .ks-thread{max-height:38dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#ks-dialog .ks-thread{max-height:min(260px,35dvh);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 #ks-dialog .ks-thread p{margin:5px 0 12px;line-height:1.7;color:inherit;font-size:15px}
 #ks-dialog .ks-thread .ks-user{background:#e6f5ee;padding:8px 14px;border-radius:15px 15px 3px;margin-inline-start:auto;width:fit-content;max-width:85%}
 #ks-dialog .ks-thread a{display:inline-block;background:#096954;color:white;text-decoration:none;border-radius:10px;padding:8px 14px;margin-bottom:8px}
