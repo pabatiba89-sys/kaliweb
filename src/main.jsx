@@ -1,3 +1,4 @@
+import Knowledge from './Knowledge.jsx';
 import {directorCopy} from './directorLocale.js';
 import {humanDefaults,fillHumanDefaults,humanRequirements} from './directorHuman.js';
 import {applyAssets} from './directorAssets.js';
@@ -544,6 +545,10 @@ function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, language }
     const source = language.startsWith('zh') ? item.zh : item.label;
     return translateStatic(source, language, catalog);
   };
+  const [allTools,expandTools]=useState(false);
+  const core={home:'工作台',knowledge:'我的知识',assistant:'智能体',assets:'数字分身','director-lab':'内容创作',publish:'传播与增长'};
+  const visible=primaryNavItems.filter(item=>showTrends||!['trends','life-story'].includes(item.id));
+  const navigation=language==='zh-CN'?[...Object.keys(core).map(id=>visible.find(i=>i.id===id)||{id,icon:BookOpen}),{id:'tools',icon:Layers3},...(allTools?visible.filter(i=>!core[i.id]):[])]:visible;
   const docsLabel = docsCopy(locale).title;
   return (
     <aside className={`sidebar ${collapsed ? 'is-collapsed' : ''}`}>
@@ -555,15 +560,15 @@ function Sidebar({ active, collapsed, onSelect, onToggle, showTrends, language }
         </span>
       </button>
       <nav className="sidebar__nav" aria-label="Primary navigation">
-        {primaryNavItems.filter((item) => showTrends || !['trends','life-story'].includes(item.id)).map((item) => {
+        {navigation.map((item) => {
           const Icon = item.icon;
-          const label = localize(item);
+          const label = language==='zh-CN'?(core[item.id]||(item.id==='tools'?'全部工具':localize(item))):localize(item);
           return (
             <button
               key={item.id}
               className={`nav-item ${active === item.id ? 'is-active' : ''}`}
-              title={english ? label : `${label} · ${item.en}`}
-              onClick={() => onSelect(item.id)}
+              title={english || !item.en ? label : `${label} · ${item.en}`}
+              onClick={() => item.id==='tools'?expandTools(!allTools):onSelect(item.id)}
             >
               <Icon size={19} />
               <span className="sidebar__labels" translate="no"><span lang={language}>{label}</span></span>
@@ -14875,6 +14880,7 @@ export default function App() {
   const [language, setLanguage] = useState(getInitialLocale);
   const [active, setActive] = useState(() => (initialVideoCreatorOpen ? 'video' : getInitialWorkspacePage()));
   const [collapsed, setCollapsed] = useState(false);
+  const [knowledgeOpen, openKnowledge]=useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [videoCreatorOpen, setVideoCreatorOpen] = useState(initialVideoCreatorOpen);
   const [videoCreatorPrefill, setVideoCreatorPrefill] = useState(initialVideoCreatorOpen);
@@ -15124,8 +15130,17 @@ export default function App() {
       )}
       <div className={`mobile-scrim ${mobileNav ? 'is-visible' : ''}`} onClick={() => setMobileNav(false)} />
       <div className={`sidebar-wrap ${mobileNav ? 'is-open' : ''}`}>
-        <Sidebar active={active} collapsed={collapsed} onSelect={selectNav} onToggle={() => setCollapsed(!collapsed)} showTrends={showTrends} language={language} />
+        <Sidebar active={active} collapsed={collapsed} onSelect={id=>{
+          if(id!=='knowledge')return selectNav(id);
+          setMobileNav(false);
+          if(!lifeScope())return setLoginOpen(true);
+          openKnowledge(true);
+        }} onToggle={() => setCollapsed(!collapsed)} showTrends={showTrends} language={language} />
       </div>
+      {knowledgeOpen&&authed&&lifeScope()&&<Knowledge key={lifeScope()} scope={lifeScope()} currentScope={lifeScope} tools={directorTools} close={()=>openKnowledge(false)} make={draft=>{
+        localStorage.setItem(VIDEO_PREFILL_KEY,JSON.stringify(draft));
+        openKnowledge(false);openVideoCreator({prefill:true,returnTo:active,productionType:'oral'});
+      }}/>}
       <main className={`main-shell ${collapsed ? 'is-expanded' : ''}`}>
         <Topbar
           theme={theme}

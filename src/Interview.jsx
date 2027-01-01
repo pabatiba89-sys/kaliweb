@@ -1,3 +1,4 @@
+import {candidates,readShelf,replaceShelf} from './knowledge.js';
 import React, { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "./api.js";
 import { sendDirector } from "./directorLab.js";
@@ -30,6 +31,7 @@ export default function Interview({ scope, back, make, voiceStart = false }) {
   });
   const { draft: d, notes } = data;
   const r = d.result;
+  const [savedKnowledge, markSaved] = useState(null);
   const [busy, wait] = useState("");
   const [error, warn] = useState("");
   const [stored, persist] = useState(false);
@@ -341,6 +343,14 @@ export default function Interview({ scope, back, make, voiceStart = false }) {
                   />
                 </label>
               ))}
+              <button disabled={!scope||!r.story.trim()||savedKnowledge===r} onClick={()=>{
+                try{
+                  const items=readShelf(scope);
+                  const freshItems=candidates(r,d.turns).filter(i=>!items.some(v=>v.type===i.type&&v.text===i.text));
+                  if(freshItems.length) replaceShelf(scope,items,[...freshItems,...items]);
+                  markSaved(r);warn("");
+                }catch(e){warn(e.message);}
+              }}>{savedKnowledge===r?"已在「我的知识」中，返回后核对":"存入我的知识 · 待确认"}</button>
               <button
                 disabled={confirmed || !r.story.trim() || !key}
                 onClick={() =>
